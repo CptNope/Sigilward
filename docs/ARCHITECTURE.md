@@ -269,6 +269,10 @@ Side quests are data in `story.js`, run by the engine block at the end of `game.
 
 Hooks: `kill()` calls `sideKill()`, `completeBounty()` and `bossDefeated()` call `sideCheck()`, the spawner calls `sideSpawns()`, and `update()` runs `sideCheck()` every 0.5 s for counters such as shrines, sigils and exploration. Closing a dialogue clears the frame's input, so the key that closed it never also talks, swings or rolls.
 
+## Companion progression (0.6)
+
+Loyalty, ally gear, stances and mount upgrades live on `G.party` and are saved with it. Entities only hold values derived from them: `scaleComp()` recomputes an ally whenever they spawn or anything changes (`rescaleAlly`), and every mount speed or health read goes through `mountSpd()` and `mountMaxHp()` ([ADR-0018](adr/0018-companion-progression-on-the-party.md)). `partyTick()` runs each frame from `update()`: it adds travel loyalty, plays queued speech bubbles (`G.sayQ`), and starts banter.
+
 ## Persistence
 
 Saves hold only what differs from the seeded world ([ADR-0007](adr/0007-localstorage-saves-and-migration.md)). The full schema is in [SAVE-FORMAT.md](SAVE-FORMAT.md).

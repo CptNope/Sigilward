@@ -145,7 +145,11 @@ erDiagram
 | `side` | object | 0.5 | Side quest state by id: `{ s, n, base, choice, x, y, killed, done, t }`. Unknown ids are dropped on load |
 | `flags` | object | 0.5 | Perks and world flags from quests ([STORY](STORY.md#the-quests)) |
 | `lore` | string[] | 0.5 | Echoes heard. On load, every broken Warden is added, so pre-0.5 saves can replay them |
-| `stats` | object | 0.5 | `{ bounties }`: bounties completed, read by *Names on the Board* |
+| `stats` | object | 0.5 | `{ bounties, banter }`: bounties completed (read by *Names on the Board*) and banter already heard this cycle (0.6) |
+| `party.loyalty` | object | 0.6 | Loyalty XP per ally key |
+| `party.allyGear` | object | 0.6 | `{ ally: { weapon, armor } }`, full item objects (they leave your pack) |
+| `party.stance` | object | 0.6 | `balanced`, `focus` or `guard` per ally (missing means `balanced`) |
+| `party.mountUp` | object | 0.6 | `{ mount: { saddle: 0–3, barding: 0–3 } }` |
 | `opened` (strings) | string[] | 0.4 | Dungeon hoard chests use string ids (`d24-hoard`) alongside numeric overworld ids |
 
 ## Saving underground
@@ -176,5 +180,7 @@ Saving inside a dungeon writes your **surface position** (just south of the den)
 | 0.3.1 → 0.4.0 | | | ✅ tested | `delved` starts empty; level, story, materials and cleared dens intact |
 | 0.3.1 → 0.5.0 | | | ✅ tested | No side quests; the Thornback echo is replayable |
 | 0.4.0 → 0.5.0 | | | ✅ tested | Save captured from the 0.4.0 release with the story finished: offered the post-game at once, all five echoes replayable |
+| 0.5.0 → 0.6.0 | | | ✅ tested | Save from the 0.5.0 release with allies, a mount, a pet and a quest in progress: loyalty, gear and upgrades start empty, the quest continues |
+| 0.4.0, 0.3.1 → 0.6.0 | | | ✅ tested | Load with empty party progression |
 
 ✅ tested means a save captured from that version was loaded in the newer build and checked (level, story, party, cleared dens). ☑️ by design means the change only added fields with defaults, but it wasn't loaded directly. See [TESTING](TESTING.md#save-compatibility-check).

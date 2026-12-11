@@ -102,6 +102,19 @@ xychart-beta
 | Companions | Scale with your level: HP +14%/level, ATK +13%/level |
 | Pet bond | +8% per bond level, skill at bond 3 |
 
+### Companions (0.6)
+
+| Lever | Value |
+| --- | --- |
+| Ally base scaling | Health × (1 + 0.14·(L−1)), attack × (1 + 0.13·(L−1)), defence + 0.6·(L−1), where L is your level |
+| Ally gear | The item's attack, defence and health are added in full, then loyalty multiplies |
+| Loyalty | +6% attack and health per level above 1; thresholds 40 / 120 / 260 / 480 |
+| Loyalty gain | 1 per kill, 3 per elite, 5 per den, 20 per boss (each active ally within 700); 2 per minute of travel; 160–220 from their personal quest |
+| Saddle | +8% / 16% / 25% riding speed for 150 / 350 / 700g |
+| Barding | +25% / 50% / 80% mount health for 120 / 300 / 600g |
+
+A fresh ally reaches loyalty 2 (their quest) after roughly 40 kills, or 20 minutes of travel, or a mix of both. Loyalty 3 (second skill) takes about three times that.
+
 ### Side quests (0.5)
 
 Rewards sit around 1.5× a bounty of the same effort, with permanent perks where they change how you play. The full table is in [STORY](STORY.md#the-quests).

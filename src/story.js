@@ -256,6 +256,96 @@ export const SIDE = [
     done: [] },
 ];
 
+// ---------- v0.6 Kinship: allies have their own stories ----------
+// Ally quests use the same engine. Their giver id is 'ally:<key>', and they unlock at loyalty 2.
+// Talk to an ally by standing beside them and pressing E when a ! or ? floats over their head.
+export const ALLY_TALK = {
+  bran: {
+    idle: ['Keep your guard up. I’ll keep mine.', 'Long road. Good company makes it shorter.', 'I swore an oath once. I’m still deciding whether it was to you.'],
+    loyal: ['Wherever you’re going, I’m already there.', 'You’ve never once asked me to do something I couldn’t stand behind. That’s rarer than you think.'],
+  },
+  isla: {
+    idle: ['Wind’s from the east. Mind your footing.', 'I can hit a thrush at two hundred paces. You walk louder than one.', 'Quiet is fine. Quiet is good.'],
+    loyal: ['I don’t stay with anyone this long. Don’t make it weird.', 'If you ever need to vanish, I know every deer track from here to the coast.'],
+  },
+  mira: {
+    idle: ['Drink something. You look pale.', 'Every scar tells me what you were too proud to dodge.', 'The light is kinder than people think. So are you, sometimes.'],
+    loyal: ['When this is over, come sit in my chapel. You don’t have to pray. Just sit.', 'I’ve buried a lot of people who should have had someone like you beside them.'],
+  },
+  thorne: {
+    idle: ['Don’t look at me like that. The purse was already loose.', 'Every crowd is a pocket waiting to be picked.', 'I’m not hiding. I’m being unnoticed. Different skill.'],
+    loyal: ['You know, I haven’t stolen from you once. Personal record.', 'If anyone comes for you, they’ll find me first. And they won’t find me at all.'],
+  },
+};
+
+SIDE.push(
+  { id: 'oath', name: 'The Oath Unbroken', giver: 'ally:bran', req: { story: 1, loyalty: ['bran', 2] },
+    offer: ['Can I tell you something? My order fell to the Sunken Tomb, years ago. One of ours rose with the dead.', 'Sir Caddoc. He was my captain. He still wears our colours. I can’t lay him to rest alone.'],
+    steps: [
+      { type: 'delve', n: 1, desc: 'Clear any dungeon with Bran, so he knows you can face the dark together.' },
+      { type: 'talk', npc: 'ally:bran', desc: 'Talk to Bran.', lines: ['You didn’t flinch down there. Neither will I.', 'Caddoc walks near the nearest tomb. I’ve marked it. Let’s end it.'] },
+      { type: 'hunt', key: 'skeleton', name: 'Sir Caddoc, the Hollow Knight', lvl: 3, where: { vid: 0, min: 30, max: 70, den: 'tomb' }, desc: 'Defeat Sir Caddoc. He’s marked on your map.' },
+      { type: 'talk', npc: 'ally:bran', desc: 'Talk to Bran.', lines: ['He’s at peace. I felt it go out of him like a held breath.', 'His plate was the finest the order ever made. He’d want it worn by someone still standing. Help me into it.'] },
+    ],
+    reward: { xp: 300, loyalty: { bran: 160 }, allyItem: { ally: 'bran', slot: 'armor', rar: 3, name: 'Oathkeeper’s Plate' } },
+    done: ['The oath is kept. The new one is yours.'] },
+
+  { id: 'longshot', name: 'The Long Shot', giver: 'ally:isla', req: { loyalty: ['isla', 2] },
+    offer: ['There’s an archer who sells bandits his arrows. Corvin Blackfeather. He taught me, once. Then he taught them.', 'Thin out his customers first. Then I want to look him in the eye.'],
+    steps: [
+      { type: 'kill', key: 'archer', n: 10, desc: 'Defeat ten bandit archers.' },
+      { type: 'talk', npc: 'ally:isla', desc: 'Talk to Isla.', lines: ['He’ll have noticed. Good. He gets careless when he’s angry.', 'He keeps a perch near the nearest bandit camp. Marked.'] },
+      { type: 'hunt', key: 'archer', name: 'Corvin Blackfeather', lvl: 3, where: { vid: 1, min: 26, max: 70, den: 'camp' }, desc: 'Defeat Corvin Blackfeather. He’s marked on your map.' },
+      { type: 'talk', npc: 'ally:isla', desc: 'Talk to Isla.', lines: ['He said he was proud of me. Right at the end. I almost believed him.', 'His bow. Better draw than mine ever had. I’ll carry it, and do better with it than he did.'] },
+    ],
+    reward: { xp: 300, loyalty: { isla: 160 }, allyItem: { ally: 'isla', slot: 'weapon', rar: 3, name: 'Blackfeather Longbow' } },
+    done: ['Every arrow I loose now is one he can’t sell.'] },
+
+  { id: 'lantern', name: 'Light for the Lost', giver: 'ally:mira', req: { loyalty: ['mira', 2] },
+    offer: ['The restless dead aren’t evil, you know. They’re lost. Bones walk because nobody lit them home.', 'Help me give rest to some of them. And wake the shrines. The dead follow their light.'],
+    steps: [
+      { type: 'kill', key: 'skeleton', n: 12, desc: 'Lay twelve restless skeletons to rest (they walk at night).' },
+      { type: 'shrines', n: 5, desc: 'Have five shrines awake.' },
+      { type: 'talk', npc: 'ally:mira', desc: 'Talk to Mira.', lines: ['Can you feel it? The nights are a little quieter.', 'My order gave me these vestments when I took my vows. I think I’ve finally earned them.'] },
+    ],
+    reward: { xp: 280, potions: 3, loyalty: { mira: 160 }, allyItem: { ally: 'mira', slot: 'armor', rar: 3, name: 'Dawnlight Vestments' } },
+    done: ['Light them home. That’s all any of us want.'] },
+
+  { id: 'shadows', name: 'A Debt of Shadows', giver: 'ally:thorne', req: { loyalty: ['thorne', 2] },
+    offer: ['So. My old guild wants me back. Or wants me dead. Hard to tell with them.', 'Rook in {v5} brokers for them. Talk to him for me? I’d go myself, but they’d stab me before hello.'],
+    steps: [
+      { type: 'talk', npc: 'rook', desc: 'Ask Rook in {v5} about Thorne’s old guild.',
+        lines: ['Thorne. Of course it’s Thorne.', 'The guild sent the Ninth Knife after him. Or the guild takes three hundred gold and forgets his face.'],
+        choice: { text: 'What do you tell Rook?', options: [
+          { key: 'pay', label: 'Pay the guild (300 gold)', cost: 300, skip: 1, reply: ['Gold talks. The guild listens. He’s free.'] },
+          { key: 'fight', label: 'Send the Ninth Knife my way', reply: ['Brave. Stupid, but brave. The Knife waits near the inn road. I’ll mark it.'] },
+        ] } },
+      { type: 'hunt', key: 'bandit', name: 'The Ninth Knife', lvl: 4, where: { vid: 5, min: 22, max: 40 }, desc: 'Defeat the Ninth Knife. Marked on your map.' },
+      { type: 'talk', npc: 'ally:thorne', desc: 'Tell Thorne what you did.', lines: ['Well?'],
+        byChoice: { pay: ['You paid them? With your own gold? …Nobody’s ever bought me anything I didn’t steal first.'], fight: ['The Ninth Knife. You beat the Ninth Knife. For me. I need to sit down.', 'Take these. My guild daggers. No — I’ll keep them, and use them for you. Better.'] } },
+    ],
+    reward: { xp: 320, loyalty: { thorne: 160 } }, byChoice: { pay: { loyalty: { thorne: 220 } }, fight: { allyItem: { ally: 'thorne', slot: 'weapon', rar: 3, name: 'Ninth Knife' } } },
+    done: { pay: ['Still can’t believe you paid. I’ve started paying for things too. It’s awful.'], fight: ['Some nights I think about the Knife. Then I remember who had my back.'] } },
+);
+
+// Travel banter. Lines play as speech bubbles when the party is calm. Speakers: ally keys or 'pet'.
+export const BANTER = [
+  { who: ['bran', 'isla'], lines: [['isla', 'Do you ever take that helmet off?'], ['bran', 'Once. Something bit me.'], ['isla', 'Fair.']] },
+  { who: ['bran', 'mira'], lines: [['mira', 'Your shoulder. You’re favouring it.'], ['bran', 'It’s fine.'], ['mira', 'It’s not. Tonight. Bring tea.']] },
+  { who: ['bran', 'thorne'], lines: [['thorne', 'Nice shield. Heavy?'], ['bran', 'If you touch it, you’ll find out.'], ['thorne', 'Message received.']] },
+  { who: ['isla', 'mira'], lines: [['mira', 'You never eat breakfast.'], ['isla', 'Breakfast is for people who sleep.'], ['mira', 'That explains so much.']] },
+  { who: ['isla', 'thorne'], lines: [['thorne', 'Bet you can’t hit that crow.'], ['isla', 'I don’t shoot crows. They remember faces.'], ['thorne', '…Do they?'], ['isla', 'Yours, especially.']] },
+  { who: ['mira', 'thorne'], lines: [['mira', 'Thorne, where did that ring come from?'], ['thorne', 'A very generous stranger.'], ['mira', 'Give it back.'], ['thorne', 'He’s… very far away now.']] },
+  { who: ['bran', 'pet'], lines: [['bran', 'Good beast. Stays in formation better than my old squad.']] },
+  { who: ['isla', 'pet'], lines: [['isla', 'If that animal scares off one more rabbit, we’re eating it instead.'], ['isla', '…I’m joking. Mostly.']] },
+  { who: ['mira', 'pet'], lines: [['mira', 'Come here, you. Who’s a brave one? Who’s been bitten again?']] },
+  { who: ['thorne', 'pet'], lines: [['thorne', 'This one’s got the right idea. Eat, nap, bite whoever.']] },
+  { who: ['bran'], lines: [['bran', 'Clear skies. Good ground. I could walk like this all day.']] },
+  { who: ['isla'], lines: [['isla', 'Tracks. Three days old. Whatever made them is long gone. Or it’s very patient.']] },
+  { who: ['mira'], lines: [['mira', 'Look at that light on the hills. Somebody should paint this.']] },
+  { who: ['thorne'], lines: [['thorne', 'If anyone asks, we were never in that last village.']] },
+];
+
 export const RUMOURS = [
   'Tamsin at the Hearthmoor forge pays well for ore.',
   'They say Old Notch has outrun every hunter in {v1}.',

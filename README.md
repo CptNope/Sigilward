@@ -6,11 +6,11 @@ Sigilward is a 2.5D open-world action RPG that runs in the browser. You ride out
 
 All the art is placeholder vector graphics, drawn in code. Each piece can be swapped for a sprite sheet by adding one entry to a manifest, with no code changes.
 
-There is no build step and there are no runtime dependencies: plain ES modules, one `<canvas>`, about 5,000 lines of JavaScript.
+There is no build step and there are no runtime dependencies: plain ES modules, one `<canvas>`, about 5,400 lines of JavaScript.
 
 | | |
 | --- | --- |
-| **Version** | 0.5.0 "Voices" ([changelog](CHANGELOG.md)) |
+| **Version** | 0.6.0 "Kinship" ([changelog](CHANGELOG.md)) |
 | **Status** | Playable prototype, vector placeholder art |
 | **Platforms** | Desktop and mobile browsers; keyboard and mouse, gamepad, touch |
 | **Engine** | Hand-written Canvas 2D renderer, no framework |
@@ -56,9 +56,10 @@ mindmap
       Weather
     Party
       4 hireable allies
-      4 tameable pets
-      4 mounts
-      Party orders
+      Loyalty, gear, stances
+      7 tameable pets
+      4 mounts with upgrades
+      Party orders and banter
     Combat
       Sword combo
       Firebolt
@@ -91,9 +92,9 @@ mindmap
 | **Open world** | A seeded 320×320-tile map: sea, coast, meadow, forest, fen, desert, snow, highlands and impassable peaks. Five height levels with cliffs, sea isles, roads with bridges, and fog of war | 0.1 |
 | **2.5D renderer** | A tilted 3/4 ground plane with raised terrain, drawn row by row so cliffs, roofs, trees and characters overlap correctly. Trees and roofs fade when you walk behind them | 0.1 |
 | **Combat** | A three-hit sword combo, Firebolt (area damage), Whirlwind, and a roll that briefly makes you invulnerable. Every enemy attack is telegraphed. Hit-stop, knockback, crits, stuns, burns and bleeds | 0.1–0.2 |
-| **Mounts** | Horse (fast, gallop-trample), Craghorn Goat (climbs anything), Shellback (swims) and Gryphon (flies, earned from the last Warden). Whistle with R and your mount runs to you | 0.1–0.2 |
-| **Allies** | Bran the Knight, Isla the Ranger, Mira the Cleric and Thorne the Rogue, each with their own AI and a signature skill. Two travel with you, and they ride matching mounts whenever you do | 0.1–0.2 |
-| **Pets** | Beat a wild Wolf, Boar, Owl or Sand Lynx until it gives up, then use a Treat. Pets fetch loot, grow through five bond levels, and learn a skill at bond 3 | 0.1–0.2 |
+| **Mounts** | Horse (fast, gallop-trample), Craghorn Goat (climbs anything), Shellback (swims) and Gryphon (flies, earned from the last Warden). Whistle with R and your mount runs to you. Stables sell saddles and barding in three tiers | 0.1–0.6 |
+| **Allies** | Bran the Knight, Isla the Ranger, Mira the Cleric and Thorne the Rogue, each with their own AI and a signature skill. Two travel with you, and they ride matching mounts whenever you do. Since 0.6 they grow **loyal** (a second skill at loyalty 3), carry a **weapon and armour** you give them, take a **stance** (Balanced, Focus, Guard), have a **personal quest**, and talk among themselves on the road | 0.1–0.6 |
+| **Pets** | Beat a wild Wolf, Boar, Owl, Sand Lynx, Mire Toad, Crag Ram or Tidecrab until it gives up, then use a Treat. Pets fetch loot, grow through five bond levels, and learn a skill at bond 3 | 0.1–0.6 |
 | **Main story** | Elder Maren in Hearthmoor sends you after the five Wardens. Each is a three-phase boss fight in its own biome, and each speaks as it falls | 0.2 / 0.5 |
 | **Villagers and side quests** | Twelve named villagers, two in every village, with eleven side quests: hunts for named beasts, hand-ins, chains across villages and three choices that stick (a blade or cheaper reforging, paying a stranger's debt or taking her heirloom). Rewards include permanent perks and skill points. Track it all in the **Journal** (O) | 0.5 |
 | **Post-game** | After the ending, Elder Maren sends you to Gideon Hart, and Gideon to the lair of **Hollowmaw, the Hunger Beneath** | 0.5 |
@@ -124,6 +125,10 @@ journey
     Descend below a broken den: 4: Player, Party
     Dodge spike traps: 3: Player
     Break the rune ward, fell the Den Lord: 5: Player, Party
+  section Kinship
+    Give Bran a better sword: 4: Player
+    Hear Isla and Thorne bicker on the road: 4: Party
+    Bran asks for help with his oath: 5: Player, Party
   section Voices
     Help Tamsin, the Hearthmoor smith: 4: Player
     Hunt Old Notch for Wren: 4: Player, Party
@@ -228,13 +233,13 @@ Sigilward/
 
 | File | Lines | Owns |
 | --- | ---: | --- |
-| `src/game.js` | 1,950 | Rules, AI, party, bosses, dungeons, quests, bounties, crafting, weather, saves |
-| `src/art.js` | 849 | Every vector drawing, sprite overrides |
-| `src/ui.js` | 496 | HUD, panels, map, Journal, dialogue choices, save backup |
+| `src/game.js` | 2,100 | Rules, AI, party and loyalty, bosses, dungeons, quests, bounties, crafting, weather, saves |
+| `src/art.js` | 896 | Every vector drawing, sprite overrides |
+| `src/ui.js` | 520 | HUD, panels, map, Journal, dialogue choices, save backup |
 | `src/render.js` | 348 | 2.5D drawing, night, weather |
 | `src/world.js` | 438 | Overworld and dungeon generation, collision |
-| `src/data.js` | 285 | All tunables |
-| `src/story.js` | 266 | All story text, villagers and side quests |
+| `src/data.js` | 313 | All tunables |
+| `src/story.js` | 356 | All story text: villagers, side and ally quests, banter |
 | `src/audio.js` | 139 | Sound and music |
 | `src/input.js` | 102 | All input devices |
 | `src/main.js` | 80 | Boot and frame loop |
@@ -276,7 +281,7 @@ The full spec, the key list and tips for AI-generated sheets are in [assets/spri
 
 ## Roadmap
 
-0.5 "Voices" (villagers, side quests, the post-game) has shipped. Next is **0.6 "First Light"**, the sprite pass, which starts with an art-direction decision and a vertical slice. After that: 0.7 Kinship (party depth), 0.8 Under Stone (dungeons II), 0.9 Steady Hands (settings, accessibility, offline, CI), then 1.0. [ROADMAP.md](ROADMAP.md) has the plan, the 1.0 release criteria, ideas past 1.0, budgets and risks.
+0.6 "Kinship" (ally loyalty, gear, stances, quests; new pets; mount upgrades) has shipped. Next is **0.7 "First Light"**, the sprite pass, which is waiting on an art-direction decision and starts with a vertical slice. After that: 0.8 Under Stone (dungeons II), 0.9 Steady Hands (settings, accessibility, offline, CI), then 1.0. [ROADMAP.md](ROADMAP.md) has the plan, the 1.0 release criteria, ideas past 1.0, budgets and risks.
 
 ## Contributing
 

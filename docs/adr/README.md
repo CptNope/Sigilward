@@ -23,6 +23,7 @@ ADRs capture *why* the code is the way it is: the context at the time, the optio
 | [0015](0015-dungeon-scene-swap.md) | Run dungeons as a swapped-in world, not a second engine | Accepted | 0.4.0 |
 | [0016](0016-data-driven-side-quests.md) | Write side quests as data with a fixed set of step types | Accepted | 0.5.0 |
 | [0017](0017-story-before-sprites.md) | Ship the story milestone before the sprite pass | Accepted | 0.5.0 |
+| [0018](0018-companion-progression-on-the-party.md) | Store companion progression on the party record; derive stats at spawn | Accepted | 0.6.0 |
 
 ## How the decisions connect
 
@@ -46,6 +47,9 @@ flowchart TD
   A7 --> A16
   A1 --> A16
   A4 --> A17[0017 Story before sprites]
+  A10 --> A18[0018 Party progression]
+  A16 --> A18
+  A17 --> A18
 ```
 
 ## Proposed
@@ -56,7 +60,7 @@ Decisions we expect to need soon:
 | --- | --- |
 | Generator versioning | If a world-shape change is ever unavoidable ([ADR-0006](0006-separate-rng-streams.md)) |
 | Automated tests in CI | Before content lock |
-| Art direction for First Light | 0.6: see the roadmap's decision table ([ADR-0017](0017-story-before-sprites.md)) |
+| Art direction for First Light | 0.7: see the roadmap's decision table ([ADR-0017](0017-story-before-sprites.md)) |
 | Settings storage | 0.9: key remapping and accessibility options need a second localStorage key |
 | A formal `Scene` interface | When a third scene type (interiors, sky) arrives ([ADR-0015](0015-dungeon-scene-swap.md)) |
 
