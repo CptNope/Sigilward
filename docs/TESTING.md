@@ -1,0 +1,128 @@
+# Testing
+
+Sigilward has no automated test suite in CI yet ([roadmap](../ROADMAP.md#backlog)). Releases have been checked with scripted headless-browser playtests, a balance bot, save-compatibility loads and a world fingerprint. This page documents all four so anyone can repeat them.
+
+```mermaid
+flowchart LR
+  C[Change] --> W{touches world.js?}
+  W -- yes --> FP[World fingerprint check]
+  W -- no --> S
+  FP --> S{touches the save?}
+  S -- yes --> SV[Save compatibility check]
+  S -- no --> P
+  SV --> P[Playtest checklist<br/>headless or by hand]
+  P --> B{changes combat numbers?}
+  B -- yes --> BOT[Balance bot]
+  B -- no --> D[Docs and changelog]
+  BOT --> D
+  D --> PR[Open PR]
+```
+
+## Dev handles
+
+`main.js` exposes two globals for testing from the console or a headless browser:
+
+| Handle | Is | Example |
+| --- | --- | --- |
+| `window.__G` | The live state object | `__G.player.gold = 999` |
+| `window.__Game` | The `game.js` module | `__Game.recruit('mira')`, `__Game.makeEnemy('golem', x, y, 5)` |
+
+## World fingerprint check
+
+`tools/world-fingerprint.mjs` hashes every placed feature for a few seeds. Run it on `main` and on your branch, then compare:
+
+```bash
+git stash; node tools/world-fingerprint.mjs > /tmp/before.txt; git stash pop
+node tools/world-fingerprint.mjs > /tmp/after.txt
+diff <(grep frozen /tmp/before.txt) <(grep frozen /tmp/after.txt) && echo "worlds unchanged"
+```
+
+| Line | Must match? | Covers |
+| --- | --- | --- |
+| `frozen terrain` | Yes | Every tile's biome and level |
+| `frozen villages`, `dens`, `shrines`, `chests` | Yes | Positions and types; saves refer to these ids |
+| `added props` | No | Later features (Warden arenas) clear props |
+| `added wardens`, `nodes` | Only for unchanged features | Changes if you edit that feature |
+
+Verified: the `frozen` lines for seeds 1 and 42 are identical between 0.1.0 and 0.3.1.
+
+## Save compatibility check
+
+1. Check out the previous release, start seed `42`, make some progress (buy a mount, recruit, tame, clear a den), and save.
+2. Copy the save: `copy(localStorage.getItem('sigilward.save.v1'))` (use `kinbound.save.v1` for 0.3.0 and earlier).
+3. On the new build, paste it back with `localStorage.setItem(KEY, '<json>')`, reload, and press **Continue**.
+4. Check that the level, gold, party, mounts, cleared dens, story stage and talents match.
+
+## Headless playtests
+
+Each release was driven with Playwright and Chrome. The shape of a scenario:
+
+```python
+from playwright.async_api import async_playwright
+async with async_playwright() as p:
+    b = await p.chromium.launch()
+    pg = await b.new_page(viewport={'width': 1280, 'height': 760})
+    errors = []
+    pg.on('pageerror', lambda e: errors.append(str(e)))
+    await pg.goto('http://localhost:8000/index.html')
+    await pg.fill('#seed', '42'); await pg.click('#newgame')
+    await pg.evaluate("() => { __G.player.gold = 2000; __Game.buyMount('horse'); }")
+    await pg.keyboard.press('KeyR')            # whistle the horse
+    await pg.wait_for_timeout(2500)
+    assert await pg.evaluate("() => __G.player.riding") == 'horse'
+    await pg.screenshot(path='ride.png')
+    assert not errors
+```
+
+Scenarios that were run:
+
+| Scenario | Checks | Release |
+| --- | --- | --- |
+| New game, walk, attack, bolt, whirl | No errors; HUD updates | 0.1 |
+| Buy horse, whistle, ride, allies mount up | `riding`; allies drawn mounted | 0.1 |
+| Spawn mixed foes, fight, die, respawn | Death panel; respawn; 10% gold loss | 0.1 |
+| Tame: provoke, subdue, E with a Treat | Pet added and spawned | 0.1–0.3 |
+| Goat on peaks, turtle at sea, gryphon over water | Movement caps, companions follow | 0.1–0.2 |
+| Den in Engage mode | Den destroyed; quest progress | 0.1 |
+| Elder dialogue (intro, ending) | Story stages 0 → 1 → 2 | 0.2 |
+| All five Wardens | Every pattern runs without errors; phases; reward; gryphon | 0.2 |
+| Talents learn and reset | Ranks, point spend, stat recalculation | 0.2 |
+| Bounty board, accept three, finish a wanted target | Payout, list updates | 0.3 |
+| Gather, brew, reforge, drink an elixir | Materials, elixirs, +n gear, buff bar | 0.3 |
+| Each weather type | Overlay draws; no errors | 0.3 |
+| Tile texture override with a test sheet | Variants applied | 0.3 |
+| Old save under the old key | Migration, Continue works | 0.3.1 |
+| Phone viewport (390×844 and 844×390, touch) | Layout, touch buttons, Skills panel | 0.1–0.3 |
+
+## Balance bot
+
+Used for the 0.3 Warden tuning ([GAMEPLAY](GAMEPLAY.md#balance-notes)). It is injected into the page and runs every 70 ms:
+
+```mermaid
+flowchart TD
+  T[tick] --> D{inside a foe marker with under 0.55 s left,<br/>or a projectile within 60?}
+  D -- yes --> R[move away + roll]
+  D -- no --> H{HP under 40% and a draught left?}
+  H -- yes --> F[drink]
+  H -- no --> B{boss burrowed?}
+  B -- yes --> W[wait]
+  B -- no --> M[close to 62 · slash under 95 ·<br/>whirl when close · bolt at 95–300]
+```
+
+It reports boss health, player health, potions used, deaths and companion status every 5 s.
+
+## Playtest checklist
+
+Run before every PR that changes gameplay, UI or rendering. Check the browser console for errors throughout.
+
+- [ ] Title loads; **New journey** with seed `42` starts in Hearthmoor
+- [ ] Move, slash combo, Firebolt, Whirlwind, roll, draught
+- [ ] Talk to the Elder; dialogue advances and closes
+- [ ] Buy a horse; whistle; ride; gallop; allies ride along
+- [ ] Recruit an ally; orders 1 / 2 / 3 behave
+- [ ] Provoke and tame a beast
+- [ ] Take a bounty; gather a node; brew at the market
+- [ ] Open Pack, Party, Skills, Map; travel to an awakened shrine
+- [ ] Night falls (or set `__G.clock = 0.95`); lights and spawns look right
+- [ ] Phone size (390×844) with `?touch`: buttons work, panels fit
+- [ ] Reload and **Continue**: progress intact

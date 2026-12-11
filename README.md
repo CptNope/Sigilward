@@ -2,169 +2,266 @@
 
 **Play it:** https://cptnope.github.io/Sigilward/
 
-A 2.5D open-world action RPG that runs in the browser. You fight in real time alongside companions you recruit, pets you tame and mounts you ride. All the art is vector placeholder for now, and the game is built so each piece can be swapped for a sprite sheet without touching game code.
+Sigilward is a 2.5D open-world action RPG that runs in the browser. You ride out across a procedurally generated land with a party you build yourself: companions you hire, beasts you tame and mounts that take you where your feet can't. Together you break five corrupted Wardens and claim their sigils.
 
-No build step, no dependencies: plain ES modules and a single `<canvas>`.
+All the art is placeholder vector graphics, drawn in code. Each piece can be swapped for a sprite sheet by adding one entry to a manifest, with no code changes.
 
-## Run it
+There is no build step and there are no runtime dependencies: plain ES modules, one `<canvas>`, about 4,000 lines of JavaScript.
+
+| | |
+| --- | --- |
+| **Version** | 0.3.1 ([changelog](CHANGELOG.md)) |
+| **Status** | Playable prototype, vector placeholder art |
+| **Platforms** | Desktop and mobile browsers; keyboard and mouse, gamepad, touch |
+| **Engine** | Hand-written Canvas 2D renderer, no framework |
+| **License** | [MIT](LICENSE) |
+
+## Contents
+
+- [Quick start](#quick-start)
+- [What's in the game](#whats-in-the-game)
+- [Controls](#controls)
+- [How the game fits together](#how-the-game-fits-together)
+- [Project layout](#project-layout)
+- [Moving to sprite art](#moving-to-sprite-art)
+- [Documentation](#documentation)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+
+## Quick start
 
 ```bash
-python3 -m http.server 8000   # or any static server
+git clone https://github.com/CptNope/Sigilward.git
+cd Sigilward
+python3 -m http.server 8000        # or: npx serve, php -S localhost:8000, any static server
 # open http://localhost:8000
 ```
 
-It needs to be served over HTTP, not opened from `file://`, because it uses ES modules and `fetch`. GitHub Pages works as-is.
+Serve the folder over HTTP. Opening `index.html` straight from disk (`file://`) won't work, because browsers block ES modules and `fetch` there.
 
-## What's in this build
+**GitHub Pages:** the repo is ready as-is. In *Settings → Pages*, set the source to *Deploy from a branch*, choose `main` and `/ (root)`. The `.nojekyll` file makes Pages serve every file untouched.
 
-- **Open world:** a 320×320-tile procedural map (about 10,000 × 10,000 world units) with ten biomes, five elevation levels with cliffs, coasts, sea isles, roads and bridges. The world seed can be typed on the title screen.
-- **2.5D renderer:** a 3/4 oblique ground plane with raised terrain, drawn row by row so cliffs, buildings, trees and characters occlude each other correctly. Trees and roofs fade when you walk behind them.
-- **Combat:** a three-hit sword combo, a Firebolt (area damage), a Whirlwind and a dodge roll with i-frames. Enemies telegraph their attacks with red ground markers. There is hit-stop, knockback, crits and floating numbers.
-- **Mounts:** buy a Horse (fast, with a gallop that tramples), a Craghorn Goat (climbs cliffs and the impassable peaks) or a Shellback (swims the open sea). Whistle with R and your mount runs to you.
-- **Allies:** hire Bran the Knight (taunts), Isla the Ranger (archer who kites), Mira the Cleric (heals, double damage to undead) and Thorne the Rogue (flanks). Two travel with you at once, and they **ride alongside you** on matching mounts whenever you're mounted.
-- **Pets:** weaken a wild Wolf, Boar, Owl or Sand Lynx until it gives up, then press E with a Treat. Pets fight beside you and fetch loot.
-- **Party orders:** Follow, Engage (hunts dens too) and Hold position.
-- **World:** 6 villages, each with an inn, stable, market and well; 34 monster dens that keep spawning until you destroy them; 10 shrines that act as fast travel and respawn points; and chests, the best of them on mountain summits and far isles.
-- **Progression:** XP and levels (companions scale with you), randomised gear in four rarities, gold, shops, seven guide quests, a day/night cycle with stronger night spawns and undead, and distance-based enemy levels.
-- **UI:** HUD, minimap, a world map with fog of war and click-to-travel, and Pack, Party, Inn, Stable and Market screens.
-- **Input:** keyboard and mouse, gamepad, and touch (virtual stick with buttons; add `?touch` to the URL to force it on).
-- **Saving:** autosaves to `localStorage` every 40 seconds, at inns and shrines, and when the tab closes.
+**World seeds:** type any text or number into the seed box on the title screen to get the same world every time. Seed `42` is the one used in the docs and tests.
 
-### New in 0.2: Wardens & Bonds
+## What's in the game
 
-- **Main story:** Elder Maren by the Hearthmoor well sends you after the five Wardens, then ends the story once you hold all five sigils. Dialogue is shown in its own box with portraits.
-- **Warden bosses:** Thornback (Greenwood), Ssareth (Sunscar), Ylva (Frostreach), Mirethrall (Mirefen) and Kharros (Skyspire Peaks, reachable by goat). Each has three phases built from these attacks: slam, root lines, falling rain, spit fans, novas, charges, burrowing and summoning adds. Every big hit is marked on the ground before it lands, and a boss health bar with phase pips appears during the fight. Each Warden gives a skill point and epic gear.
-- **Gryphon:** breaking Kharros earns a flying mount that crosses sea, cliffs and peaks. Your companions fly alongside you.
-- **Skill tree (T):** Blade, Flame and Kin trees with 12 talents, each tree ending in a capstone. You earn one point per level and per Warden, and can reset them for gold.
-- **Companion skills:** Bran's Shield Wall, Isla's Volley, Mira's Sanctuary and Thorne's Shadowstep, used automatically by their AI.
-- **Pet bonds:** pets earn bond from fights, getting stronger each level. At bond 3 they learn a skill: Howl, Gore, Dive or Pounce.
-- **Combat:** stuns, burn and bleed damage over time, and companions now step out of danger zones.
+```mermaid
+mindmap
+  root((Sigilward))
+    World
+      320×320 tiles
+      10 biomes
+      5 elevation levels
+      Day and night
+      Weather
+    Party
+      4 hireable allies
+      4 tameable pets
+      4 mounts
+      Party orders
+    Combat
+      Sword combo
+      Firebolt
+      Whirlwind
+      Dodge roll
+      Telegraphed attacks
+    Progress
+      Levels and gear
+      12 talents
+      Reforging
+      Pet bonds
+    Things to do
+      Main story
+      5 Warden bosses
+      Bounty boards
+      Monster dens
+      Gathering and alchemy
+      Chests and shrines
+```
 
-### New in 0.3: Hearth & Horizon
+### Systems at a glance
 
-- **Bounty boards:** every village has a notice board with four new jobs each morning: a hunt, a den to break, a named elite with escorts, and a gathering order. You can carry three at a time, rewards pay out the moment a job is done, and targets are marked on the map.
-- **Gathering:** 300 herb and ore nodes (Sunleaf, Frostcap, Bogroot, Emberbloom, Iron Ore) grow by biome and regrow after two in-game days.
-- **Alchemy:** the market's Alchemy tab brews Healing Draughts, Treats and three 2-minute elixirs (Might, Frostward, Swiftness).
-- **Reforging:** spend Iron Ore and gold to push an equipped item up to +5, about 12% stronger per level.
-- **Weather:** rain, thunderstorms with lightning, snowfall, sandstorms and fog, picked from what fits the biome you're in.
-- **Music:** a generated soundtrack per region, a calmer theme at night and in villages, and a drum-driven boss theme. Toggle it with B or from the menu.
-- **Ground textures:** the sprite manifest now accepts `tile_*` keys for ground tiles, plus `node_*` and `bld_board`.
-- **Balance:** Wardens have three times the health, hit 20% harder and attack more often. Sword swings are slower (0.36 s, finisher 0.6 s). A bot-driven test puts a level-7 party at about 55 s against Thornback.
-- **Stability:** an error in one frame no longer freezes the game.
+| System | What you get | Since |
+| --- | --- | --- |
+| **Open world** | A seeded 320×320-tile map: sea, coast, meadow, forest, fen, desert, snow, highlands and impassable peaks. Five height levels with cliffs, sea isles, roads with bridges, and fog of war | 0.1 |
+| **2.5D renderer** | A tilted 3/4 ground plane with raised terrain, drawn row by row so cliffs, roofs, trees and characters overlap correctly. Trees and roofs fade when you walk behind them | 0.1 |
+| **Combat** | A three-hit sword combo, Firebolt (area damage), Whirlwind, and a roll that briefly makes you invulnerable. Every enemy attack is telegraphed. Hit-stop, knockback, crits, stuns, burns and bleeds | 0.1–0.2 |
+| **Mounts** | Horse (fast, gallop-trample), Craghorn Goat (climbs anything), Shellback (swims) and Gryphon (flies, earned from the last Warden). Whistle with R and your mount runs to you | 0.1–0.2 |
+| **Allies** | Bran the Knight, Isla the Ranger, Mira the Cleric and Thorne the Rogue, each with their own AI and a signature skill. Two travel with you, and they ride matching mounts whenever you do | 0.1–0.2 |
+| **Pets** | Beat a wild Wolf, Boar, Owl or Sand Lynx until it gives up, then use a Treat. Pets fetch loot, grow through five bond levels, and learn a skill at bond 3 | 0.1–0.2 |
+| **Main story** | Elder Maren in Hearthmoor sends you after the five Wardens. Each is a three-phase boss fight in its own biome | 0.2 |
+| **Talents** | Twelve talents in three trees (Blade, Flame, Kin), each tree ending in a capstone. Points come from levels and Wardens. Reset for gold | 0.2 |
+| **Bounties** | Every village posts four new jobs each morning: hunt, den, wanted elite, gather. Carry up to three | 0.3 |
+| **Crafting** | 300 herb and ore nodes, alchemy (potions, Treats, three elixirs) and reforging gear up to +5 | 0.3 |
+| **Atmosphere** | Weather by biome (rain, storms with lightning, snow, sandstorms, fog) and a generated soundtrack per region, plus night and boss themes | 0.3 |
+
+Every stat, price and drop rate is listed in [docs/DATA-TABLES.md](docs/DATA-TABLES.md), which is generated from the game data.
+
+### A typical first hour
+
+```mermaid
+journey
+  title First hour in Sigilward
+  section Hearthmoor
+    Talk to Elder Maren: 5: Player
+    Buy a horse: 5: Player
+    Hire Bran or Isla: 4: Player
+    Take three bounties: 4: Player
+  section The wilds
+    Tame a wolf with a Treat: 5: Player
+    Break a monster den: 4: Player, Party
+    Gather herbs, brew an elixir: 3: Player
+  section First Warden
+    Find Thornback on the map: 4: Player
+    Three-phase boss fight: 5: Player, Party
+    Claim the Sigil of Roots: 5: Player
+```
 
 ## Controls
 
-| Action | Keyboard / mouse | Gamepad |
-| --- | --- | --- |
-| Move | WASD / arrows | Left stick |
-| Aim | Mouse (otherwise auto-aims at the nearest foe) | Right stick |
-| Slash (3-hit combo) | J / left click | A / RT |
-| Firebolt (10 MP) | K / right click | X |
-| Whirlwind (20 MP) | Q | LB |
-| Roll / gallop when mounted | Space | B |
-| Healing Draught | F | LT |
-| Mount, dismount, whistle | R | RB |
-| Interact, tame, revive | E | Y |
-| Party: follow / engage / hold | 1 / 2 / 3 | D-pad |
-| Skills · Party · Pack · Map · Menu | T · P · I · M · Esc | Start / Back |
-| Zoom | Mouse wheel, + / − | |
-| Sound on/off · music on/off | N · B | |
+| Action | Keyboard and mouse | Gamepad | Touch |
+| --- | --- | --- | --- |
+| Move | WASD or arrows | Left stick | Left half of screen |
+| Aim | Mouse (otherwise auto-aims at the nearest foe) | Right stick | Auto-aim |
+| Slash (three-hit combo) | J or left click | A or RT | Slash |
+| Firebolt (10 mana) | K or right click | X | Bolt |
+| Whirlwind (20 mana) | Q | LB | Whirl |
+| Roll / gallop when mounted | Space | B | Roll |
+| Healing Draught | F | LT | Draught |
+| Mount, dismount, whistle | R | RB | Mount |
+| Interact, tame, revive, gather | E | Y | Use |
+| Party: follow / engage / hold | 1 / 2 / 3 | D-pad up / right / down (left cycles) | Orders (cycles) |
+| Skills · Party · Pack · Map | T · P · I · M | Start opens Pack, Back opens Map | Top bar |
+| Menu / pause | Esc | | Menu |
+| Zoom | Mouse wheel, + / − | | |
+| All sound · music | N · B | | |
 
-## Architecture
+## How the game fits together
 
 ```mermaid
 flowchart LR
-  main[main.js<br/>boot + frame loop] --> input[input.js<br/>keys, mouse, touch, pad]
-  main --> game[game.js<br/>rules, AI, party, loot, quests, save]
-  main --> render[render.js<br/>2.5D row renderer, night lighting]
-  main --> ui[ui.js<br/>HUD, minimap, panels, map]
-  game --> world[world.js<br/>procedural generation + collision]
-  game --> data[data.js<br/>enemies, allies, pets, mounts, items, quests]
-  render --> art[art.js<br/>vector placeholders + sprite override]
-  art -. reads .-> manifest[(assets/sprites/manifest.json)]
-  game --> state[(state.js<br/>shared G object)]
-  render --> state
-  ui --> state
+  subgraph Browser
+    HTML[index.html] --> Main[main.js<br/>boot and frame loop]
+  end
+  Main --> Input[input.js<br/>keys, mouse, touch, pad]
+  Main --> Game[game.js<br/>rules, AI, party, quests, saves]
+  Main --> Render[render.js<br/>2.5D renderer, night, weather]
+  Main --> UI[ui.js<br/>HUD, panels, map, dialogue]
+  Game --> World[world.js<br/>generation and collision]
+  Game --> Data[(data.js<br/>all tunables)]
+  Game --> Audio[audio.js<br/>SFX and music]
+  Render --> Art[art.js<br/>vector art and sprite override]
+  Art -. reads .-> Manifest[(assets/sprites/manifest.json)]
+  Game & Render & UI --> State[(state.js<br/>shared G object)]
+  Game -. saves .-> LS[(localStorage)]
 ```
 
-### How a frame runs
+Every frame runs the same pipeline:
 
 ```mermaid
 sequenceDiagram
-  participant L as main loop
+  autonumber
+  participant L as Frame loop
+  participant I as Input
   participant G as game.update
   participant R as render
   participant U as HUD
-  L->>L: poll gamepad, mouse to world coords
-  L->>G: update(dt) (skipped while a panel is open)
-  G->>G: tick timers, knockback, elevation
-  G->>G: player input, then AI for foes, companions, mounts, beasts, dens
-  G->>G: separation, projectiles, particles, loot
-  G->>G: spawner, discovery, interaction prompt, autosave, camera
+  L->>I: poll gamepad, map mouse to world
+  L->>U: handle menu keys (map, pack, skills, dialogue)
+  alt no panel open
+    L->>G: update(dt), slowed during hit-stop
+    G->>G: timers, knockback, elevation, animation state
+    G->>G: player, then AI for foes, Wardens, companions, mounts, beasts, dens
+    G->>G: separation, projectiles, ground markers, particles, loot
+    G->>G: spawner, discovery, weather, music mood, autosave, camera
+  end
   L->>R: render(ctx)
-  R->>R: for each row: ground tiles + cliff faces, then props/actors sorted by y
-  R->>R: telegraphs, particles, damage text, night light mask
-  L->>U: updateHUD (10×/s)
+  R->>R: per row: ground tiles and cliff faces, then objects sorted by y
+  R->>R: markers, telegraphs, particles, damage text, night, weather
+  L->>U: updateHUD (about 12 times a second)
 ```
 
-### Companion brain
+The deep dives are [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/AI.md](docs/AI.md) and [docs/WORLD-GENERATION.md](docs/WORLD-GENERATION.md). The reasoning behind the big choices is in the [architecture decision records](docs/adr/README.md).
 
-```mermaid
-stateDiagram-v2
-  [*] --> Follow
-  Follow --> Fight: foe attacking the party, or your last target
-  Fight --> Follow: target gone
-  Follow --> Fetch: pet sees loot
-  Fetch --> Follow
-  Follow --> Teleport: more than 640 units away
-  Teleport --> Follow
-  Fight --> Downed: HP 0
-  Downed --> Follow: 20 s, or you press E
+## Project layout
+
+```
+Sigilward/
+├── index.html              page shell, HUD, title and touch markup
+├── css/style.css           all UI styling
+├── src/
+│   ├── main.js             boot, resize, frame loop, title-screen drift
+│   ├── config.js           tile size, world size, 2.5D tilt, day length, save key
+│   ├── state.js            the shared G object
+│   ├── data.js             every tunable: biomes, foes, Wardens, allies, pets, mounts, items, talents, recipes, quests
+│   ├── world.js            seeded generation and collision (blockedAt)
+│   ├── game.js             actors, combat, AI, party, bosses, bounties, crafting, weather, saves
+│   ├── render.js           camera, row renderer, markers, night lighting, weather overlay
+│   ├── art.js              vector drawings and the sprite override layer
+│   ├── ui.js               HUD, minimap, panels, world map, dialogue
+│   ├── input.js            keyboard, mouse, touch stick, gamepad
+│   ├── audio.js            synth SFX, rain and wind beds, generated music
+│   └── util.js             RNG, noise, maths, colour helpers
+├── assets/sprites/         manifest.json + SPRITES.md (sprite swap guide)
+├── docs/                   architecture, AI, world gen, gameplay, saves, testing, ADRs, data tables
+├── tools/                  gen-data-tables.mjs, world-fingerprint.mjs
+├── CHANGELOG.md · ROADMAP.md · CONTRIBUTING.md · LICENSE
 ```
 
-Companions use the same `fight()` routine as enemies, with shorter wind-ups. Clerics heal whoever drops below 68%, and knights taunt foes that are hitting someone else.
-
-### Key files
-
-| File | What lives there |
-| --- | --- |
-| `src/config.js` | Tile size, world size, the `YSQ` tilt that makes it 2.5D, cliff height, day length |
-| `src/data.js` | Every tunable: biomes, enemy stats, den types, beasts, mounts, allies, items, quests |
-| `src/world.js` | Generator: elevation by percentile, biomes, isles, villages, roads, dens, shrines, chests, props; plus `blockedAt()` collision |
-| `src/game.js` | Actors, combat, AI, taming, mounts, party, spawning, quests, save/load; v0.2 block at the end: talents, ground markers, Warden AI, companion skills, bonds, story |
-| `src/render.js` | Camera projection, row-ordered drawing, night lighting |
-| `src/art.js` | All vector drawings and the sprite override layer |
-| `assets/sprites/` | `manifest.json` plus the [sprite swap guide](assets/sprites/SPRITES.md) |
-
-### Warden fight loop
-
-```mermaid
-stateDiagram-v2
-  [*] --> Dormant
-  Dormant --> Engaged: you come within range or hit it
-  Engaged --> Choose: cooldown ready
-  Choose --> Windup: next attack in the phase's pattern list
-  Windup --> Strike: ground markers / projectiles / dash
-  Strike --> Recover
-  Recover --> Engaged
-  Engaged --> Dormant: you leave the arena (it heals fully)
-  Engaged --> Broken: HP 0, you get the sigil, a skill point and loot
-  note right of Engaged: phase 2 at 66% HP, phase 3 at 33%
-```
+| File | Lines | Owns |
+| --- | ---: | --- |
+| `src/game.js` | 1,526 | Rules, AI, party, bosses, bounties, crafting, weather, saves |
+| `src/art.js` | 742 | Every vector drawing, sprite overrides |
+| `src/ui.js` | 408 | HUD, panels, map, dialogue |
+| `src/render.js` | 330 | 2.5D drawing, night, weather |
+| `src/world.js` | 323 | Generation, collision |
+| `src/data.js` | 271 | All tunables |
+| `src/audio.js` | 138 | Sound and music |
+| `src/input.js` | 102 | All input devices |
+| `src/main.js` | 80 | Boot and frame loop |
+| `src/util.js` · `state.js` · `config.js` | 101 | Helpers and shared state |
 
 ## Moving to sprite art
 
-See [`assets/sprites/SPRITES.md`](assets/sprites/SPRITES.md). In short: drop a PNG in `assets/sprites/`, add an entry to `manifest.json` under the drawable's key (`hero`, `horse`, `wolf`, `prop_1`, `bld_inn`…), and reload. Unlisted keys keep their vector art.
+Every drawable has a key (`hero`, `horse`, `wolf`, `treant`, `prop_1`, `bld_inn`, `tile_grass`…). Drop a PNG into `assets/sprites/`, list it in `manifest.json`, and reload. Anything not listed keeps its vector art, so you can switch over one sprite at a time.
 
-## Roadmap ideas
+```mermaid
+flowchart LR
+  A[Draw call for key] --> B{Sprite in manifest?}
+  B -- yes --> C[Pick animation by state:<br/>idle, walk, attack, hurt, roll, ride, down]
+  C --> D[Pick row by facing:<br/>down, left, right, up]
+  D --> E[Frame from animClock × fps]
+  E --> F[drawImage at anchor]
+  B -- no --> G[Vector placeholder]
+```
 
-- Tile atlas for ground and cliff faces
-- Ally skill trees and gear for companions
-- Pet abilities that unlock with bond level
-- More story: side quests from villagers, a post-game threat
-- Audio pass (music per biome, real SFX)
-- PWA manifest and offline cache
+The full spec, the key list and tips for AI-generated sheets are in [assets/sprites/SPRITES.md](assets/sprites/SPRITES.md).
+
+## Documentation
+
+| Doc | What it covers |
+| --- | --- |
+| [CHANGELOG.md](CHANGELOG.md) | Every release, what changed and why |
+| [ROADMAP.md](ROADMAP.md) | Planned milestones, backlog, known issues |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Conventions, recipes for adding content, PR checklist |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, entity model, render pipeline, state |
+| [docs/WORLD-GENERATION.md](docs/WORLD-GENERATION.md) | The generator step by step, with measured biome mix |
+| [docs/AI.md](docs/AI.md) | State machines for foes, Wardens, companions, beasts, mounts |
+| [docs/GAMEPLAY.md](docs/GAMEPLAY.md) | Combat maths, progression, economy, balance notes |
+| [docs/SAVE-FORMAT.md](docs/SAVE-FORMAT.md) | Save schema, compatibility rules, migration |
+| [docs/TESTING.md](docs/TESTING.md) | How the game is tested and the playtest checklist |
+| [docs/DATA-TABLES.md](docs/DATA-TABLES.md) | Generated stat tables for everything in `data.js` |
+| [docs/adr/](docs/adr/README.md) | Architecture decision records |
+| [assets/sprites/SPRITES.md](assets/sprites/SPRITES.md) | Sprite manifest spec and key list |
+
+## Roadmap
+
+Next up is **0.4 "Deep Places"**: hand-shaped dungeons under the dens, followed by a first sprite pass, villager side quests and a PWA install. See [ROADMAP.md](ROADMAP.md) for the milestone plan and backlog.
+
+## Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it covers the code conventions, how to add a foe, biome, ally or Warden, and the playtest checklist every change should pass.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+[MIT](LICENSE) © 2026 Jeremy Anderson

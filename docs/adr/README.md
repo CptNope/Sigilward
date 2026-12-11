@@ -1,0 +1,58 @@
+# Architecture decision records
+
+ADRs capture *why* the code is the way it is: the context at the time, the options weighed, and what we gave up. Write one whenever a change is hard to reverse, touches several modules, or affects saves, worlds or hosting.
+
+## Index
+
+| # | Decision | Status | Version |
+| ---: | --- | --- | --- |
+| [0001](0001-vanilla-es-modules-no-build.md) | Ship vanilla ES modules with no build step | Accepted | 0.1.0 |
+| [0002](0002-canvas-oblique-row-renderer.md) | Draw the world with a Canvas 2D oblique renderer in row order | Accepted | 0.1.0 |
+| [0003](0003-shared-state-object.md) | Keep runtime state in one shared `G` object | Accepted | 0.1.0 |
+| [0004](0004-vector-placeholders-sprite-override.md) | Draw vector placeholders, overridable per key by a sprite manifest | Accepted | 0.1.0 |
+| [0005](0005-seeded-world-percentile-thresholds.md) | Generate the world from a seed, using percentile thresholds | Accepted | 0.1.0 |
+| [0006](0006-separate-rng-streams.md) | Place post-launch world features from their own RNG streams | Accepted | 0.2.0 |
+| [0007](0007-localstorage-saves-and-migration.md) | Save to localStorage under a versioned key, with forward migration | Accepted | 0.1.0 / 0.3.1 |
+| [0008](0008-shared-fight-brain.md) | One `fight()` brain for foes, beasts and companions | Accepted | 0.1.0 |
+| [0009](0009-ground-marker-telegraphs.md) | Telegraph area attacks with timed ground markers | Accepted | 0.2.0 |
+| [0010](0010-companions-copy-mount-capabilities.md) | Companions copy the player's mount capabilities and ride alongside | Accepted | 0.1.0 / 0.2.0 |
+| [0011](0011-subdue-before-tame.md) | Wild beasts are subdued, never killed outright, before taming | Accepted | 0.1.0 |
+| [0012](0012-procedural-webaudio.md) | Generate placeholder sound and music with WebAudio | Accepted (placeholder) | 0.1.0 / 0.3.0 |
+| [0013](0013-rename-to-sigilward.md) | Rename the game from Kinbound to Sigilward | Accepted | 0.3.1 |
+| [0014](0014-branch-pr-and-pages-from-main.md) | Work in branches and PRs; deploy GitHub Pages from `main` | Accepted | 0.3.1 |
+
+## How the decisions connect
+
+```mermaid
+flowchart TD
+  A1[0001 No build] --> A2[0002 Row renderer]
+  A1 --> A3[0003 Shared G]
+  A2 --> A4[0004 Sprite override]
+  A5[0005 Seeded world] --> A6[0006 Separate RNG streams]
+  A5 --> A7[0007 Save deltas]
+  A6 --> A7
+  A13[0013 Rename] --> A7
+  A8[0008 Shared fight brain] --> A9[0009 Ground markers]
+  A8 --> A11[0011 Subdue before tame]
+  A10[0010 Ride alongside] --> A8
+  A1 --> A14[0014 PRs + Pages]
+  A1 --> A12[0012 WebAudio]
+```
+
+## Proposed
+
+Decisions we expect to need soon:
+
+| Topic | Trigger |
+| --- | --- |
+| Scene system for dungeons | 0.4: how the overworld freezes and resumes, and what gets saved |
+| Story data format | 0.6: dialogue trees and quest chains outside `game.js` |
+| Generator versioning | If a world-shape change is ever unavoidable ([ADR-0006](0006-separate-rng-streams.md)) |
+| Automated tests in CI | Before content lock |
+
+## Writing a new ADR
+
+1. Copy [template.md](template.md) to `NNNN-short-title.md` (next number, kebab-case).
+2. Fill in the context, decision, alternatives and consequences. Add a diagram if the shape matters.
+3. Add a row to the index above and link it from the PR.
+4. ADRs are immutable once accepted: to change course, write a new one and mark the old one *Superseded by ADR-NNNN*.
