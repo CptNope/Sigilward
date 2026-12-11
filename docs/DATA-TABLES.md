@@ -29,6 +29,8 @@ Level-1 values are shown. At spawn, foes scale with level: health ×(1 + 0.24·(
 | 7 | Frostreach | `#e7eef5` | `#8ea3b8` | Frost Imp, Greywolf | clear 3, snow 5, fog 1 |
 | 8 | Stoneback Highlands | `#8f8c79` | `#5f5c50` | Crag Golem, Frost Imp, Greywolf | clear 4, rain 2, storm 1, fog 2, snow 1 |
 | 9 | Skyspire Peaks | `#aeb0b8` | `#6e707a` | Crag Golem, Frost Imp | clear 3, snow 4, storm 2 |
+| 10 | The Depths | `#625a66` | `#2b2731` | — | — |
+| 11 | Cave Wall | `#221f27` | `#141217` | — | — |
 
 ## Foes
 
@@ -67,6 +69,20 @@ Level-1 values are shown. At spawn, foes scale with level: health ×(1 + 0.24·(
 | `titan` | Kharros, Warden of the Skyspire | 1450 | 20 | 9 | charge → slam → rain | rain → charge → slam → nova | charge → rain → nova → charge → slam | Crag Golem | Sigil of Storms | Gryphon mount |
 
 In game, Warden level is max(4, area level + 2), health is base ×3 ×(1 + 0.26·(L−1)) and attack is base ×1.2 ×(1 + 0.13·(L−1)). Phase 2 starts at 66% health, phase 3 at 33%.
+
+## Dungeons and Den Lords
+
+| Den type | Dungeon | Den Lord | Base HP | ATK | DEF | Phase 1 | Phase 2 | Phase 3 | Adds |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `camp` | Smugglers' Tunnels | Varga, the Bandit Chieftain | 520 | 14 | 4 | charge → spit → summon | charge → rain → spit | charge → rain → summon → spit | Bandit |
+| `lair` | Gnawed Hollows | Old Greymaw, the Alpha | 480 | 15 | 3 | charge → summon → slam | charge → charge → slam | charge → summon → charge → slam | Greywolf |
+| `bog` | Drowned Warren | The Mire Mother | 620 | 14 | 4 | spit → summon → slam | rain → spit → summon | rain → nova → spit → slam | Meadow Slime |
+| `tomb` | Sunken Crypt | Hollow King Ashur | 560 | 15 | 5 | nova → summon → charge | nova → charge → rain | nova → summon → rain → charge | Restless Bones |
+| `ice` | Rimeheart Caverns | The Rime Sovereign | 500 | 14 | 3 | spit → nova → summon | rain → nova → spit | nova → rain → spit → summon | Frost Imp |
+| `crag` | The Golem Forge | The Elder Golem | 760 | 18 | 7 | charge → slam → roots | roots → charge → slam | charge → rain → roots → slam | Crag Golem |
+| `pit` | Ooze Cellars | The Slime Monarch | 460 | 12 | 2 | slam → summon → spit | slam → spit → summon | rain → slam → summon → spit | Meadow Slime |
+
+Dungeon level is the den's area level + 1. Den Lords are one level higher, with health = base × 2 × (1 + 0.26·(L−1)) and attack = base × 1.1 × (1 + 0.13·L). A rune ward makes them immune until every brood foe in the dungeon is dead.
 
 ## Allies
 
@@ -181,6 +197,7 @@ Base stat = (4 + 1.7 × item level) × rarity multiplier. Weapons give attack = 
 | `villages` | Wayfarer | Discover every village. (6) | 150g, 250 XP |
 | `peak` | Above the Clouds | Open a chest on the Skyspire Peaks. A Craghorn can climb. | 220g, 320 XP |
 | `island` | Across the Deep | Open a chest on a far shore. A Shellback can swim. | 220g, 320 XP |
+| `delve` | Into the Deep | Break a den, then descend and defeat the Den Lord below. | 120g, 200 XP |
 
 ## Bounties
 

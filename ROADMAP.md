@@ -10,10 +10,11 @@ This is the plan, not a promise. Milestones are themed content updates, as the c
 | Combat core | ✅ Solid | Balance was tested by a bot, not yet by people |
 | Party (allies, pets, mounts) | ✅ Solid | Companion pathing is simple steering; can get stuck on long cliff walls |
 | Story | 🟡 Thin | One NPC, about 15 lines of dialogue, one ending |
-| Bosses | ✅ Five Wardens | No unique arenas or music per boss yet |
+| Bosses | ✅ Five Wardens, seven Den Lords | No unique arenas or music per boss yet |
+| Dungeons | ✅ One per den (34 per world) | Generated rooms, traps and a rune ward; no lever puzzles yet |
 | Art | 🟡 Placeholder | Every key can take a sprite; no sprites made yet |
 | Audio | 🟡 Placeholder | Synth SFX and generated music |
-| Saves | ✅ Versioned | localStorage only; no export or cloud sync |
+| Saves | ✅ Versioned, with backup codes | localStorage plus copy/paste save codes; no cloud sync |
 | Tests | 🔴 Mostly manual | Scripted headless playtests run per release; `tools/world-fingerprint.mjs` guards world stability; nothing runs in CI yet |
 | Accessibility | 🟡 Partial | Keyboard, pad and touch work; no remapping, colour-blind mode or text scaling |
 
@@ -28,9 +29,9 @@ gantt
   0.1 First playable            :done, m1, 2026-12-10, 1d
   0.2 Wardens and Bonds         :done, m2, 2026-12-11, 1d
   0.3 Hearth and Horizon        :done, m3, 2026-12-11, 1d
+  0.4 Deep Places (dungeons)    :done, m4, 2026-12-11, 1d
   section Next
-  0.4 Deep Places (dungeons)    :active, m4, 2026-12-14, 14d
-  0.5 First Light (sprite pass) :m5, after m4, 21d
+  0.5 First Light (sprite pass) :active, m5, 2026-12-14, 21d
   0.6 Voices (story and NPCs)   :m6, after m5, 21d
   0.7 Kinship (party depth)     :m7, after m6, 14d
   section Release
@@ -39,18 +40,17 @@ gantt
   1.0 Release                   :milestone, m10, after m9, 0d
 ```
 
-### 0.4 Deep Places: dungeons
+### ✅ 0.4 Deep Places: dungeons (shipped)
 
-Dens become doorways. Breaking a den opens a short underground level with its own layout, a mini-boss and a guaranteed rare chest.
-
-| Item | Detail |
+| Planned | Shipped as |
 | --- | --- |
-| Dungeon generator | Room-and-corridor layouts from the den's seed; the same 2.5D renderer with a cave tileset and a fixed camera height |
-| Scene switching | `G.scene` = overworld or dungeon; the overworld is frozen and restored on exit ([ADR to write](docs/adr/README.md#proposed)) |
-| Mini-bosses | One per den type, reusing Warden attack patterns at a smaller scale |
-| Traps and puzzles | Pressure plates, spike rows, lever doors |
-| Mounts | Can't be ridden underground; companions still follow |
-| Save | Dungeon progress per den; cleared dungeons stay cleared |
+| Dungeon generator | ✅ Rooms joined by a minimum spanning tree plus loops, 3-wide corridors, themed clutter; seeded per den |
+| Scene switching | ✅ A world-shaped object swapped into `G.world` ([ADR-0015](docs/adr/0015-dungeon-scene-swap.md)) |
+| Mini-bosses | ✅ Seven Den Lords on the Warden brain |
+| Traps and puzzles | ✅ Spike traps and a rune ward (clear the brood to break it). ⏭ Lever doors and pressure plates moved to the backlog |
+| Mounts | ✅ Wait outside; whistle disabled underground |
+| Save | ✅ `delved` per den; saving underground stores the surface position |
+| *(bonus)* Save backup | ✅ Copy and load save codes from the menu |
 
 ### 0.5 First Light: sprite pass
 
@@ -89,7 +89,6 @@ Dens become doorways. Breaking a den opens a short underground level with its ow
 | Key remapping | Settings panel; stored per browser |
 | Accessibility | Colour-blind telegraph palette, text scaling, reduced shake and flash, a toggle for held attack |
 | PWA | Manifest and service worker for offline play and install (on GitHub Pages; artifact hosts block service workers) |
-| Save export | Copy and paste a save string; import on another device |
 | Automated tests | Headless smoke tests in `tools/` that run on every PR via GitHub Actions |
 | Performance | Cache cliff faces and ground per chunk into offscreen canvases |
 | Content lock | Final balance pass with human playtesters |
@@ -105,12 +104,11 @@ quadrantChart
   quadrant-2 Do next
   quadrant-3 Fill-ins
   quadrant-4 Reconsider
-  Save export: [0.2, 0.62]
+  Dungeon puzzles: [0.5, 0.6]
   Key remapping: [0.35, 0.55]
   PWA install: [0.3, 0.7]
   Smoke tests in CI: [0.4, 0.8]
   Chunked ground cache: [0.6, 0.42]
-  Dungeons: [0.75, 0.9]
   Sprite pass: [0.85, 0.85]
   Villager quests: [0.6, 0.72]
   Ally gear: [0.45, 0.45]
@@ -125,7 +123,8 @@ quadrantChart
 | --- | --- | --- | --- |
 | Automated smoke tests in CI | High | Low-med | Port the headless playtests into `tools/` and run them with GitHub Actions |
 | PWA install and offline play | High | Low | Works on Pages only |
-| Save export and import | Med | Low | Base64 string in the menu |
+| Lever doors and pressure-plate puzzles | Med | Med | Deferred from 0.4; dungeon rooms are ready for them |
+| Dungeon variety | Med | Med | Multi-floor dungeons, themed tile palettes per den type, secret rooms |
 | Chunked ground rendering | Med | Med | Draw 16×16-tile chunks into offscreen canvases; redraw on zoom |
 | Better companion pathing | Med | Med | A* over the tile grid with cliff rules, used only when steering fails |
 | Per-Warden music themes | Med | Low | New moods in `audio.js` |
@@ -141,5 +140,5 @@ quadrantChart
 | Keyboard-only auto-aim ignores unprovoked wild beasts | By design | Face the beast or aim with the mouse to start taming ([ADR-0011](docs/adr/0011-subdue-before-tame.md)) |
 | Generated music is thin | Low | Real tracks in the 0.5 to 0.8 window |
 | Boss fights balanced by bot only | Medium | Human playtest pass planned for 0.9 |
-| localStorage can be cleared by the browser | Medium | Save export planned for 0.8 |
+| localStorage can be cleared by the browser | Medium | Use *Copy save code* in the menu to keep a backup |
 | Fonts come from Google Fonts | Low | Self-host them in 0.8 for offline play |

@@ -83,7 +83,7 @@ export function updateHUD(dt) {
   let html = comps.map((c) => `<div class="pm ${c.downed ? 'down' : ''}"><div class="pn"><b>${esc(c.name)}</b><span>${esc(c.cls || '')}</span></div><div class="pbar"><i style="width:${Math.max(0, (c.hp / c.maxHp) * 100)}%"></i></div>${c.downed ? `<small>Down, ${Math.ceil(c.downT)}s</small>` : ''}</div>`).join('');
   const mk = G.party.activeMount;
   if (mk) {
-    const st = p.riding ? 'Riding' : G.party.mountCd > 0 ? `Recovering ${Math.ceil(G.party.mountCd)}s` : G.mountEnt ? (G.mountEnt.called ? 'Coming' : 'Waiting nearby') : 'Whistle with R';
+    const st = G.scene === 'dungeon' ? 'Waiting outside' : p.riding ? 'Riding' : G.party.mountCd > 0 ? `Recovering ${Math.ceil(G.party.mountCd)}s` : G.mountEnt ? (G.mountEnt.called ? 'Coming' : 'Waiting nearby') : 'Whistle with R';
     html += `<div class="pm mount"><div class="pn"><b>${esc(MOUNTS[mk].name)}</b><span>${st}</span></div></div>`;
   }
   $('#party').innerHTML = html;
@@ -108,11 +108,11 @@ export function updateHUD(dt) {
   // clock & region
   const rn = Game.regionName();
   const wx = G.weather && G.weather.k > 0.4 && G.weather.type !== 'clear' ? ` · ${WEATHER[G.weather.type].name}` : '';
-  $('#clock').textContent = `Day ${G.day} · ${fmtTime(G.clock)}${isNight() ? ' · Night' : ''}${wx}`;
+  $('#clock').textContent = G.scene === 'dungeon' ? (G.dungeon.brood ? `Underground · ${G.dungeon.brood} guard the ward` : 'Underground · ward broken') : `Day ${G.day} · ${fmtTime(G.clock)}${isNight() ? ' · Night' : ''}${wx}`;
   const bnames = { might: ['Might', '#ff7a5a'], ward: ['Frostward', '#8fd8ff'], swift: ['Swiftness', '#c0ff8a'], shield: ['Shield Wall', '#9fc4ff'], howl: ['Howl', '#ffd0a0'] };
   $('#buffs').innerHTML = Object.entries(G.buffs).filter(([, v]) => v > 0).map(([k, v]) => `<span style="--bc:${bnames[k][1]}">${bnames[k][0]} <b>${v >= 60 ? Math.floor(v / 60) + ':' + String(Math.floor(v % 60)).padStart(2, '0') : Math.ceil(v) + 's'}</b></span>`).join('');
   $('#region').textContent = rn;
-  if (rn !== lastRegion) { if (lastRegion) banner(rn, G.world.villages.some((v) => v.name === rn) ? 'Village' : 'Region'); lastRegion = rn; }
+  if (rn !== lastRegion) { if (lastRegion && G.scene !== 'dungeon' && lastRegion !== (G.dungeon && G.dungeon.D.name)) banner(rn, G.world.villages.some((v) => v.name === rn) ? 'Village' : 'Region'); lastRegion = rn; }
   drawMinimap();
 }
 
@@ -128,6 +128,8 @@ function drawMinimap() {
   const k = S / span, to = (x, y) => [(x / TILE - tx) * k, (y / TILE - ty) * k];
   for (const v of G.world.villages) if (G.villages.has(v.id)) { const [x, y] = to(v.x, v.y); c.fillStyle = '#f2c14e'; c.fillRect(x - 3, y - 3, 6, 6); }
   for (const d of G.world.dens) if (G.seenDens.has(d.id) && !G.cleared.has(d.id)) { const [x, y] = to(d.x, d.y); c.fillStyle = '#e5483f'; c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill(); }
+  if (!G.world.isDungeon) for (const dn of G.world.dens) if (G.cleared.has(dn.id) && !G.delved.has(dn.id)) { const [x, y] = to(dn.x, dn.y); c.fillStyle = '#c99aff'; c.beginPath(); c.moveTo(x - 4, y - 3); c.lineTo(x + 4, y - 3); c.lineTo(x, y + 4); c.fill(); }
+  for (const ex of G.world.exits || []) { const [x, y] = to(ex.x, ex.y); c.fillStyle = '#fff3c0'; c.fillRect(x - 3, y - 3, 6, 6); }
   for (const w of G.world.wardens || []) if (!G.wardensDown.has(w.id) && (G.story.stage >= 1 || G.fog[w.ty * WW + w.tx])) { const [x, y] = to(w.x, w.y); c.fillStyle = '#ff5a8a'; c.beginPath(); c.moveTo(x, y - 5); c.lineTo(x + 5, y + 4); c.lineTo(x - 5, y + 4); c.closePath(); c.fill(); }
   for (const s of G.world.shrines) if (G.seenShrines.has(s.id)) { const [x, y] = to(s.x, s.y); c.fillStyle = G.shrines.has(s.id) ? '#7fe8ff' : '#6a7c8a'; c.fillRect(x - 2, y - 2, 4, 4); }
   for (const e of G.ents) {
@@ -232,8 +234,11 @@ function renderPanel() {
       break;
     }
     case 'map': {
-      title = 'Map of the Wilds'; sub = 'Click a village or awakened shrine to travel there';
-      body = `<div class="mapwrap"><canvas id="bigmap"></canvas></div><div class="legend"><span><i style="background:#f2c14e"></i>Village</span><span><i style="background:#7fe8ff"></i>Shrine</span><span><i style="background:#e5483f;border-radius:50%"></i>Den</span><span><i style="background:#ff5a8a"></i>Warden</span><span><i style="border:2px solid #f2c14e;border-radius:50%;background:none"></i>Bounty</span><span><i style="background:#c792ff"></i>Rare chest</span><span><i style="background:#fff"></i>You</span><span id="maptip" class="muted"></span></div>`;
+      title = G.scene === 'dungeon' ? G.world.name : 'Map of the Wilds'; sub = G.scene === 'dungeon' ? 'Find the Den Lord. The way you came in is marked in gold.' : 'Click a village or awakened shrine to travel there';
+      const LG = (c, n, round) => `<span><i style="background:${c}${round ? ';border-radius:50%' : ''}"></i>${n}</span>`;
+      const legend = G.scene === 'dungeon' ? LG('#fff3c0', 'Way up') + LG('#c792ff', 'Hoard') + LG('#fff', 'You')
+        : LG('#f2c14e', 'Village') + LG('#7fe8ff', 'Shrine') + LG('#e5483f', 'Den', true) + LG('#ff5a8a', 'Warden') + LG('#c99aff', 'Depths') + '<span><i style="border:2px solid #f2c14e;border-radius:50%;background:none"></i>Bounty</span>' + LG('#c792ff', 'Rare chest') + LG('#fff', 'You');
+      body = `<div class="mapwrap"><canvas id="bigmap"></canvas></div><div class="legend">${legend}<span id="maptip" class="muted"></span></div>`;
       break;
     }
     case 'talents': {
@@ -250,6 +255,9 @@ function renderPanel() {
       body = `<div class="cols"><section><h3>Controls</h3><dl class="keys">
       <dt>WASD / arrows</dt><dd>Move</dd><dt>Mouse</dt><dd>Aim</dd><dt>J / left click</dt><dd>Slash (three-hit combo)</dd><dt>K / right click</dt><dd>Firebolt, 10 mana</dd><dt>Q</dt><dd>Whirlwind, 20 mana</dd><dt>Space</dt><dd>Roll (on a mount: gallop and trample)</dd><dt>F</dt><dd>Healing Draught</dd><dt>R</dt><dd>Mount, dismount, or whistle your mount</dd><dt>E</dt><dd>Interact, revive, tame</dd><dt>1 2 3</dt><dd>Party: follow, engage, hold</dd><dt>I · P · T · M</dt><dd>Pack · Party · Skills · Map</dd><dt>Wheel / + −</dt><dd>Zoom</dd><dt>N · B</dt><dd>All sound · music on/off</dd><dt>Gamepad</dt><dd>Supported</dd></dl></section>
       <section><h3>The journey</h3><p>Buy a horse at the stable, hire companions at the inn and tame a wild beast as a pet. They all fight beside you, and your companions ride with you whenever you are mounted.</p><p>Red flashes on the ground mean an attack is coming. Roll through it.</p><p>A Craghorn goat climbs the Skyspire Peaks. A Shellback swims the open sea. Both lead to rare chests.</p>
+      <h3>Backup</h3><p class="muted">Your journey lives in this browser. Copy a save code to keep it safe or move it to another device.</p>
+      <div class="row"><button data-a="copysave">Copy save code</button><button data-a="loadsave">Load from code</button></div>
+      <textarea id="savecode" rows="3" spellcheck="false" placeholder="Paste a save code here, then press Load from code"></textarea>
       <div class="row"><button data-a="save" class="big">Save now</button><button data-a="music">Music: ${musicEnabled() ? 'on' : 'off'}</button><button data-a="resume" class="big">Resume</button></div></section></div>`;
       break;
     }
@@ -280,8 +288,10 @@ function drawBigMap() {
   const d = Math.min(2, devicePixelRatio || 1);
   cv.style.width = size + 'px'; cv.style.height = size + 'px'; cv.width = size * d; cv.height = size * d;
   const c = cv.getContext('2d'); c.scale(d, d); c.imageSmoothingEnabled = false;
-  c.drawImage(worldImg, 0, 0, size, size); c.drawImage(fogCv, 0, 0, size, size);
-  const k = size / (WW * TILE), W = G.world; mapPts = [];
+  const W = G.world, V = W.isDungeon ? W.rect : { x: 0, y: 0, w: WW, h: WH };
+  c.drawImage(worldImg, V.x, V.y, V.w, V.h, 0, 0, size, size); c.drawImage(fogCv, V.x, V.y, V.w, V.h, 0, 0, size, size);
+  const k = size / (V.w * TILE); mapPts = [];
+  c.translate(-V.x * TILE * k, -V.y * TILE * k);
   const lbl = (t, x, y) => { c.font = '600 12px "Alegreya Sans", sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(16,22,30,.85)'; c.strokeText(t, x, y); c.fillStyle = '#f6efdc'; c.fillText(t, x, y); };
   for (const dn of W.dens) if (G.seenDens.has(dn.id) && !G.cleared.has(dn.id)) { c.fillStyle = '#e5483f'; c.beginPath(); c.arc(dn.x * k, dn.y * k, 3.5, 0, 7); c.fill(); }
   for (const ch of W.chests) if (ch.cat !== 'wild' && G.fog[ch.ty * WW + ch.tx] && !G.opened.has(ch.id)) { c.fillStyle = '#c792ff'; c.fillRect(ch.x * k - 3, ch.y * k - 3, 6, 6); }
@@ -297,7 +307,11 @@ function drawBigMap() {
     c.beginPath(); c.moveTo(x - 7, y + 5); c.lineTo(x - 7, y - 4); c.lineTo(x - 3.5, y); c.lineTo(x, y - 7); c.lineTo(x + 3.5, y); c.lineTo(x + 7, y - 4); c.lineTo(x + 7, y + 5); c.closePath(); c.fill(); c.stroke();
     lbl(down ? `${w.def.short} (broken)` : w.def.short, x, y + 18);
   }
-  for (const b of G.bounties) if ((b.type === 'den' || b.type === 'mark') && !b.done) {
+  if (!W.isDungeon) for (const dn of W.dens) if (G.cleared.has(dn.id) && !G.delved.has(dn.id) && G.fog[dn.ty * WW + dn.tx]) {
+    const x = dn.x * k, y = dn.y * k; c.fillStyle = '#c99aff'; c.beginPath(); c.moveTo(x - 6, y - 4); c.lineTo(x + 6, y - 4); c.lineTo(x, y + 6); c.closePath(); c.fill();
+  }
+  for (const ex of W.exits || []) { const x = ex.x * k, y = ex.y * k; c.fillStyle = '#fff3c0'; c.beginPath(); c.moveTo(x - 6, y + 4); c.lineTo(x + 6, y + 4); c.lineTo(x, y - 6); c.closePath(); c.fill(); }
+  if (!W.isDungeon) for (const b of G.bounties) if ((b.type === 'den' || b.type === 'mark') && !b.done) {
     const x = b.x * k, y = b.y * k; c.strokeStyle = '#f2c14e'; c.lineWidth = 2;
     c.beginPath(); c.arc(x, y, 8, 0, 7); c.moveTo(x - 12, y); c.lineTo(x + 12, y); c.moveTo(x, y - 12); c.lineTo(x, y + 12); c.stroke();
     if (b.type === 'mark') lbl(b.name, x, y - 14);
@@ -341,6 +355,14 @@ export function initPanels() {
       case 'reforge': Game.reforge(key); break;
       case 'elixir': Game.useElixir(key); break;
       case 'music': toggleMusic(); break;
+      case 'copysave': {
+        const code = Game.exportSave(), ta = $('#savecode');
+        if (!code) { toast('Nothing to copy yet'); return; }
+        ta.value = code; ta.select();
+        (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(() => toast('Save code copied', '#7ef08a'), () => toast('Select the code in the box and copy it'));
+        return;
+      }
+      case 'loadsave': { const v = $('#savecode').value; if (Game.importSave(v)) { closePanel(); } return; }
       case 'accept': { const b = Game.bountyOffers(panelCtx).find((x) => x.id === key); if (b) Game.acceptBounty(b); break; }
       case 'abandon': Game.abandonBounty(key); break;
       case 'respec': Game.resetTalents(); break;

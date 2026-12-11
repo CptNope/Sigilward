@@ -4,7 +4,7 @@ import { G } from './state.js';
 import { TILE, WW, WH, YSQ, LVL, TAU } from './config.js';
 import { B, BIOME } from './data.js';
 import { hash2, shade } from './util.js';
-import { drawProp, drawEntity, drawOverhead, drawTelegraph, drawBuilding, drawDen, drawChest, drawShrine, drawProjectile, groundShadow, entityHeight, drawNode, tileSprite } from './art.js';
+import { drawProp, drawEntity, drawOverhead, drawTelegraph, drawBuilding, drawDen, drawChest, drawShrine, drawProjectile, groundShadow, entityHeight, drawNode, tileSprite, drawEntrance, drawExit, drawTrap } from './art.js';
 import { MATS } from './data.js';
 import { nodeReady } from './game.js';
 
@@ -15,7 +15,7 @@ for (let b = 0; b < BIOME.length; b++) {
   for (let l = 0; l < 5; l++) TOP[b][l] = [shade(BIOME[b].c, l * 0.035), shade(BIOME[b].c2, l * 0.035)];
 }
 // Optional ground textures from the sprite manifest: tile_deep, tile_grass, ...
-const TILE_KEYS = ['deep', 'shallow', 'sand', 'grass', 'forest', 'swamp', 'desert', 'snow', 'rock', 'peak'];
+const TILE_KEYS = ['deep', 'shallow', 'sand', 'grass', 'forest', 'swamp', 'desert', 'snow', 'rock', 'peak', 'cave', 'cavewall'];
 const TEX = [];
 const ROAD = '#b99d6c', ROAD2 = '#a98d5c', PLAZA = '#c8b48a', PLANK = '#8a6238';
 
@@ -62,6 +62,9 @@ export function render(ctx) {
   for (const c of Wd.chests) if (visible(c.x, c.y)) put(Math.floor(c.y / TILE), { k: 'c', y: c.y, o: c });
   for (const s of Wd.shrines) if (visible(s.x, s.y)) put(Math.floor(s.y / TILE), { k: 's', y: s.y, o: s });
   for (const n of Wd.nodes || []) if (visible(n.x, n.y)) put(n.ty, { k: 'n', y: n.y, o: n });
+  if (!Wd.isDungeon) for (const d of Wd.dens) if (G.cleared.has(d.id) && visible(d.x, d.y)) put(d.ty, { k: 'x', y: d.y - 2, o: d });
+  for (const ex of Wd.exits || []) if (visible(ex.x, ex.y)) put(Math.floor(ex.y / TILE), { k: 'u', y: ex.y - 4, o: ex });
+  for (const tr of Wd.traps || []) if (visible(tr.x, tr.y)) put(tr.ty, { k: 't', y: tr.y - 16, o: tr });
 
   ctx.lineCap = 'butt';
   const pl = G.player, prow = pl ? Math.floor(pl.y / TILE) : -99;
@@ -158,6 +161,9 @@ export function render(ctx) {
         drawBuilding(ctx, it.o, SX(it.o.x), SY(it.o.y, Wd.level[Math.floor(it.o.y / TILE - 0.5) * WW + Math.floor(it.o.x / TILE)] * LVL), z, t, night > 0.25);
         ctx.globalAlpha = 1;
       } else if (it.k === 'c') drawChest(ctx, it.o, SX(it.o.x), SY(it.o.y, Wd.level[it.o.ty * WW + it.o.tx] * LVL), z, G.opened.has(it.o.id), t);
+      else if (it.k === 'x') drawEntrance(ctx, SX(it.o.x), SY(it.o.y, Wd.level[it.o.ty * WW + it.o.tx] * LVL), z, t, G.delved.has(it.o.id));
+      else if (it.k === 'u') drawExit(ctx, SX(it.o.x), SY(it.o.y, 0), z, t);
+      else if (it.k === 't') drawTrap(ctx, SX(it.o.x), SY(it.o.y, 0), z, t, (it.o.fired || 0) > t, it.o.t);
       else if (it.k === 'n') drawNode(ctx, it.o, SX(it.o.x), SY(it.o.y, Wd.level[it.o.ty * WW + it.o.tx] * LVL), z, t, nodeReady(it.o), MATS[it.o.kind].col);
       else if (it.k === 's') drawShrine(ctx, it.o, SX(it.o.x), SY(it.o.y, Wd.level[it.o.ty * WW + it.o.tx] * LVL), z, G.shrines.has(it.o.id), t);
     }
@@ -206,7 +212,7 @@ export function render(ctx) {
 
   // ---- night
   if (night > 0.02) drawNight(ctx, SX, SY, night, z);
-  if (G.weather && G.weather.k > 0.02) drawWeather(ctx, W, H, z, t);
+  if (G.weather && G.weather.k > 0.02 && !Wd.isDungeon) drawWeather(ctx, W, H, z, t);
   if (G.flash > 0) { ctx.fillStyle = `rgba(235,240,255,${G.flash * 0.55})`; ctx.fillRect(0, 0, W, H); }
   // vignette
   const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
@@ -228,6 +234,14 @@ function drawActor(ctx, e, SX, SY, z, t) {
     drawEntity(ctx, e, x, y + 4 * z, z); ctx.restore();
     ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x - 14 * z, y - 5 * z, 28 * z, 1.4 * z);
   } else drawEntity(ctx, e, x, y, z);
+  if (e.warded) {
+    const rr = (e.r + 14) * z;
+    ctx.save(); ctx.beginPath(); ctx.ellipse(x, y - rr * 0.9, rr, rr * 1.1, 0, 0, TAU);
+    ctx.fillStyle = 'rgba(170,110,255,.12)'; ctx.fill(); ctx.lineWidth = 2 * z; ctx.strokeStyle = `rgba(200,150,255,${0.5 + Math.sin(t * 4) * 0.25})`; ctx.stroke();
+    ctx.font = `700 ${Math.round(12 * z)}px "Alegreya SC", serif`; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(220,190,255,.9)';
+    for (let k = 0; k < 5; k++) { const a = t * 0.8 + (k * TAU) / 5; ctx.fillText('ᚠᚢᚦᚨᚱ'[k], x + Math.cos(a) * rr, y - rr * 0.9 + Math.sin(a) * rr * 0.5); }
+    ctx.restore();
+  }
   if (G.buffs && G.buffs.shield > 0 && e.team === 'hero' && (e.kind === 'player' || e.kind === 'ally' || e.kind === 'pet') && !e.downed) {
     ctx.beginPath(); ctx.ellipse(x, y - 18 * z, 18 * z, 24 * z, 0, 0, TAU);
     ctx.fillStyle = 'rgba(140,190,255,.10)'; ctx.fill(); ctx.lineWidth = 1.5 * z; ctx.strokeStyle = `rgba(160,200,255,${0.4 + Math.sin(t * 6) * 0.2})`; ctx.stroke();
@@ -256,6 +270,7 @@ function drawLoot(ctx, l, SX, SY, z, t) {
 
 // 0 by day, up to ~0.6 at midnight
 export function darkness() {
+  if (G.world && G.world.isDungeon) return 0.6;
   const c = G.clock; // 0..1, 0.5 = noon
   const d = Math.cos((c - 0.5) * TAU); // 1 noon, -1 midnight
   return Math.max(0, Math.min(0.62, (0.15 - d) * 0.85));
@@ -280,6 +295,9 @@ function drawNight(ctx, SX, SY, dk, z) {
   for (const s of Wd.shrines) if (G.shrines.has(s.id)) light(SX(s.x), SY(s.y, Wd.level[s.ty * WW + s.tx] * LVL + 36), 80 * z, 0.9);
   for (const e of G.ents) if (e.kind === 'den' && e.denType === 'camp') light(SX(e.x), SY(e.y + 6, (e.lvv || 0) * LVL + 6), 110 * z, 0.9);
   for (const pr of G.projs) if (pr.type === 'fire' || pr.type === 'holy') light(SX(pr.x), SY(pr.y, pr.z), 70 * z, 0.8);
+  for (const tc of Wd.torches || []) light(SX(tc.x), SY(tc.y, 18), (110 + Math.sin(G.t * 9 + tc.x) * 6) * z, 0.95);
+  for (const ex of Wd.exits || []) light(SX(ex.x), SY(ex.y, 20), 120 * z, 0.9);
+  if (!Wd.isDungeon) for (const d of Wd.dens) if (G.cleared.has(d.id) && !G.delved.has(d.id)) light(SX(d.x), SY(d.y, Wd.level[d.ty * WW + d.tx] * LVL + 6), 60 * z, 0.6);
   for (const pt of G.parts) if (pt.glow) light(SX(pt.x), SY(pt.y, pt.z || 0), 40 * z * (pt.life / pt.max), 0.7);
   ctx.drawImage(darkCv, 0, 0);
   // warm/cool dusk tint

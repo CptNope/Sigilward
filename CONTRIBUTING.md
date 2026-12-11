@@ -82,6 +82,12 @@ flowchart LR
 3. Patterns are chosen from `slam`, `roots`, `rain`, `summon`, `spit`, `nova`, `charge` and `burrow`. A new pattern needs a case in `startPattern()` and, if it has a wind-up, in `bossStrike()` and `drawTelegraph()`.
 4. Update `STORY` and the "of 5" counts if the total changes.
 
+### Add a dungeon theme
+
+1. Add a den type to `DEN_TYPES` and `DEN_BY_BIOME`, a name to `DUNGEON_NAMES`, and a Den Lord to `DEN_LORDS` (same fields as a Warden plus `size`, `proj`, `fx`).
+2. Give it clutter in `DECOR` in `world.js` (any prop ids, including the dungeon props 11–15).
+3. Dungeon layout is seeded per den, so changing `genDungeon` changes *every* dungeon. That's fine, because dungeons aren't saved, but note it in the changelog.
+
 ### Add a world feature (nodes, ruins, camps…)
 
 Write a new `placeX(W, seed)` that uses **its own** `rng(seed * K + C)` and call it **after** every existing placement step in `genWorld`. Check that `dens`, `chests` and `shrines` are byte-identical for a few seeds before and after (see [docs/TESTING.md](docs/TESTING.md#world-fingerprint-check)).

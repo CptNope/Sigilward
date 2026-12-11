@@ -64,6 +64,8 @@ stateDiagram-v2
     Paused --> Running: close panel (Esc or same key)
     Running --> Dialogue: talk to the Elder
     Dialogue --> Running: last line / Esc
+    Running --> Underground: E at a broken den (G.scene = dungeon)
+    Underground --> Running: E at a way up, or death
   }
   Play --> Dead: player HP 0
   Dead --> Play: Wake up (respawn at last shrine or inn)
@@ -148,6 +150,8 @@ classDiagram
 | `beast` | wild | spawner (max 3 near you) | tamed, fled, dead, or far away |
 | `den` | foe | spawner within 1,200 | destroyed, or more than 1,700 away (health kept) |
 | `villager` | npc | spawner near villages; the Elder at Hearthmoor | more than 1,300 away |
+| `enemy` with `dng` | foe | `enterDungeon` (brood) | dead, or leaving the dungeon |
+| `boss` with `mini` | foe | `enterDungeon` (Den Lord, warded) | dead, or leaving the dungeon |
 
 Hostility lives in one function, `hostileTo(src, target)`:
 
@@ -234,6 +238,18 @@ flowchart LR
 ```
 
 Every action maps to a list of codes, so supporting a new device means adding codes to `KEYMAP`. Edge presses are cleared at the end of each frame.
+
+## Scenes
+
+`G.scene` is `world` or `dungeon`. A dungeon is a world-shaped object swapped into `G.world`, with its own fog, while the surface world, fog and loot are stashed in `G.dungeon.surface` ([ADR-0015](adr/0015-dungeon-scene-swap.md)).
+
+| System | Overworld | Dungeon |
+| --- | --- | --- |
+| Spawner, weather, travel, mounts | on | off |
+| Darkness | day/night clock | constant 60%, with braziers and the way-up glow as lights |
+| Music mood | biome / village / night / boss | `dungeon` / boss |
+| Minimap and map | 320×320 view | zoomed to the 56×56 dungeon rect |
+| Save position | where you stand | outside the den |
 
 ## Persistence
 

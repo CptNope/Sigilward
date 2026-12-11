@@ -252,3 +252,6 @@ body.bossfight #toasts { top: 82px; }
 @media (max-width: 900px) { #buffs { top: 84px; } #party { top: 110px; } }
 @media (max-height: 520px) { #buffs { top: 80px; transform: scale(.85); transform-origin: top left; } #party { top: 100px; } }
 @media (max-height: 700px) { #quests .q:nth-child(n+3) { display: none; } }
+
+/* ---------- v0.4 ---------- */
+#savecode { width: 100%; margin-top: 8px; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); background: rgba(0, 0, 0, .35); border: 1px solid var(--edge); border-radius: 8px; padding: 8px; resize: vertical; -webkit-user-select: text; user-select: text; }

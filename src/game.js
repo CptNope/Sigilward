@@ -1,8 +1,8 @@
 // Game rules: actors, combat, AI, companions, mounts, taming, loot, quests, saving.
 import { G } from './state.js';
 import { TILE, WW, WH, LVL, YSQ, DAY_LEN, SAVE_KEY, OLD_SAVE_KEYS, TAU } from './config.js';
-import { B, BIOME, ENEMIES, SPAWN, BEASTS, MOUNTS, ALLIES, DEN_TYPES, QUESTS, PROJ, PET_NAMES, TIPS, RAR, makeItem, bumpItemId, WARDENS, TALENTS, CAP_COST, ALLY_SKILLS, PET_SKILLS, bondLevel, STORY, ELDER, MATS, NODE_REGROW_DAYS, ELIXIRS, RECIPES, REFORGE_MAX, reforgeCost, MARK_NAMES, BOUNTY_MAX, WEATHER, WEATHER_BY_BIOME } from './data.js';
-import { genWorld, blockedAt, tileIndex } from './world.js';
+import { B, BIOME, ENEMIES, SPAWN, BEASTS, MOUNTS, ALLIES, DEN_TYPES, QUESTS, PROJ, PET_NAMES, TIPS, RAR, makeItem, bumpItemId, WARDENS, TALENTS, CAP_COST, ALLY_SKILLS, PET_SKILLS, bondLevel, STORY, ELDER, MATS, NODE_REGROW_DAYS, ELIXIRS, RECIPES, REFORGE_MAX, reforgeCost, MARK_NAMES, BOUNTY_MAX, WEATHER, WEATHER_BY_BIOME, DEN_LORDS, DUNGEON_NAMES } from './data.js';
+import { genWorld, genDungeon, blockedAt, tileIndex } from './world.js';
 import { clamp, lerp, dist, angDiff, rng, pick } from './util.js';
 import { Input } from './input.js';
 import { sfx, setMood, setRain, thunder } from './audio.js';
@@ -165,6 +165,7 @@ export function newGame(seed) {
   G.clock = 0.3; G.day = 1; G.t = 0; G.cmd = 'follow'; G.holdAt = null; G.shopStock = {};
   G.respawn = { x: G.start.x, y: G.start.y, name: 'Hearthmoor' };
   G.story = { stage: 0 }; G.talents = {}; G.wardensDown = new Set(); G.buffs = { shield: 0, howl: 0, might: 0, ward: 0, swift: 0 }; G.marks = []; G.boss = null;
+  G.scene = 'world'; G.dungeon = null; G.delved = new Set();
   G.harvested = {}; G.bounties = []; G.bountyTaken = new Set(); G.weather = { type: 'clear', k: 0, t: 0, dur: 90 }; G.flash = 0;
   G.player = makePlayer(G.start.x, G.start.y); recalc(G.player); G.player.hp = G.player.maxHp; G.player.mp = G.player.maxMp;
   G.player.bag.push(makeItem(rng(G.seed), 1, 'weapon'));
@@ -183,16 +184,20 @@ function packFog() { const out = new Uint8Array(Math.ceil(G.fog.length / 8)); fo
 function unpackFog(s) { const bin = atob(s), f = new Uint8Array(WW * WH); for (let i = 0; i < f.length; i++) if (bin.charCodeAt(i >> 3) & (1 << (i & 7))) f[i] = 1; return f; }
 export function saveGame(quiet = true) {
   if (G.mode !== 'play' || !G.player) return;
-  const p = G.player;
+  const p = G.player, dg = G.scene === 'dungeon' ? G.dungeon : null;
+  const fogNow = G.fog; if (dg) G.fog = dg.surface.fog;
   const data = {
     v: 1, seed: G.seed, clock: G.clock, day: G.day, cmd: G.cmd,
-    player: { x: p.x, y: p.y, lv: p.lv, xp: p.xp, hp: p.hp, mp: p.mp, gold: p.gold, potions: p.potions, treats: p.treats, gear: p.gear, bag: p.bag, riding: p.riding },
+    player: { x: dg ? dg.returnX : p.x, y: dg ? dg.returnY : p.y, lv: p.lv, xp: p.xp, hp: p.hp, mp: p.mp, gold: p.gold, potions: p.potions, treats: p.treats, gear: p.gear, bag: p.bag, riding: p.riding },
     party: G.party, cleared: [...G.cleared], opened: [...G.opened], shrines: [...G.shrines], villages: [...G.villages], seenDens: [...G.seenDens], seenShrines: [...G.seenShrines],
     dens: G.world.dens.filter((d) => d.hp != null).map((d) => [d.id, d.hp]),
     quests: G.quests, respawn: G.respawn, fog: packFog(),
     story: G.story, talents: G.talents, tp: G.player.tp, wardens: [...G.wardensDown],
     mats: p.mats, elix: p.elix, harvested: G.harvested, bounties: G.bounties, bountyTaken: [...G.bountyTaken], buffs: G.buffs,
+    delved: [...G.delved],
   };
+  if (dg) { data.dens = dg.surface.world.dens.filter((d) => d.hp != null).map((d) => [d.id, d.hp]); data.player.riding = null; }
+  G.fog = fogNow;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); if (!quiet) UI.toast('Journey saved'); } catch (e) { if (!quiet) UI.toast('Could not save in this browser'); }
 }
 export function loadGame() {
@@ -209,7 +214,7 @@ export function loadGame() {
   for (const [id, hp] of d.dens || []) if (G.world.dens[id]) G.world.dens[id].hp = hp;
   for (const q of QUESTS) if (d.quests && d.quests[q.id]) G.quests[q.id] = d.quests[q.id];
   G.respawn = d.respawn || G.respawn; G.clock = d.clock; G.day = d.day; G.cmd = d.cmd || 'follow';
-  G.story = d.story || { stage: 0 }; G.talents = d.talents || {}; G.wardensDown = new Set(d.wardens || []);
+  G.story = d.story || { stage: 0 }; G.talents = d.talents || {}; G.wardensDown = new Set(d.wardens || []); G.delved = new Set(d.delved || []);
   p.tp = d.tp ?? Math.max(0, p.lv - 1); recalc(p);
   p.mats = d.mats || {}; p.elix = d.elix || {}; G.harvested = d.harvested || {}; G.bounties = d.bounties || []; G.bountyTaken = new Set(d.bountyTaken || []);
   if (d.buffs) Object.assign(G.buffs, { might: d.buffs.might || 0, ward: d.buffs.ward || 0, swift: d.buffs.swift || 0 });
@@ -248,6 +253,7 @@ function hostileTo(src, b) {
 }
 export function damage(t, amt, src, o = {}) {
   if (!t || t.dead || t.downed || t.removed) return 0;
+  if (t.warded) { float(t, 'warded', '#c99aff'); if (src && src.kind === 'player') UI.toast('A rune ward protects the Den Lord. Defeat its brood first.', '#c99aff'); return 0; }
   if (t.kind === 'player' && (t.rollT > 0 || t.iframes > 0)) { if (t.rollT > 0) float(t, 'dodge', '#cfe8ff'); return 0; }
   if (src && (src.kind === 'ally' || src.kind === 'pet')) amt *= 1 + 0.1 * T('packleader');
   if (src && src.team === 'hero' && G.buffs.howl > 0) amt *= 1.25;
@@ -527,6 +533,7 @@ export function setCmd(c) {
 function footOK(x, y) { return !blockedAt(G.world, x, y, {}); }
 export function toggleMount() {
   const p = G.player, P = G.party;
+  if (G.scene === 'dungeon') { UI.toast('Your mount can’t follow you underground'); sfx('deny'); return; }
   if (p.riding) {
     if (!footOK(p.x, p.y)) { UI.toast("You can't get down here"); sfx('deny'); return; }
     const k = p.riding; p.riding = null;
@@ -859,6 +866,11 @@ function findInteract() {
       if (b.type === 'well' && Math.hypot(p.x - b.x, p.y - b.y) < 48) consider(Math.hypot(p.x - b.x, p.y - b.y), { type: 'well', label: 'Drink from the well' });
     }
   }
+  if (G.scene === 'world') for (const dn of W.dens) {
+    if (!G.cleared.has(dn.id) || G.delved.has(dn.id)) continue;
+    const d = Math.hypot(dn.x - p.x, dn.y - p.y); if (d < 56) consider(d, { type: 'descend', den: dn, label: `Descend into the ${DUNGEON_NAMES[dn.type]}` });
+  }
+  for (const ex of W.exits || []) { const d = Math.hypot(ex.x - p.x, ex.y - p.y); if (d < 50) consider(d - 5, { type: 'ascend', label: 'Climb back to the surface' }); }
   for (const n of W.nodes || []) { if (Math.abs(n.x - p.x) > 60 || Math.abs(n.y - p.y) > 60 || !nodeReady(n)) continue; const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < 42) consider(d, { type: 'gather', n, label: `Gather ${MATS[n.kind].name}` }); }
   for (const c of W.chests) if (!G.opened.has(c.id)) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < 46) consider(d, { type: 'chest', c, label: 'Open the chest' }); }
   for (const s of W.shrines) { const d = Math.hypot(s.x - p.x, s.y - p.y); if (d < 54) consider(d, { type: 'shrine', s, label: G.shrines.has(s.id) ? `Rest at the ${s.name}` : `Awaken the ${s.name}` }); }
@@ -877,6 +889,8 @@ function doInteract(it) {
   switch (it.type) {
     case 'inn': case 'stable': case 'shop': case 'board': UI.openPanel(it.type, it.v); sfx('ui'); break;
     case 'gather': gather(it.n); break;
+    case 'descend': enterDungeon(it.den); break;
+    case 'ascend': exitDungeon(false); break;
     case 'well': heal(p, Math.round(p.maxHp * 0.25)); for (const c of companions()) heal(c, Math.round(c.maxHp * 0.25)); sfx('heal'); break;
     case 'chest': openChest(it.c); break;
     case 'shrine': {
@@ -910,7 +924,7 @@ function tame(e) {
 }
 function openChest(c) {
   G.opened.add(c.id); sfx('open');
-  const lvl = levelFor(c.x, c.y) + (c.cat === 'wild' ? 0 : 2);
+  const lvl = c.lvl ?? levelFor(c.x, c.y) + (c.cat === 'wild' ? 0 : 2);
   dropGold(c.x, c.y + 10, c.cat === 'wild' ? 20 + lvl * 8 : 120 + lvl * 20);
   dropItem(c.x, c.y + 10, makeItem(R, lvl, null, c.cat === 'wild' ? 0 : 2));
   if (R() < 0.5) dropLoot(c.x, c.y + 10, 'potion', 1);
@@ -985,11 +999,12 @@ export function restInn(v) {
   UI.toast('You rest and wake refreshed. Journey saved.', '#bfe0ff'); sfx('heal'); saveGame();
 }
 export function canTravel() {
+  if (G.scene === 'dungeon') return false;
   if (G.boss && G.boss.engaged && !G.boss.removed) return false;
   return !G.ents.some((e) => e.team === 'foe' && e.kind === 'enemy' && e.target && e.target.team === 'hero' && Math.hypot(e.x - G.player.x, e.y - G.player.y) < 420);
 }
 export function travelTo(x, y, name) {
-  if (!canTravel()) { UI.toast('You can’t travel while enemies are on you'); sfx('deny'); return false; }
+  if (!canTravel()) { UI.toast(G.scene === 'dungeon' ? 'Find your way back to the surface first' : 'You can’t travel while enemies are on you'); sfx('deny'); return false; }
   const p = G.player;
   for (const e of G.ents) if (e.kind === 'enemy' || e.kind === 'beast' || e.kind === 'boss') removeEnt(e);
   G.boss = null; G.marks = [];
@@ -1003,6 +1018,7 @@ export function travelTo(x, y, name) {
 }
 export function respawn() {
   const p = G.player;
+  if (G.scene === 'dungeon') exitDungeon(true);
   p.dead = false; p.hp = p.maxHp; p.mp = p.maxMp; p.riding = null;
   const lost = Math.floor(p.gold * 0.1); p.gold -= lost;
   G.mode = 'play';
@@ -1096,17 +1112,19 @@ export function update(dt) {
   }
   updateMarks(dt);
   for (const k in G.buffs) G.buffs[k] = Math.max(0, G.buffs[k] - dt);
-  updateWeather(dt);
+  if (G.scene === 'dungeon') dungeonTick(dt); else updateWeather(dt);
   separate();
   updateProjs(dt); updateParts(dt); updateLoot(dt);
   G.ents = G.ents.filter((e) => !e.removed);
-  spawner(dt); discovery(dt);
+  if (G.scene === 'world') spawner(dt);
+  discovery(dt);
   G.prompt = findInteract();
   G.saveT += dt; if (G.saveT > 40) { G.saveT = 0; saveGame(); }
   updateCamera(dt);
 }
 export const regionName = () => {
   const p = G.player, W = G.world;
+  if (W.isDungeon) return W.name;
   const v = W.villages.find((v) => Math.hypot(v.x - p.x, v.y - p.y) < 11 * TILE);
   if (v) return v.name;
   const i = tileIndex(p.x, p.y); return i < 0 ? 'Open Sea' : BIOME[W.biome[i]].name;
@@ -1173,7 +1191,7 @@ function makeBoss(w) {
 function engageBoss(b) {
   if (b.engaged) return;
   b.engaged = true; G.boss = b; b.cd = 1.2;
-  UI.banner(b.wd.short, 'Warden'); UI.toast(`${b.wd.name} awakens!`, '#ff8a6a'); sfx('den'); G.shake = 8;
+  UI.banner(b.wd.short, b.mini ? 'Den Lord' : 'Warden'); UI.toast(`${b.wd.name} awakens!`, '#ff8a6a'); sfx('den'); G.shake = 8;
 }
 function bossTarget(b) {
   const p = G.player;
@@ -1188,6 +1206,7 @@ function bossTarget(b) {
 }
 function updateBoss(b, dt) {
   const p = G.player;
+  if (b.warded) { b.moving = false; b.face = Math.atan2(G.player.y - b.y, G.player.x - b.x); return; }
   if (!b.engaged) {
     b.hp = Math.min(b.maxHp, b.hp + b.maxHp * 0.05 * dt);
     if (valid(p) && Math.hypot(p.x - b.x, p.y - b.y) < b.aggro) engageBoss(b);
@@ -1236,7 +1255,7 @@ function updateBoss(b, dt) {
 function startPattern(b) {
   const pats = b.wd.patterns[b.phase], name = pats[b.qi % pats.length]; b.qi++;
   const t = valid(b.target) ? b.target : G.player, fast = 1 - 0.12 * b.phase;
-  const fx = { matriarch: 'ice', hydra: 'acid', wyrm: 'acid', titan: 'storm' }[b.wid];
+  const fx = b.wd.fx ?? { matriarch: 'ice', hydra: 'acid', wyrm: 'acid', titan: 'storm' }[b.wid];
   b.cd = (1.8 - 0.3 * b.phase);
   switch (name) {
     case 'slam':
@@ -1266,7 +1285,7 @@ function startPattern(b) {
 }
 function bossStrike(b) {
   const t = valid(b.target) ? b.target : G.player, a = Math.atan2(t.y - b.y, t.x - b.x);
-  const proj = { wyrm: 'acid', hydra: 'acid', matriarch: 'ice', titan: 'ice', treant: 'feather' }[b.wid];
+  const proj = b.wd.proj || { wyrm: 'acid', hydra: 'acid', matriarch: 'ice', titan: 'ice', treant: 'feather' }[b.wid] || 'arrow';
   switch (b.windKind) {
     case 'spit': {
       const n = 3 + 2 * b.phase;
@@ -1283,7 +1302,7 @@ function bossStrike(b) {
       const alive = G.ents.filter((e) => e.bossAdd === b.wid && !e.removed).length;
       for (let k = 0; k < Math.min(2 + b.phase, 5 - alive); k++) {
         const e = makeEnemy(b.wd.adds, b.x, b.y, Math.max(1, b.lvl - 2)); placeNear(e, b.x, b.y, b.r + 20);
-        e.hx = b.hx; e.hy = b.hy; e.bossAdd = b.wid; e.target = t; G.ents.push(e); burst(e.x, e.y, e.lvv, 8, b.wd.col, 50);
+        e.hx = b.hx; e.hy = b.hy; e.bossAdd = b.wid; e.target = t; e.aggro = 400; G.ents.push(e); burst(e.x, e.y, e.lvv, 8, b.wd.col, 50);
       }
       ring(b.x, b.y, b.lvv, 10, 80, b.wd.col); break;
     }
@@ -1291,6 +1310,7 @@ function bossStrike(b) {
   b.windKind = null;
 }
 function bossDefeated(b) {
+  if (b.mini) { denLordDefeated(b); return; }
   const p = G.player;
   G.wardensDown.add(b.wid); if (G.boss === b) G.boss = null;
   G.marks = G.marks.filter((m) => m.owner !== b);
@@ -1523,4 +1543,106 @@ function updateWeather(dt) {
   const mood = G.boss && G.boss.engaged ? 'boss' : vill ? 'village' : isNight() ? 'night'
     : { 0: 'sea', 1: 'sea', 2: 'sea', 3: 'meadow', 4: 'forest', 5: 'swamp', 6: 'desert', 7: 'snow', 8: 'highland', 9: 'highland' }[b] || 'meadow';
   setMood(mood);
+}
+
+
+// =====================================================================
+// v0.4 systems: dungeons below broken dens, Den Lords, traps
+// =====================================================================
+const trapOwner = { team: 'foe', kind: 'trap', x: 0, y: 0, atk: 0 };
+export function enterDungeon(den) {
+  const p = G.player;
+  if (G.scene !== 'world') return;
+  const lvl = levelFor(den.x, den.y) + 1, D = genDungeon(G.seed, den, lvl);
+  if (G.mountEnt) { removeEnt(G.mountEnt); G.mountEnt = null; }
+  if (p.riding) p.riding = null;
+  for (const c of companions()) c.riding = null;
+  G.dungeon = { den, D, returnX: den.x, returnY: den.y + 70, surface: { world: G.world, fog: G.fog, loot: G.loot }, fog: new Uint8Array(WW * WH), brood: 0 };
+  G.scene = 'dungeon'; G.world = D; G.fog = G.dungeon.fog;
+  G.ents = G.ents.filter((e) => e.kind === 'player' || e.kind === 'ally' || e.kind === 'pet');
+  G.loot = []; G.projs = []; G.marks = []; G.boss = null; G.holdAt = null; if (G.cmd === 'hold') G.cmd = 'follow';
+  p.x = D.entry.x; p.y = D.entry.y; p.lvv = 0; p.kbx = p.kby = 0;
+  for (const c of companions()) { placeNear(c, p.x, p.y, 30); c.target = null; c.downed = false; }
+  for (const f of D.foes) {
+    const e = makeEnemy(f.key, f.x, f.y, lvl, { elite: f.elite }); e.hx = f.hx; e.hy = f.hy; e.dng = true; e.aggro = Math.min(e.aggro, 200); e.lvv = 0;
+    G.ents.push(e);
+  }
+  const L = D.lord, ld = L.def, hm = 2 * (1 + 0.26 * (lvl - 1));
+  const lord = actor({
+    kind: 'boss', mini: true, team: 'foe', wid: 'lord-' + den.type, wd: ld, art: ld.art, col: ld.col0 || ld.col, name: ld.name, x: L.x, y: L.y, hx: L.x, hy: L.y, r: ld.r, size: ld.size, lvl: lvl + 1,
+    maxHp: Math.round(ld.hp * hm), hp: Math.round(ld.hp * hm), atk: ld.atk * 1.1 * (1 + 0.13 * lvl), def: ld.def + lvl * 0.5, spd: ld.spd, fly: !!ld.fly,
+    aggro: 280, engaged: false, phase: 0, qi: 0, cd: 1.5, busy: 0, range: 50, xp: 160 + lvl * 40, elite: true, warded: true,
+  });
+  G.ents.push(lord);
+  G.cam.x = p.x; G.cam.y = p.y;
+  UI.buildWorldImage(); UI.banner(D.name, 'The Depths'); sfx('den');
+  UI.toast('A rune ward shields the Den Lord. Clear every room of its brood to break it.', '#c99aff');
+  setRain(0, 0); setMood('dungeon');
+}
+export function exitDungeon(silent) {
+  const dg = G.dungeon; if (!dg) return;
+  const p = G.player;
+  G.world = dg.surface.world; G.fog = dg.surface.fog; G.loot = dg.surface.loot;
+  G.scene = 'world'; G.dungeon = null; G.boss = null; G.marks = []; G.projs = [];
+  G.ents = G.ents.filter((e) => e.kind === 'player' || e.kind === 'ally' || e.kind === 'pet');
+  p.x = dg.returnX; p.y = dg.returnY; p.lvv = levelAtXY(p.x, p.y); p.kbx = p.kby = 0;
+  for (const c of companions()) { placeNear(c, p.x, p.y, 40); c.target = null; }
+  G.cam.x = p.x; G.cam.y = p.y; G.spawnT = 2;
+  UI.buildWorldImage();
+  if (!silent) { UI.toast('You climb back into the daylight'); sfx('whistle'); saveGame(); }
+}
+function dungeonTick(dt) {
+  const D = G.world, p = G.player;
+  // the ward breaks once every room's brood is dead
+  const brood = G.ents.filter((e) => e.dng && !e.removed).length;
+  G.dungeon.brood = brood;
+  const lord = G.ents.find((e) => e.kind === 'boss' && e.mini && !e.removed);
+  if (lord && lord.warded && brood === 0) {
+    lord.warded = false; ring(lord.x, lord.y, lord.lvv, 10, 160, '#c99aff'); burst(lord.x, lord.y, lord.lvv, 30, '#c99aff', 120, true);
+    UI.toast(`The rune ward shatters. ${lord.wd.short} is vulnerable!`, '#c99aff'); sfx('den'); G.shake = 8;
+  }
+  // spike traps cycle; they only bother to fire when someone is near
+  for (const t of D.traps) {
+    t.t -= dt;
+    if (t.t > 0) continue;
+    t.t = 2.6;
+    const near = G.ents.some((e) => e.team === 'hero' && Math.hypot(e.x - t.x, e.y - t.y) < 300);
+    if (near) { trapOwner.x = t.x; trapOwner.y = t.y; mark(t.x, t.y, 0, 24, 0.85, 10 + D.lvl * 3.5, trapOwner, { kb: 160 }); t.fired = G.t + 1.0; }
+  }
+  setMood(G.boss && G.boss.engaged ? 'boss' : 'dungeon');
+}
+function denLordDefeated(b) {
+  const p = G.player, D = G.world, dg = G.dungeon;
+  if (G.boss === b) G.boss = null;
+  G.marks = G.marks.filter((m) => m.owner !== b);
+  for (const e of G.ents) if (e.bossAdd === b.wid) e.hp = 1;
+  burst(b.x, b.y, b.lvv, 36, b.wd.col, 130, true); ring(b.x, b.y, b.lvv, 10, 140, '#fff3c0'); G.shake = 12; sfx('den'); setTimeout(() => sfx('level'), 350);
+  gainXp(b.xp); dropGold(b.x, b.y, 120 + b.lvl * 25); dropItem(b.x, b.y, makeItem(R, b.lvl, null, 2)); dropLoot(b.x, b.y, 'potion', 1);
+  const tx = Math.floor(b.hx / TILE), ty = Math.floor(b.hy / TILE) - 2;
+  D.chests.push({ id: `d${dg.den.id}-hoard`, cat: 'delve', lvl: b.lvl + 1, tx, ty, x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE });
+  D.exits.push({ x: b.hx, y: b.hy + 2.5 * TILE, kind: 'up' });
+  G.delved.add(dg.den.id);
+  UI.banner(`${b.wd.short} falls`, D.name);
+  UI.toast('The Den Lord falls. Its hoard is yours, and a way up opens nearby.', '#f2c14e');
+  questEvent('delve');
+  saveGame();
+}
+
+
+// ---------------- Save backup (v0.4) ----------------
+export function exportSave() {
+  saveGame();
+  try { const raw = localStorage.getItem(SAVE_KEY); return raw ? 'SIGILWARD1:' + btoa(unescape(encodeURIComponent(raw))) : null; } catch (e) { return null; }
+}
+export function importSave(code) {
+  try {
+    const txt = String(code || '').trim(), body = txt.startsWith('SIGILWARD1:') ? txt.slice(11) : txt;
+    const raw = body.startsWith('{') ? body : decodeURIComponent(escape(atob(body)));
+    const d = JSON.parse(raw);
+    if (!d || d.v !== 1 || !d.seed || !d.player) throw new Error('not a save');
+    localStorage.setItem(SAVE_KEY, raw);
+    if (!loadGame()) throw new Error('load failed');
+    G.mode = 'play'; UI.buildWorldImage(); UI.toast('Save restored', '#7ef08a'); sfx('level');
+    return true;
+  } catch (e) { UI.toast('That save code could not be read'); sfx('deny'); return false; }
 }

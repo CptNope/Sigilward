@@ -1,7 +1,7 @@
 import { clamp, pick } from './util.js';
 
 // ---------- Biomes ----------
-export const B = { DEEP: 0, SHALLOW: 1, SAND: 2, GRASS: 3, FOREST: 4, SWAMP: 5, DESERT: 6, SNOW: 7, ROCK: 8, PEAK: 9 };
+export const B = { DEEP: 0, SHALLOW: 1, SAND: 2, GRASS: 3, FOREST: 4, SWAMP: 5, DESERT: 6, SNOW: 7, ROCK: 8, PEAK: 9, CAVE: 10, CAVEWALL: 11 };
 export const BIOME = [
   { name: 'Open Sea',       c: '#1f527f', c2: '#245a8a', face: '#173f63', map: '#1f527f' },
   { name: 'Shallows',       c: '#3a8bab', c2: '#4595b6', face: '#2b6b87', map: '#3d8fb0' },
@@ -13,6 +13,9 @@ export const BIOME = [
   { name: 'Frostreach',     c: '#e7eef5', c2: '#dbe5ee', face: '#8ea3b8', map: '#e8eef4' },
   { name: 'Stoneback Highlands', c: '#8f8c79', c2: '#858270', face: '#5f5c50', map: '#8c8a78' },
   { name: 'Skyspire Peaks', c: '#aeb0b8', c2: '#bcbfc6', face: '#6e707a', map: '#c9cbd2' },
+  // v0.4: dungeon biomes (appended, never renumber)
+  { name: 'The Depths',     c: '#625a66', c2: '#5a5360', face: '#2b2731', map: '#7a7284' },
+  { name: 'Cave Wall',      c: '#221f27', c2: '#1f1c24', face: '#141217', map: '#121016' },
 ];
 
 // ---------- Foes ----------
@@ -269,3 +272,27 @@ export const WEATHER_BY_BIOME = {
   6: { clear: 5, sand: 3 }, 2: { clear: 5, rain: 1, storm: 1, fog: 1 }, 7: { clear: 3, snow: 5, fog: 1 }, 8: { clear: 4, rain: 2, storm: 1, fog: 2, snow: 1 },
   9: { clear: 3, snow: 4, storm: 2 }, 0: { clear: 4, rain: 2, storm: 2 }, 1: { clear: 4, rain: 2, storm: 1 },
 };
+
+// ---------- v0.4: Deep Places ----------
+export const DUNGEON_NAMES = {
+  camp: "Smugglers' Tunnels", lair: 'Gnawed Hollows', bog: 'Drowned Warren', tomb: 'Sunken Crypt',
+  ice: 'Rimeheart Caverns', crag: 'The Golem Forge', pit: 'Ooze Cellars',
+};
+// Den Lords: mini-bosses that run on the Warden brain. Shielded until their brood is cleared.
+export const DEN_LORDS = {
+  camp: { name: 'Varga, the Bandit Chieftain', short: 'Varga', art: 'bandit', size: 1.8, hp: 520, atk: 14, def: 4, spd: 84, r: 20, adds: 'bandit', col: '#c9a35a', proj: 'arrow',
+    patterns: [['charge', 'spit', 'summon'], ['charge', 'rain', 'spit'], ['charge', 'rain', 'summon', 'spit']] },
+  lair: { name: 'Old Greymaw, the Alpha', short: 'Greymaw', art: 'wolf', col0: '#5a5d66', size: 2.0, hp: 480, atk: 15, def: 3, spd: 120, r: 24, adds: 'wolf', col: '#8b8e96', proj: 'feather',
+    patterns: [['charge', 'summon', 'slam'], ['charge', 'charge', 'slam'], ['charge', 'summon', 'charge', 'slam']] },
+  bog:  { name: 'The Mire Mother', short: 'Mire Mother', art: 'lurker', size: 1.9, hp: 620, atk: 14, def: 4, spd: 50, r: 30, adds: 'slime', col: '#6a8a3a', proj: 'acid', fx: 'acid',
+    patterns: [['spit', 'summon', 'slam'], ['rain', 'spit', 'summon'], ['rain', 'nova', 'spit', 'slam']] },
+  tomb: { name: 'Hollow King Ashur', short: 'Ashur', art: 'skeleton', size: 1.9, hp: 560, atk: 15, def: 5, spd: 70, r: 22, adds: 'skeleton', col: '#e8d9b0', proj: 'holy',
+    patterns: [['nova', 'summon', 'charge'], ['nova', 'charge', 'rain'], ['nova', 'summon', 'rain', 'charge']] },
+  ice:  { name: 'The Rime Sovereign', short: 'Rime Sovereign', art: 'imp', size: 2.1, hp: 500, atk: 14, def: 3, spd: 90, r: 22, adds: 'imp', col: '#8fd0ff', proj: 'ice', fx: 'ice', fly: true,
+    patterns: [['spit', 'nova', 'summon'], ['rain', 'nova', 'spit'], ['nova', 'rain', 'spit', 'summon']] },
+  crag: { name: 'The Elder Golem', short: 'Elder Golem', art: 'golem', size: 1.6, hp: 760, atk: 18, def: 7, spd: 50, r: 30, adds: 'golem', col: '#c9b89a', proj: 'ice', fx: 'storm',
+    patterns: [['charge', 'slam', 'roots'], ['roots', 'charge', 'slam'], ['charge', 'rain', 'roots', 'slam']] },
+  pit:  { name: 'The Slime Monarch', short: 'Slime Monarch', art: 'slime', col0: '#5fc46f', size: 2.6, hp: 460, atk: 12, def: 2, spd: 60, r: 28, adds: 'slime', col: '#7bd389', proj: 'acid', fx: 'acid',
+    patterns: [['slam', 'summon', 'spit'], ['slam', 'spit', 'summon'], ['rain', 'slam', 'summon', 'spit']] },
+};
+QUESTS.push({ id: 'delve', name: 'Into the Deep', desc: 'Break a den, then descend and defeat the Den Lord below.', reward: { gold: 120, xp: 200 } });

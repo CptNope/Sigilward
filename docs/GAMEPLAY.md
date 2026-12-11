@@ -12,6 +12,8 @@ flowchart LR
   Grow --> Party[Hire allies, tame pets,<br/>buy and earn mounts]
   Party --> Reach[Reach new terrain:<br/>peaks, sea, sky]
   Reach --> Explore
+  Fight --> Depths[Break dens → dungeons → Den Lord hoards]
+  Depths --> Loot
   Fight --> Bounties[Bounty and quest payouts]
   Bounties --> Grow
 ```
@@ -112,6 +114,10 @@ xychart-beta
 | Warden level | max(4, area level + 2) |
 | Warden health | base × 3 × (1 + 0.26·(L−1)) |
 | Warden attack | base × 1.2 × (1 + 0.13·(L−1)) |
+| Dungeon level | den's area level + 1 |
+| Den Lord health | base × 2 × (1 + 0.26·(L−1)) at dungeon level + 1 |
+| Den Lord attack | base × 1.1 × (1 + 0.13·L) |
+| Spike trap | 10 + 3.5 × dungeon level per hit |
 
 ## Economy
 
@@ -133,6 +139,7 @@ xychart-beta
 | Den | 30 + 14·level gold, Fine-or-better gear, often a draught |
 | Chest | wild: 20 + 8·L; summit and far-shore: 120 + 20·L, plus rare-or-better gear |
 | Warden | 220 + 35·L gold, an epic and a rare item |
+| Den Lord | 120 + 25·L gold, a rare item, a draught, and a hoard chest (120 + 20·L gold, rare or better) |
 | Bounties | see [data tables](DATA-TABLES.md#bounties) |
 | Guide quests | 40–220g each |
 | Story ending | 500g and 800 XP |

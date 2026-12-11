@@ -44,6 +44,11 @@ out.push(table(['Id', 'Name', 'Base HP', 'ATK', 'DEF', 'Phase 1', 'Phase 2', 'Ph
   w.patterns[0].join(' → '), w.patterns[1].join(' → '), w.patterns[2].join(' → '), D.ENEMIES[w.adds].name, w.sigil, w.reward ? D.MOUNTS[w.reward].name + ' mount' : 'skill point + epic gear'])));
 out.push('', 'In game, Warden level is max(4, area level + 2), health is base ×3 ×(1 + 0.26·(L−1)) and attack is base ×1.2 ×(1 + 0.13·(L−1)). Phase 2 starts at 66% health, phase 3 at 33%.');
 
+h('## Dungeons and Den Lords');
+out.push(table(['Den type', 'Dungeon', 'Den Lord', 'Base HP', 'ATK', 'DEF', 'Phase 1', 'Phase 2', 'Phase 3', 'Adds'], Object.entries(D.DEN_LORDS).map(([k, l]) => ['`' + k + '`', D.DUNGEON_NAMES[k], l.name, l.hp, l.atk, l.def,
+  l.patterns[0].join(' → '), l.patterns[1].join(' → '), l.patterns[2].join(' → '), D.ENEMIES[l.adds].name])));
+out.push('', 'Dungeon level is the den\'s area level + 1. Den Lords are one level higher, with health = base × 2 × (1 + 0.26·(L−1)) and attack = base × 1.1 × (1 + 0.13·L). A rune ward makes them immune until every brood foe in the dungeon is dead.');
+
 h('## Allies');
 out.push(table(['Key', 'Name', 'Class', 'HP', 'ATK', 'DEF', 'Speed', 'Range', 'Price', 'Signature skill', 'Skill cooldown'], Object.entries(D.ALLIES).map(([k, a]) => ['`' + k + '`', a.name, a.cls, a.hp, a.atk, a.def, a.spd, a.range, a.price + 'g',
   `${D.ALLY_SKILLS[k].name}: ${D.ALLY_SKILLS[k].desc}`, D.ALLY_SKILLS[k].cd + ' s'])));

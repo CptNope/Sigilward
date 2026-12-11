@@ -93,6 +93,13 @@ Scenarios that were run:
 | Tile texture override with a test sheet | Variants applied | 0.3 |
 | Old save under the old key | Migration, Continue works | 0.3.1 |
 | Phone viewport (390×844 and 844×390, touch) | Layout, touch buttons, Skills panel | 0.1–0.3 |
+| Break a den, descend, clear the brood, ward breaks, kill the Den Lord, open the hoard, climb out | Scene swap both ways, `delved`, quest, string chest id | 0.4 |
+| Enter all seven dungeon types and let each Den Lord fight | Every pattern runs; no errors | 0.4 |
+| Save underground, reload | Position is outside the den | 0.4 |
+| Die underground | Respawn on the surface | 0.4 |
+| Whistle or fast travel underground | Both refused with a message | 0.4 |
+| Copy a save code, clear storage, load the code | Progress restored | 0.4 |
+| 0.3.1 save in 0.4 | Loads; fingerprint identical | 0.4 |
 
 ## Balance bot
 
@@ -125,4 +132,6 @@ Run before every PR that changes gameplay, UI or rendering. Check the browser co
 - [ ] Open Pack, Party, Skills, Map; travel to an awakened shrine
 - [ ] Night falls (or set `__G.clock = 0.95`); lights and spawns look right
 - [ ] Phone size (390×844) with `?touch`: buttons work, panels fit
+- [ ] Break a den, descend, and climb back out
+- [ ] Menu → *Copy save code*, then *Load from code* restores it
 - [ ] Reload and **Continue**: progress intact
