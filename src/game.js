@@ -1,7 +1,9 @@
 // Game rules: actors, combat, AI, companions, mounts, taming, loot, quests, saving.
 import { G } from './state.js';
 import { TILE, WW, WH, LVL, YSQ, DAY_LEN, SAVE_KEY, OLD_SAVE_KEYS, TAU } from './config.js';
-import { B, BIOME, ENEMIES, SPAWN, BEASTS, MOUNTS, ALLIES, DEN_TYPES, QUESTS, PROJ, PET_NAMES, TIPS, RAR, makeItem, bumpItemId, WARDENS, TALENTS, CAP_COST, ALLY_SKILLS, PET_SKILLS, bondLevel, STORY, ELDER, MATS, NODE_REGROW_DAYS, ELIXIRS, RECIPES, REFORGE_MAX, reforgeCost, MARK_NAMES, BOUNTY_MAX, WEATHER, WEATHER_BY_BIOME, DEN_LORDS, DUNGEON_NAMES } from './data.js';
+import { B, BIOME, ENEMIES, SPAWN, BEASTS, MOUNTS, ALLIES, DEN_TYPES, QUESTS, PROJ, PET_NAMES, TIPS, RAR, makeItem, bumpItemId, WARDENS, TALENTS, CAP_COST, ALLY_SKILLS, PET_SKILLS, bondLevel, MATS, NODE_REGROW_DAYS, ELIXIRS, RECIPES, REFORGE_MAX, reforgeCost, MARK_NAMES, BOUNTY_MAX, WEATHER, WEATHER_BY_BIOME, DEN_LORDS, DUNGEON_NAMES, HUNGER } from './data.js';
+import { ELDER, STORY, ECHOES, NPCS, SIDE, RUMOURS } from './story.js';
+import { addLooks } from './art.js';
 import { genWorld, genDungeon, blockedAt, tileIndex } from './world.js';
 import { clamp, lerp, dist, angDiff, rng, pick } from './util.js';
 import { Input } from './input.js';
@@ -10,6 +12,7 @@ import { isNight } from './render.js';
 import * as UI from './ui.js';
 
 const R = Math.random;
+addLooks(NPCS);
 let ID = 1;
 function actor(o) {
   return Object.assign({
@@ -166,6 +169,7 @@ export function newGame(seed) {
   G.respawn = { x: G.start.x, y: G.start.y, name: 'Hearthmoor' };
   G.story = { stage: 0 }; G.talents = {}; G.wardensDown = new Set(); G.buffs = { shield: 0, howl: 0, might: 0, ward: 0, swift: 0 }; G.marks = []; G.boss = null;
   G.scene = 'world'; G.dungeon = null; G.delved = new Set();
+  G.side = {}; G.flags = {}; G.lore = new Set(); G.stats = { bounties: 0 }; G.dlgQ = [];
   G.harvested = {}; G.bounties = []; G.bountyTaken = new Set(); G.weather = { type: 'clear', k: 0, t: 0, dur: 90 }; G.flash = 0;
   G.player = makePlayer(G.start.x, G.start.y); recalc(G.player); G.player.hp = G.player.maxHp; G.player.mp = G.player.maxMp;
   G.player.bag.push(makeItem(rng(G.seed), 1, 'weapon'));
@@ -195,6 +199,7 @@ export function saveGame(quiet = true) {
     story: G.story, talents: G.talents, tp: G.player.tp, wardens: [...G.wardensDown],
     mats: p.mats, elix: p.elix, harvested: G.harvested, bounties: G.bounties, bountyTaken: [...G.bountyTaken], buffs: G.buffs,
     delved: [...G.delved],
+    side: G.side, flags: G.flags, lore: [...G.lore], stats: G.stats,
   };
   if (dg) { data.dens = dg.surface.world.dens.filter((d) => d.hp != null).map((d) => [d.id, d.hp]); data.player.riding = null; }
   G.fog = fogNow;
@@ -218,6 +223,9 @@ export function loadGame() {
   p.tp = d.tp ?? Math.max(0, p.lv - 1); recalc(p);
   p.mats = d.mats || {}; p.elix = d.elix || {}; G.harvested = d.harvested || {}; G.bounties = d.bounties || []; G.bountyTaken = new Set(d.bountyTaken || []);
   if (d.buffs) Object.assign(G.buffs, { might: d.buffs.might || 0, ward: d.buffs.ward || 0, swift: d.buffs.swift || 0 });
+  G.side = {}; for (const [id, st] of Object.entries(d.side || {})) if (SIDE.some((q) => q.id === id) && st) G.side[id] = st;
+  G.flags = d.flags || {}; G.stats = Object.assign({ bounties: 0 }, d.stats);
+  G.lore = new Set([...(d.lore || []), ...G.wardensDown]); // Wardens broken before 0.5 can be re-read in the Journal
   try { G.fog = unpackFog(d.fog); } catch (e) { /* fog lost, fine */ }
   G.cam.x = p.x; G.cam.y = p.y; p.lvv = levelAtXY(p.x, p.y);
   syncParty();
@@ -311,7 +319,7 @@ function kill(t, src) {
   t.dead = true; removeEnt(t);
   if (t.kind === 'enemy' || t.kind === 'den' || t.kind === 'boss') bondXp(t.kind === 'boss' ? 25 : t.kind === 'den' ? 6 : t.elite ? 3 : 1);
   if (t.kind === 'boss') { bossDefeated(t); return; }
-  bountyKill(t);
+  bountyKill(t); sideKill(t);
   burst(t.x, t.y, t.lvv, 16, t.kind === 'den' ? '#9a8a70' : '#d8d0c0', 40);
   ring(t.x, t.y, t.lvv, 8, t.kind === 'den' ? 70 : 34, 'rgba(255,240,200,.9)');
   if (t.kind === 'den') {
@@ -748,7 +756,14 @@ function updateCompanion(c, dt) {
   else { c.moving = false; if (!p.moving) c.face = p.face; }
 }
 function updateVillager(e, dt) {
-  if (e.elder) { e.moving = false; e.face = Math.atan2(G.player.y - e.y, G.player.x - e.x); e.alert = G.story.stage === 0 || (G.story.stage === 1 && G.wardensDown.size >= 5); return; }
+  const p = G.player, d = Math.hypot(p.x - e.x, p.y - e.y);
+  if (e.elder || e.npc) {
+    e.showName = d < 150;
+    e.alertT = (e.alertT || 0) - dt;
+    if (e.alertT <= 0) { e.alertT = 0.4; e.alert = npcAlert(e.elder ? 'maren' : e.npc); }
+  }
+  if (e.elder) { e.moving = false; e.face = Math.atan2(p.y - e.y, p.x - e.x); return; }
+  if (e.npc) { if (d < 90) { e.moving = false; e.face = Math.atan2(p.y - e.y, p.x - e.x); } else wander(e, dt, 26, 0.3); return; }
   wander(e, dt, 150, 0.35);
 }
 
@@ -764,7 +779,7 @@ function spawner(dt) {
   let foes = 0, beasts = 0;
   for (const e of G.ents) {
     const d = Math.hypot(e.x - p.x, e.y - p.y);
-    if (e.kind === 'enemy') { if (d > 1500) removeEnt(e); else if (e.den == null && !e.markId) foes++; }
+    if (e.kind === 'enemy') { if (d > 1500) removeEnt(e); else if (e.den == null && !e.markId && !e.sideId) foes++; }
     if (e.kind === 'beast') { if (d > 1500 && !e.subdued) removeEnt(e); else beasts++; }
     if (e.kind === 'den' && d > 1700) { G.world.dens[e.denId].hp = e.hp; removeEnt(e); }
     if (e.kind === 'villager' && d > 1300) removeEnt(e);
@@ -812,6 +827,7 @@ function spawner(dt) {
       for (let k = 0; k < 2; k++) { const f = makeEnemy(bt.key, bt.x, bt.y, Math.max(1, bt.lvl - 1)); placeNear(f, bt.x, bt.y, 30); f.hx = f.x; f.hy = f.y; G.ents.push(f); }
     }
   }
+  sideSpawns(p);
   // the elder keeps her spot by the well
   const v0 = W.villages[0];
   if (Math.hypot(v0.x - p.x, v0.y - p.y) < 1000 && !G.ents.some((e) => e.elder && !e.removed)) {
@@ -821,7 +837,12 @@ function spawner(dt) {
   // villagers
   for (const v of W.villages) {
     if (Math.hypot(v.x - p.x, v.y - p.y) > 1000) continue;
-    if (G.ents.some((e) => e.kind === 'villager' && e.vid === v.id && !e.removed)) continue;
+    for (const n of NPCS) {
+      if (n.vid !== v.id || G.ents.some((e) => e.npc === n.id && !e.removed)) continue;
+      const e = actor({ kind: 'villager', team: 'npc', npc: n.id, vid: v.id, art: 'npc_' + n.id, name: n.name, role: n.role, x: v.x + n.at[0] * TILE, y: v.y + n.at[1] * TILE, spd: 50, r: 10, hp: 1, maxHp: 1 });
+      placeNear(e, e.x, e.y, 0); e.hx = e.x; e.hy = e.y; e.face = Math.PI / 2; G.ents.push(e);
+    }
+    if (G.ents.some((e) => e.kind === 'villager' && e.vid === v.id && !e.npc && !e.elder && !e.removed)) continue;
     for (let k = 0; k < 4; k++) {
       const e = actor({ kind: 'villager', team: 'npc', vid: v.id, art: 'villager' + ((k + v.id) % 4), name: 'Villager', x: v.x + (R() - 0.5) * 120, y: v.y + 40 + R() * 60, spd: 60, r: 10, hp: 1, maxHp: 1 });
       e.hx = v.x; e.hy = v.y + 50; placeNear(e, e.x, e.y, 0); G.ents.push(e);
@@ -880,7 +901,7 @@ function findInteract() {
     if (e.downed && d < 46) consider(d - 10, { type: 'revive', e, label: `Revive ${e.name}` });
     else if (e.kind === 'beast' && e.subdued && d < 60) consider(d - 10, { type: 'tame', e, label: p.treats > 0 ? `Tame the ${BEASTS[e.key].name} (Treat ×${p.treats})` : 'You need a Treat to tame it' });
     else if (e.kind === 'mount' && !p.riding && d < 56) consider(d, { type: 'mount', e, label: `Ride your ${e.name}` });
-    else if (e.kind === 'villager' && d < (e.elder ? 52 : 40)) consider(d + (e.elder ? -4 : 8), { type: 'talk', e, label: e.elder ? `Talk to ${ELDER.name}` : 'Talk' });
+    else if (e.kind === 'villager' && d < (e.elder || e.npc ? 52 : 40)) consider(d + (e.elder || e.npc ? -14 : 8), { type: 'talk', e, label: e.elder || e.npc ? `Talk to ${e.name}` : 'Talk' });
   }
   return best;
 }
@@ -905,8 +926,10 @@ function doInteract(it) {
     case 'tame': tame(it.e); break;
     case 'mount': mountUp(it.e); break;
     case 'talk':
-      if (it.e.elder) { talkElder(); break; }
-      UI.toast(`“${pick(R, TIPS)}”`, '#e8dcc0'); it.e.face = Math.atan2(p.y - it.e.y, p.x - it.e.x); break;
+      it.e.face = Math.atan2(p.y - it.e.y, p.x - it.e.x);
+      if (it.e.elder) { if (!talkNpc('maren')) talkElder(); break; }
+      if (it.e.npc) { talkNpc(it.e.npc); break; }
+      UI.toast(`“${R() < 0.4 ? fillText(pick(R, RUMOURS)) : pick(R, TIPS)}”`, '#e8dcc0'); break;
   }
 }
 function tame(e) {
@@ -1119,6 +1142,8 @@ export function update(dt) {
   if (G.scene === 'world') spawner(dt);
   discovery(dt);
   G.prompt = findInteract();
+  G.sideT = (G.sideT || 0) - dt; if (G.sideT <= 0) { G.sideT = 0.5; sideCheck(); }
+  if (G.dlgQ.length && G.t >= G.dlgQ[0].at && !G.panel) { const q = G.dlgQ.shift(); UI.openDialog(q.lines, q.who, q.onEnd); }
   G.saveT += dt; if (G.saveT > 40) { G.saveT = 0; saveGame(); }
   updateCamera(dt);
 }
@@ -1180,7 +1205,7 @@ function updateMarks(dt) {
 
 // ---------------- Wardens ----------------
 function makeBoss(w) {
-  const d = w.def, lvl = Math.max(4, levelFor(w.x, w.y) + 2), hm = 3 * (1 + 0.26 * (lvl - 1));
+  const d = w.def, lvl = w.lvl ?? Math.max(4, levelFor(w.x, w.y) + 2), hm = 3 * (1 + 0.26 * (lvl - 1));
   const e = actor({
     kind: 'boss', team: 'foe', wid: w.id, wd: d, art: d.art, name: d.name, x: w.x, y: w.y, hx: w.x, hy: w.y, r: d.r, size: d.size, lvl,
     maxHp: Math.round(d.hp * hm), hp: Math.round(d.hp * hm), atk: d.atk * 1.2 * (1 + 0.13 * (lvl - 1)), def: d.def + lvl * 0.5, spd: d.spd, fly: !!d.fly,
@@ -1191,7 +1216,7 @@ function makeBoss(w) {
 function engageBoss(b) {
   if (b.engaged) return;
   b.engaged = true; G.boss = b; b.cd = 1.2;
-  UI.banner(b.wd.short, b.mini ? 'Den Lord' : 'Warden'); UI.toast(`${b.wd.name} awakens!`, '#ff8a6a'); sfx('den'); G.shake = 8;
+  UI.banner(b.wd.short, b.wd.title || (b.mini ? 'Den Lord' : 'Warden')); UI.toast(`${b.wd.name} awakens!`, '#ff8a6a'); sfx('den'); G.shake = 8;
 }
 function bossTarget(b) {
   const p = G.player;
@@ -1311,6 +1336,7 @@ function bossStrike(b) {
 }
 function bossDefeated(b) {
   if (b.mini) { denLordDefeated(b); return; }
+  if (b.wid === 'hunger') { hungerDefeated(b); return; }
   const p = G.player;
   G.wardensDown.add(b.wid); if (G.boss === b) G.boss = null;
   G.marks = G.marks.filter((m) => m.owner !== b);
@@ -1328,7 +1354,8 @@ function bossDefeated(b) {
     setTimeout(() => UI.toast('A gryphon circles down and bows to you. Make it your active mount from Party (P).', '#c9e4ff'), 1800);
   }
   if (G.wardensDown.size >= 5) setTimeout(() => UI.toast('All five sigils. Return to Elder Maren in Hearthmoor.', '#f2c14e'), 3000);
-  saveGame();
+  G.lore.add(b.wid); queueEcho(b.wid, 2.6);
+  sideCheck(); saveGame();
 }
 
 // ---------------- Companion signature skills ----------------
@@ -1400,14 +1427,17 @@ function talkElder() {
       st.stage = 2; G.player.gold += 500; gainXp(800);
       UI.banner('The Wilds Are Quiet', 'Sigilward'); UI.toast('Main quest complete (+500g, +800 XP). The world is yours to roam.', '#f2c14e'); sfx('level'); saveGame();
     });
-  } else if (st.stage === 1) UI.openDialog(STORY.progress(n), ELDER);
-  else UI.openDialog(STORY.after, ELDER);
+  } else if (st.stage === 1) UI.openDialog(fl(STORY.progress(n)), ELDER);
+  else if (st.stage === 2 && !G.side.hunger) UI.openDialog(fl(STORY.hook), ELDER, () => startSide('hunger'));
+  else if (st.stage === 2) UI.openDialog(fl(STORY.hungerWait), ELDER);
+  else UI.openDialog(fl(st.stage >= 3 ? STORY.after2 : STORY.after), ELDER);
 }
 export const mainQuest = () => {
   const st = G.story, n = G.wardensDown ? G.wardensDown.size : 0;
   if (!st || st.stage === 0) return { name: 'Seek the Elder', desc: 'Elder Maren waits by the well in Hearthmoor.' };
   if (st.stage === 1 && n < 5) return { name: 'The Five Wardens', desc: 'Break the Wardens and claim their sigils.', n, goal: 5 };
   if (st.stage === 1) return { name: 'Return to the Elder', desc: 'Bring all five sigils to Elder Maren.' };
+  if (st.stage === 2 && !G.side.hunger) return { name: 'Quiet, for Now', desc: 'Elder Maren wants a word in Hearthmoor.' };
   return null;
 };
 
@@ -1427,11 +1457,12 @@ function gather(n) {
 }
 
 // ---------------- Alchemy & elixirs ----------------
-export const canBrew = (r) => Object.entries(r.needs).every(([k, n]) => (G.player.mats[k] || 0) >= n);
+export const recipeNeeds = (r) => (r.id === 'potion' && G.flags.alchemist ? { sunleaf: 1 } : r.needs);
+export const canBrew = (r) => Object.entries(recipeNeeds(r)).every(([k, n]) => (G.player.mats[k] || 0) >= n);
 export function brew(id) {
   const r = RECIPES.find((x) => x.id === id), p = G.player;
   if (!r || !canBrew(r)) { UI.toast('Missing ingredients'); sfx('deny'); return; }
-  for (const [k, n] of Object.entries(r.needs)) p.mats[k] -= n;
+  for (const [k, n] of Object.entries(recipeNeeds(r))) p.mats[k] -= n;
   if (r.makes === 'potion') p.potions++; else if (r.makes === 'treat') p.treats++; else p.elix[r.makes] = (p.elix[r.makes] || 0) + 1;
   UI.toast(`Brewed ${r.name}`, '#c0ff8a'); sfx('heal');
 }
@@ -1443,11 +1474,12 @@ export function useElixir(k) {
 }
 
 // ---------------- Reforging ----------------
+export function forgeCost(it) { const c = reforgeCost(it); return G.flags.smith ? { ore: Math.max(1, Math.ceil(c.ore * 0.75)), gold: Math.round(c.gold * 0.75) } : c; }
 export function reforge(slot) {
   const p = G.player, it = p.gear[slot];
   if (!it) return;
   if ((it.plus || 0) >= REFORGE_MAX) { UI.toast('That item is fully reforged'); sfx('deny'); return; }
-  const c = reforgeCost(it);
+  const c = forgeCost(it);
   if ((p.mats.ironore || 0) < c.ore) { UI.toast(`Needs ${c.ore} Iron Ore`); sfx('deny'); return; }
   if (p.gold < c.gold) { UI.toast(`Needs ${c.gold} gold`); sfx('deny'); return; }
   p.mats.ironore -= c.ore; p.gold -= c.gold;
@@ -1496,9 +1528,9 @@ export function abandonBounty(id) { G.bounties = G.bounties.filter((b) => b.id !
 function completeBounty(b) {
   if (b.done) return;
   b.done = true; b.n = b.goal;
-  const p = G.player; p.gold += b.reward.gold; gainXp(b.reward.xp);
+  const p = G.player, gold = Math.round(b.reward.gold * (G.flags.rook ? 1.25 : 1)); p.gold += gold; gainXp(b.reward.xp); G.stats.bounties++;
   if (b.reward.item) { const it = makeItem(R, p.lv + 1, null, 2); if (p.bag.length < 24) p.bag.push(it); else p.gold += it.value; UI.toast(`Reward: ${it.name}`, RAR[it.rar].c); }
-  UI.toast(`Bounty complete: ${b.title} (+${b.reward.gold}g, +${b.reward.xp} XP)`, '#f2c14e'); sfx('level');
+  UI.toast(`Bounty complete: ${b.title} (+${gold}g, +${b.reward.xp} XP)`, '#f2c14e'); sfx('level'); sideCheck();
   G.bounties = G.bounties.filter((x) => !x.done);
   saveGame();
 }
@@ -1645,4 +1677,274 @@ export function importSave(code) {
     G.mode = 'play'; UI.buildWorldImage(); UI.toast('Save restored', '#7ef08a'); sfx('level');
     return true;
   } catch (e) { UI.toast('That save code could not be read'); sfx('deny'); return false; }
+}
+
+// =====================================================================
+// v0.5 "Voices": named villagers, side quests, Warden echoes, Hollowmaw
+// Data lives in story.js; docs/STORY.md explains the step types.
+// =====================================================================
+const QUEST_BY_ID = Object.fromEntries(SIDE.map((q) => [q.id, q]));
+const NPC_BY_ID = Object.fromEntries(NPCS.map((n) => [n.id, n]));
+const surface = () => (G.scene === 'dungeon' && G.dungeon ? G.dungeon.surface.world : G.world);
+const surfaceFog = () => (G.scene === 'dungeon' && G.dungeon ? G.dungeon.surface.fog : G.fog);
+export const fillText = (t) => String(t).replace(/\{v(\d)\}/g, (_, k) => surface().villages[+k]?.name || 'a distant village');
+const fl = (lines) => lines.map((l) => (typeof l === 'string' ? fillText(l) : { ...l, text: fillText(l.text) }));
+export const sideQuestDef = (id) => QUEST_BY_ID[id];
+export function speaker(id) {
+  if (id === 'maren') return ELDER;
+  const n = NPC_BY_ID[id]; return { name: n.name, role: n.role, art: 'npc_' + n.id };
+}
+export function npcHome(id) { const vid = id === 'maren' ? 0 : NPC_BY_ID[id]?.vid ?? 0; return surface().villages[vid]; }
+function sideReq(q) {
+  const r = q.req || {};
+  if (r.story != null && G.story.stage < r.story) return false;
+  if (r.quest && !G.side[r.quest]?.done) return false;
+  return true;
+}
+export function sideStep(q) { const st = G.side[q.id]; return st && !st.done ? q.steps[st.s] : null; }
+const choiceKey = (q) => G.side[q.id]?.choice ?? (q.choiceFrom ? G.side[q.choiceFrom]?.choice : null);
+
+export function startSide(id, quiet = false) {
+  const q = QUEST_BY_ID[id]; if (!q || G.side[id]) return;
+  G.side[id] = { s: 0, n: 0, choice: null, t: G.t };
+  enterStep(q);
+  if (!quiet) { UI.toast(`New quest: ${fillText(q.name)}`, '#9fe6ff'); sfx('open'); }
+  sideCheck(); saveGame();
+}
+function enterStep(q) {
+  const st = G.side[q.id], step = q.steps[st.s];
+  Object.assign(st, { n: 0, base: 0, x: null, y: null, killed: false, t: G.t });
+  if (step.type === 'dens') st.base = G.cleared.size;
+  else if (step.type === 'delve') st.base = G.delved.size;
+  else if (step.type === 'bounties') st.base = G.stats.bounties;
+  else if (step.type === 'hunt') { const sp = huntSpot(q, step); st.x = sp.x; st.y = sp.y; }
+}
+function huntSpot(q, step) {
+  const W = surface(), w = step.where, v = W.villages[w.vid] || W.villages[0];
+  const r = rng(G.seed * 53 + [...q.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 99991, 7));
+  const ok = (x, y) => { const i = tileIndex(x, y); return i >= 0 && W.reach[i] && !W.zone[i] && !blockedAt(W, x, y, {}); };
+  if (w.den) {
+    const d = W.dens.filter((dn) => dn.type === w.den).sort((a, b) => Math.hypot(a.x - v.x, a.y - v.y) - Math.hypot(b.x - v.x, b.y - v.y))[0];
+    if (d && Math.hypot(d.x - v.x, d.y - v.y) < (w.max + 25) * TILE) for (let k = 0; k < 60; k++) {
+      const a = r() * TAU, dd = (4 + r() * 4) * TILE, x = d.x + Math.cos(a) * dd, y = d.y + Math.sin(a) * dd;
+      if (ok(x, y)) return { x, y };
+    }
+  }
+  for (let k = 0; k < 400; k++) {
+    const a = r() * TAU, dd = (w.min + r() * (w.max - w.min)) * TILE, x = v.x + Math.cos(a) * dd, y = v.y + Math.sin(a) * dd;
+    if (ok(x, y)) return { x, y };
+  }
+  return { x: v.x, y: v.y + 12 * TILE };
+}
+let exploreCache = { t: -9, v: 0 };
+export function explorePct() {
+  if (G.t - exploreCache.t < 2) return exploreCache.v;
+  const W = surface(), F = surfaceFog();
+  if (!W._land) { let c = 0; for (let i = 0; i < W.biome.length; i++) if (W.biome[i] !== B.DEEP) c++; W._land = c; }
+  let n = 0; for (let i = 0; i < F.length; i++) if (F[i] && W.biome[i] !== B.DEEP) n++;
+  exploreCache = { t: G.t, v: Math.floor((n * 100) / W._land) };
+  return exploreCache.v;
+}
+const itemNames = (items) => [...Object.entries(items.mats || {}).map(([k, n]) => [n, MATS[k].name, G.player.mats[k] || 0]), ...Object.entries(items.elix || {}).map(([k, n]) => [n, ELIXIRS[k].name, G.player.elix[k] || 0])];
+const hasItems = (items) => itemNames(items).every(([n, , have]) => have >= n);
+function takeItems(items) {
+  const p = G.player;
+  for (const [k, n] of Object.entries(items.mats || {})) p.mats[k] -= n;
+  for (const [k, n] of Object.entries(items.elix || {})) p.elix[k] -= n;
+}
+// Progress of the current step as { n, goal }, or null for talk steps.
+export function sideProgress(q) {
+  const st = G.side[q.id], step = sideStep(q); if (!step) return null;
+  switch (step.type) {
+    case 'kill': return { n: st.n, goal: step.n };
+    case 'dens': return { n: G.cleared.size - st.base, goal: step.n };
+    case 'delve': return { n: G.delved.size - st.base, goal: step.n };
+    case 'bounties': return { n: G.stats.bounties - st.base, goal: step.n };
+    case 'shrines': return { n: G.shrines.size, goal: step.n };
+    case 'sigils': return { n: G.wardensDown.size, goal: step.n };
+    case 'explore': return { n: explorePct(), goal: step.n, pct: true };
+    case 'hand': { const l = itemNames(step.items); return { n: l.reduce((a, [n, , h]) => a + Math.min(n, h), 0), goal: l.reduce((a, [n]) => a + n, 0) }; }
+    case 'hunt': return { n: st.killed ? 1 : 0, goal: 1 };
+    case 'hunger': return { n: G.flags.hunger ? 1 : 0, goal: 1 };
+  }
+  return null;
+}
+export function sideCheck() {
+  if (!G.side) return;
+  for (const q of SIDE) {
+    const step = sideStep(q); if (!step || step.type === 'talk' || step.type === 'hand') continue;
+    const pr = sideProgress(q);
+    if (pr && pr.n >= pr.goal) advanceSide(q);
+  }
+}
+function advanceSide(q) {
+  const st = G.side[q.id]; st.s++;
+  if (st.s >= q.steps.length) { finishSide(q); return; }
+  enterStep(q);
+  UI.toast(`${fillText(q.name)}: ${fillText(q.steps[st.s].desc)}`, '#9fe6ff'); sfx('open');
+  sideCheck(); saveGame();
+}
+function finishSide(q) {
+  const st = G.side[q.id], p = G.player, ck = choiceKey(q);
+  st.done = true; st.t = G.t;
+  const rw = { ...q.reward, ...((ck && q.byChoice?.[ck]) || {}) };
+  const got = [];
+  if (rw.gold) { p.gold += rw.gold; got.push(`+${rw.gold}g`); }
+  if (rw.xp) { gainXp(rw.xp); got.push(`+${rw.xp} XP`); }
+  if (rw.tp) { p.tp += rw.tp; got.push(`+${rw.tp} skill point`); }
+  if (rw.potions) { p.potions += rw.potions; got.push(`${rw.potions} Healing Draughts`); }
+  if (rw.treats) { p.treats += rw.treats; got.push(`${rw.treats} Treats`); }
+  for (const [k, n] of Object.entries(rw.mats || {})) { p.mats[k] = (p.mats[k] || 0) + n; got.push(`${n} ${MATS[k].name}`); }
+  if (rw.item) {
+    const it = makeItem(R, p.lv + 1, rw.item.slot || null, rw.item.rar || 0);
+    if (rw.item.name) it.name = rw.item.name;
+    for (let k = 0; k < (rw.item.plus || 0); k++) { for (const s of ['atk', 'def', 'hp', 'mp']) if (it[s]) it[s] = Math.round(it[s] * 1.12) + 1; it.plus = (it.plus || 0) + 1; }
+    if (p.bag.length < 24) p.bag.push(it); else p.gold += it.value;
+    got.push(it.name + (it.plus ? ` +${it.plus}` : ''));
+  }
+  if (rw.flag) {
+    G.flags[rw.flag] = true;
+    if (rw.flag === 'cartographer') for (const s of surface().shrines) G.seenShrines.add(s.id);
+  }
+  if (q.id === 'hunger') { G.story.stage = 3; UI.banner('The Hunger Ends', 'Sigilward'); }
+  UI.toast(`Quest complete: ${fillText(q.name)} (${got.join(', ')})`, '#f2c14e'); sfx('level');
+  saveGame();
+}
+
+// What floats over a villager's head: '?' when you can hand something in, '!' when they have work for you.
+export function npcAlert(id) {
+  for (const q of SIDE) {
+    const step = sideStep(q);
+    if (step && step.npc === id && (step.type === 'talk' || (step.type === 'hand' && hasItems(step.items)))) return '?';
+  }
+  if (id === 'maren') { const st = G.story; return st.stage === 0 || (st.stage === 1 && G.wardensDown.size >= 5) || (st.stage === 2 && !G.side.hunger) ? '!' : null; }
+  return SIDE.some((q) => q.giver === id && q.offer && !G.side[q.id] && sideReq(q)) ? '!' : null;
+}
+// Returns true if this villager had something quest-related to say.
+export function talkNpc(id) {
+  const who = speaker(id), n = NPC_BY_ID[id];
+  for (const q of SIDE) {
+    const step = sideStep(q);
+    if (!step || step.npc !== id || (step.type !== 'talk' && step.type !== 'hand')) continue;
+    if (step.type === 'hand' && !hasItems(step.items)) {
+      UI.openDialog(fl([n ? pick(R, n.idle) : '…', `(${fillText(step.desc)} You have ${itemNames(step.items).map(([need, name, have]) => `${Math.min(have, need)} of ${need} ${name}`).join(' and ')}.)`]), who);
+      return true;
+    }
+    runStep(q, step, who); return true;
+  }
+  if (id === 'maren') return false;
+  const own = SIDE.filter((q) => q.giver === id && q.offer);
+  const offer = own.find((q) => !G.side[q.id] && sideReq(q));
+  if (offer) {
+    const o = fl(offer.offer), last = o.pop();
+    UI.openDialog([...o, { text: last, choices: [{ label: 'I’ll do it', value: 'yes' }, { label: 'Not now', value: 'no', reply: ['Suit yourself. I’ll be here.'] }] }], who, (r) => { if (r.choice === 'yes') startSide(offer.id); });
+    return true;
+  }
+  const act = own.find((q) => G.side[q.id] && !G.side[q.id].done);
+  if (act) { UI.openDialog(fl([pick(R, n.idle), `(${sideStep(act).desc})`]), who); return true; }
+  const done = own.filter((q) => G.side[q.id]?.done).pop();
+  if (done && R() < 0.6) {
+    const dl = Array.isArray(done.done) ? done.done : done.done[choiceKey(done)] || [];
+    if (dl.length) { UI.openDialog(fl(dl), who); return true; }
+  }
+  UI.openDialog(fl([pick(R, n.idle)]), who);
+  return true;
+}
+function runStep(q, step, who) {
+  const st = G.side[q.id], ck = choiceKey(q), p = G.player;
+  let lines = fl(step.lines || []);
+  if (step.byChoice && ck) lines = lines.concat(fl(step.byChoice[ck] || []));
+  if (step.choice) {
+    lines.push({ text: fillText(step.choice.text), choices: step.choice.options.map((o) => ({
+      label: o.label, value: o.key, disabled: !!o.cost && p.gold < o.cost, note: o.cost && p.gold < o.cost ? `you have ${p.gold}g` : '', reply: fl(o.reply || []),
+    })) });
+  }
+  if (!lines.length) lines = ['…'];
+  UI.openDialog(lines, who, (r) => {
+    if (step.choice) {
+      if (r.cancelled || !r.choice) return;
+      const o = step.choice.options.find((x) => x.key === r.choice);
+      if (o.cost) p.gold -= o.cost;
+      st.choice = r.choice;
+    }
+    if (step.type === 'hand') { if (!hasItems(step.items)) return; takeItems(step.items); }
+    advanceSide(q);
+  });
+}
+function sideKill(t) {
+  for (const q of SIDE) {
+    const step = sideStep(q); if (!step) continue;
+    const st = G.side[q.id];
+    if (step.type === 'kill' && t.kind === 'enemy' && t.key === step.key) st.n++;
+    else if (step.type === 'hunt' && t.sideId === q.id) { st.killed = true; UI.toast(`${step.name} is down.`, '#9fe6ff'); }
+  }
+  sideCheck();
+}
+// Hunt targets and Hollowmaw come alive near the player, like Warden and bounty marks.
+function sideSpawns(p) {
+  for (const q of SIDE) {
+    const step = sideStep(q), st = G.side[q.id];
+    if (step?.type === 'hunt' && !st.killed && st.x != null) {
+      const d = Math.hypot(st.x - p.x, st.y - p.y);
+      if (d < 1100 && !G.ents.some((e) => e.sideId === q.id && !e.removed)) {
+        const lvl = levelFor(st.x, st.y) + step.lvl, e = makeEnemy(step.key, st.x, st.y, lvl, { elite: true });
+        e.name = step.name; e.sideId = q.id; placeNear(e, st.x, st.y, 0); e.hx = e.x; e.hy = e.y; G.ents.push(e);
+        for (let k = 0; k < 2; k++) { const f = makeEnemy(step.key, st.x, st.y, Math.max(1, lvl - 2)); placeNear(f, st.x, st.y, 34); f.hx = f.x; f.hy = f.y; f.sideAdd = q.id; G.ents.push(f); }
+      }
+    }
+  }
+  const L = G.world.lair, hq = QUEST_BY_ID.hunger;
+  if (L && sideStep(hq)?.type === 'hunger' && !G.flags.hunger) {
+    const d = Math.hypot(L.x - p.x, L.y - p.y), ent = G.ents.find((e) => e.wid === 'hunger' && !e.removed);
+    if (!ent && d < 1300) G.ents.push(makeBoss({ id: 'hunger', def: HUNGER, x: L.x, y: L.y, lvl: Math.max(p.lv + 1, levelFor(L.x, L.y) + 3) }));
+    else if (ent && d > 1900) { removeEnt(ent); if (G.boss === ent) G.boss = null; }
+  }
+}
+function hungerDefeated(b) {
+  const p = G.player;
+  G.flags.hunger = true; if (G.boss === b) G.boss = null;
+  G.marks = G.marks.filter((m) => m.owner !== b);
+  for (const e of G.ents) if (e.bossAdd === b.wid) { e.stunT = 0; e.hp = 1; }
+  for (let k = 0; k < 6; k++) setTimeout(() => ring(b.x, b.y, b.lvv, 12, 90 + k * 60, k % 2 ? '#fff3c0' : HUNGER.col), k * 140);
+  burst(b.x, b.y, b.lvv, 60, HUNGER.col, 180, true); G.shake = 18; sfx('den'); setTimeout(() => sfx('level'), 400);
+  gainXp(b.xp); p.tp++;
+  dropGold(b.x, b.y, 400 + b.lvl * 40);
+  dropItem(b.x, b.y, makeItem(R, b.lvl + 1, null, 3)); dropItem(b.x, b.y, makeItem(R, b.lvl + 1, null, 3));
+  dropLoot(b.x, b.y, 'potion', 3);
+  UI.banner('Hollowmaw Falls', 'The Hunger Beneath');
+  UI.toast('Hollowmaw is gone. You gain a skill point. Return to Elder Maren.', '#f2c14e');
+  G.lore.add('hunger'); queueEcho('hunger', 2.4);
+  sideCheck(); saveGame();
+}
+function queueEcho(id, delay = 0) {
+  const ec = ECHOES[id]; if (!ec) return;
+  const art = id === 'hunger' ? 'hollowmaw' : WARDENS.find((w) => w.id === id)?.art || id;
+  G.dlgQ.push({ lines: ec.lines, who: { name: ec.who, art, role: id === 'hunger' ? '' : 'a Warden’s last words' }, at: G.t + delay });
+}
+export function replayEcho(id) { const ec = ECHOES[id]; if (!ec || !G.lore.has(id)) return; UI.closePanel(); queueEcho(id, 0); }
+// Journal rows for the UI
+export function journal() {
+  const W = surface();
+  const rows = SIDE.map((q) => {
+    const st = G.side[q.id], step = sideStep(q), giver = q.giver === 'maren' ? ELDER : NPC_BY_ID[q.giver];
+    const home = W.villages[q.giver === 'maren' ? 0 : giver.vid];
+    return {
+      id: q.id, name: fillText(q.name), main: !!q.main, giver: giver.name, role: giver.role, village: home?.name,
+      state: st?.done ? 'done' : st ? 'active' : q.offer && sideReq(q) && G.villages.has(home?.id) ? 'open' : 'hidden',
+      desc: step ? fillText(step.desc) : '', prog: step ? sideProgress(q) : null, ready: !!step && (step.type === 'talk' || (step.type === 'hand' && hasItems(step.items))), choice: st?.choice ? q.steps.flatMap((s) => s.choice?.options || []).find((o) => o.key === st.choice)?.label : null, t: st?.t || 0,
+    };
+  });
+  return rows;
+}
+
+// Map markers for quest targets: hunt spots, the lair, and villages with someone waiting to talk.
+export function questMarks() {
+  const out = [], W = surface();
+  for (const q of SIDE) {
+    const step = sideStep(q), st = G.side[q.id]; if (!step) continue;
+    if (step.type === 'hunt' && !st.killed && st.x != null) out.push({ x: st.x, y: st.y, col: '#9fe6ff', label: step.name });
+    else if (step.type === 'hunger' && W.lair) out.push({ x: W.lair.x, y: W.lair.y, col: HUNGER.col, label: 'Hollowmaw' });
+    else if (step.type === 'talk' || step.type === 'hand') { const v = npcHome(step.npc); if (v && G.villages.has(v.id)) out.push({ x: v.x + 26, y: v.y - 26, col: '#9fe6ff', label: '' }); }
+  }
+  return out;
 }

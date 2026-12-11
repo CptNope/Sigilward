@@ -22,7 +22,7 @@ for (const seed of list) {
     dens: h(pos(W.dens)), shrines: h(pos(W.shrines)), chests: h(pos(W.chests)),
   };
   // Props are allowed to change where later features clear an area (Warden arenas clear a 6.5-tile radius).
-  const added = { props: h([...W.prop]), wardens: h((W.wardens || []).map((w) => [w.id, w.tx, w.ty])), nodes: h(pos(W.nodes || [])) };
+  const added = { props: h([...W.prop]), wardens: h((W.wardens || []).map((w) => [w.id, w.tx, w.ty])), nodes: h(pos(W.nodes || [])), lair: h(W.lair ? [W.lair.tx, W.lair.ty] : null) };
   console.log(`seed ${seed}`);
   for (const [k, v] of Object.entries(frozen)) console.log(`  frozen ${k.padEnd(9)} ${v}`);
   for (const [k, v] of Object.entries(added)) console.log(`  added  ${k.padEnd(9)} ${v}`);

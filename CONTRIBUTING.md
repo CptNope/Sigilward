@@ -82,6 +82,10 @@ flowchart LR
 3. Patterns are chosen from `slam`, `roots`, `rain`, `summon`, `spit`, `nova`, `charge` and `burrow`. A new pattern needs a case in `startPattern()` and, if it has a wind-up, in `bossStrike()` and `drawTelegraph()`.
 4. Update `STORY` and the "of 5" counts if the total changes.
 
+### Add a side quest or villager
+
+Everything is in `src/story.js`; no engine code needed for the existing step types. Follow the recipe in [docs/STORY.md](docs/STORY.md#adding-a-quest), then play it through once with the headless pattern in [TESTING](docs/TESTING.md#story-and-quests). A new step type means a case in `enterStep`, `sideProgress` and, for events, a hook, plus a row in ADR-0016's table in a new ADR.
+
 ### Add a dungeon theme
 
 1. Add a den type to `DEN_TYPES` and `DEN_BY_BIOME`, a name to `DUNGEON_NAMES`, and a Den Lord to `DEN_LORDS` (same fields as a Warden plus `size`, `proj`, `fx`).

@@ -166,6 +166,8 @@ Solid props (trees, pines, palms, cacti, rocks, dead trees) block an 11-unit cir
 | --- | --- | --- |
 | Warden arenas | `rng(seed·13 + 7)` | Preferred biome, more than 55 tiles from the start, more than 26 from villages, more than 12 from dens, more than 45 from other Wardens, reachable (except Kharros, who sits on the peaks). Falls back to any land, and props are cleared in a radius of 6.5 |
 | Gathering nodes | `rng(seed·17 + 3)` | 300 on empty land, one per 4×4 area, not within 7 tiles of a Warden; material chosen from those that grow in the biome |
+| Hollowmaw's lair (0.5) | `rng(seed·43 + 17)` | Reachable, off-road, more than 90 tiles from the start, 36 from villages, 42 from Wardens and 10 from dens, with no props or water within 5 tiles. Relaxes in three passes, then falls back to the reachable open tile farthest from every village. **Changes nothing on the map.** Found on 60 of 60 seeds |
+| Quest hunt spots (0.5) | `rng(seed·53 + quest id)` at run time | Picked when a hunt step starts, 24–45 tiles from the giver's village (or by the nearest den of a named type), on reachable, unblocked land. Saved with the quest |
 
 ## Dungeons (0.4)
 

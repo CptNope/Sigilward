@@ -12,6 +12,7 @@ flowchart TB
     config[config.js]
     util[util.js]
     data[data.js]
+    story[story.js]
   end
   subgraph Simulation
     world[world.js]
@@ -26,7 +27,9 @@ flowchart TB
   input[input.js]
 
   main --> input & game & render & ui & audio & art
-  game --> world & data & util & audio & ui & render
+  game --> world & data & story & util & audio & ui & render
+  ui --> story
+  game --> art
   render --> art & data & game
   ui --> game & data & art & audio
   world --> data & util
@@ -42,11 +45,12 @@ flowchart TB
 | `config.js` | Tile size, world size, `YSQ`, `LVL`, day length, save keys | — | constants |
 | `util.js` | Seeded RNG, value-noise fBm, hashing, colour shading, escaping | — | `rng`, `makeNoise`, `hash2`, `shade`, `esc`… |
 | `data.js` | Every tunable and content table | `util` | all content tables |
+| `story.js` | Story text, named villagers, side quests, echoes ([STORY](STORY.md)) | — | `ELDER`, `STORY`, `NPCS`, `SIDE`, `ECHOES`, `RUMOURS` |
 | `world.js` | Generation and collision | `data`, `util`, `config` | `genWorld`, `blockedAt`, `tileIndex`, `levelAt` |
-| `game.js` | Rules, AI, party, bosses, economy, weather, saves | most modules | `update`, `newGame`, `loadGame`, `saveGame`, panel actions |
+| `game.js` | Rules, AI, party, bosses, economy, weather, saves, the quest engine | most modules | `update`, `newGame`, `loadGame`, `saveGame`, panel actions |
 | `render.js` | Projection, row renderer, markers, night, weather | `art`, `data`, `game` | `render`, `screenToWorld`, `isNight` |
 | `art.js` | Vector drawings and the sprite layer | `util`, `config` | `drawEntity`, `drawProp`, `loadSprites`… |
-| `ui.js` | HUD, panels, map, dialogue, title | `game`, `data`, `art`, `audio` | `toast`, `openPanel`, `openDialog`, `banner`… |
+| `ui.js` | HUD, panels, map, Journal, dialogue with choices, title | `game`, `data`, `art`, `audio` | `toast`, `openPanel`, `openDialog`, `banner`… |
 | `input.js` | Merges keyboard, mouse, touch and gamepad into actions | `state` | `Input`, `initInput`, `initTouch`, `pollPad` |
 | `audio.js` | SFX, weather beds, generated music | — | `sfx`, `setMood`, `setRain`, `thunder`… |
 
@@ -250,6 +254,20 @@ Every action maps to a list of codes, so supporting a new device means adding co
 | Music mood | biome / village / night / boss | `dungeon` / boss |
 | Minimap and map | 320×320 view | zoomed to the 56×56 dungeon rect |
 | Save position | where you stand | outside the den |
+
+## Story and quests (0.5)
+
+Side quests are data in `story.js`, run by the engine block at the end of `game.js` ([ADR-0016](adr/0016-data-driven-side-quests.md)).
+
+| State | Holds | Saved |
+| --- | --- | --- |
+| `G.side[id]` | `{ s: step, n: counter, base, choice, x, y, killed, done, t }` | Yes |
+| `G.flags` | Perks and world flags (`smith`, `alchemist`, `rook`, `cartographer`, `hunger`) | Yes |
+| `G.lore` | Ids whose echo you've heard (Wardens, `hunger`) | Yes |
+| `G.stats` | Counters the quests read (`bounties`) | Yes |
+| `G.dlgQ` | Dialogues waiting for the screen to be free (echoes after a boss falls) | No |
+
+Hooks: `kill()` calls `sideKill()`, `completeBounty()` and `bossDefeated()` call `sideCheck()`, the spawner calls `sideSpawns()`, and `update()` runs `sideCheck()` every 0.5 s for counters such as shrines, sigils and exploration. Closing a dialogue clears the frame's input, so the key that closed it never also talks, swings or rolls.
 
 ## Persistence
 

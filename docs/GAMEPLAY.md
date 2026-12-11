@@ -102,6 +102,18 @@ xychart-beta
 | Companions | Scale with your level: HP +14%/level, ATK +13%/level |
 | Pet bond | +8% per bond level, skill at bond 3 |
 
+### Side quests (0.5)
+
+Rewards sit around 1.5× a bounty of the same effort, with permanent perks where they change how you play. The full table is in [STORY](STORY.md#the-quests).
+
+| Perk | Value |
+| --- | --- |
+| Forge (Tamsin) | Reforging costs 25% less ore (rounded up, at least 1) and gold |
+| Alchemist (Corwin) | Healing Draught: 1 Sunleaf instead of 2 |
+| Contacts (Rook) | Bounty gold × 1.25 |
+| Surveys (Ilse) | Every shrine marked on the map |
+| Annals and Hollowmaw | +1 skill point each |
+
 ## Foe scaling
 
 | Property | Formula |
@@ -118,6 +130,8 @@ xychart-beta
 | Den Lord health | base × 2 × (1 + 0.26·(L−1)) at dungeon level + 1 |
 | Den Lord attack | base × 1.1 × (1 + 0.13·L) |
 | Spike trap | 10 + 3.5 × dungeon level per hit |
+| Hollowmaw | Level max(yours + 1, area + 3); health 2,000 × 3 × (1 + 0.26·(L−1)); attack 22 × 1.2 × (1 + 0.13·(L−1)) |
+| Hunt targets | Elite at area level + 3 with two escorts 2 levels lower |
 
 ## Economy
 

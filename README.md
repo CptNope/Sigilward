@@ -6,11 +6,11 @@ Sigilward is a 2.5D open-world action RPG that runs in the browser. You ride out
 
 All the art is placeholder vector graphics, drawn in code. Each piece can be swapped for a sprite sheet by adding one entry to a manifest, with no code changes.
 
-There is no build step and there are no runtime dependencies: plain ES modules, one `<canvas>`, about 4,400 lines of JavaScript.
+There is no build step and there are no runtime dependencies: plain ES modules, one `<canvas>`, about 5,000 lines of JavaScript.
 
 | | |
 | --- | --- |
-| **Version** | 0.4.0 "Deep Places" ([changelog](CHANGELOG.md)) |
+| **Version** | 0.5.0 "Voices" ([changelog](CHANGELOG.md)) |
 | **Status** | Playable prototype, vector placeholder art |
 | **Platforms** | Desktop and mobile browsers; keyboard and mouse, gamepad, touch |
 | **Engine** | Hand-written Canvas 2D renderer, no framework |
@@ -71,8 +71,11 @@ mindmap
       Reforging
       Pet bonds
     Things to do
-      Main story
+      Main story and a post-game
+      12 named villagers
+      11 side quests with choices
       5 Warden bosses
+      Hollowmaw
       34 dungeons
       7 Den Lords
       Bounty boards
@@ -91,7 +94,9 @@ mindmap
 | **Mounts** | Horse (fast, gallop-trample), Craghorn Goat (climbs anything), Shellback (swims) and Gryphon (flies, earned from the last Warden). Whistle with R and your mount runs to you | 0.1–0.2 |
 | **Allies** | Bran the Knight, Isla the Ranger, Mira the Cleric and Thorne the Rogue, each with their own AI and a signature skill. Two travel with you, and they ride matching mounts whenever you do | 0.1–0.2 |
 | **Pets** | Beat a wild Wolf, Boar, Owl or Sand Lynx until it gives up, then use a Treat. Pets fetch loot, grow through five bond levels, and learn a skill at bond 3 | 0.1–0.2 |
-| **Main story** | Elder Maren in Hearthmoor sends you after the five Wardens. Each is a three-phase boss fight in its own biome | 0.2 |
+| **Main story** | Elder Maren in Hearthmoor sends you after the five Wardens. Each is a three-phase boss fight in its own biome, and each speaks as it falls | 0.2 / 0.5 |
+| **Villagers and side quests** | Twelve named villagers, two in every village, with eleven side quests: hunts for named beasts, hand-ins, chains across villages and three choices that stick (a blade or cheaper reforging, paying a stranger's debt or taking her heirloom). Rewards include permanent perks and skill points. Track it all in the **Journal** (O) | 0.5 |
+| **Post-game** | After the ending, Elder Maren sends you to Gideon Hart, and Gideon to the lair of **Hollowmaw, the Hunger Beneath** | 0.5 |
 | **Talents** | Twelve talents in three trees (Blade, Flame, Kin), each tree ending in a capstone. Points come from levels and Wardens. Reset for gold | 0.2 |
 | **Bounties** | Every village posts four new jobs each morning: hunt, den, wanted elite, gather. Carry up to three | 0.3 |
 | **Crafting** | 300 herb and ore nodes, alchemy (potions, Treats, three elixirs) and reforging gear up to +5 | 0.3 |
@@ -119,10 +124,14 @@ journey
     Descend below a broken den: 4: Player, Party
     Dodge spike traps: 3: Player
     Break the rune ward, fell the Den Lord: 5: Player, Party
+  section Voices
+    Help Tamsin, the Hearthmoor smith: 4: Player
+    Hunt Old Notch for Wren: 4: Player, Party
+    Choose: pay Edda's debt or take the brooch: 5: Player
   section First Warden
     Find Thornback on the map: 4: Player
     Three-phase boss fight: 5: Player, Party
-    Claim the Sigil of Roots: 5: Player
+    Hear the Warden's echo: 5: Player
 ```
 
 ## Controls
@@ -139,7 +148,7 @@ journey
 | Mount, dismount, whistle | R | RB | Mount |
 | Interact, tame, revive, gather | E | Y | Use |
 | Party: follow / engage / hold | 1 / 2 / 3 | D-pad up / right / down (left cycles) | Orders (cycles) |
-| Skills · Party · Pack · Map | T · P · I · M | Start opens Pack, Back opens Map | Top bar |
+| Skills · Party · Pack · Journal · Map | T · P · I · O · M | Start opens Pack, Back opens Map | Top bar |
 | Menu / pause | Esc | | Menu |
 | Zoom | Mouse wheel, + / − | | |
 | All sound · music | N · B | | |
@@ -201,12 +210,13 @@ Sigilward/
 │   ├── main.js             boot, resize, frame loop, title-screen drift
 │   ├── config.js           tile size, world size, 2.5D tilt, day length, save key
 │   ├── state.js            the shared G object
-│   ├── data.js             every tunable: biomes, foes, Wardens, allies, pets, mounts, items, talents, recipes, quests
+│   ├── data.js             every tunable: biomes, foes, Wardens, allies, pets, mounts, items, talents, recipes
+│   ├── story.js            all story text: the Elder, villagers, side quests, echoes, rumours
 │   ├── world.js            seeded overworld and dungeon generation, collision (blockedAt)
-│   ├── game.js             actors, combat, AI, party, bosses, bounties, crafting, weather, saves
+│   ├── game.js             actors, combat, AI, party, bosses, quests, bounties, crafting, weather, saves
 │   ├── render.js           camera, row renderer, markers, night lighting, weather overlay
 │   ├── art.js              vector drawings and the sprite override layer
-│   ├── ui.js               HUD, minimap, panels, world map, dialogue
+│   ├── ui.js               HUD, minimap, panels, world map, Journal, dialogue with choices
 │   ├── input.js            keyboard, mouse, touch stick, gamepad
 │   ├── audio.js            synth SFX, rain and wind beds, generated music
 │   └── util.js             RNG, noise, maths, colour helpers
@@ -218,12 +228,13 @@ Sigilward/
 
 | File | Lines | Owns |
 | --- | ---: | --- |
-| `src/game.js` | 1,648 | Rules, AI, party, bosses, dungeons, bounties, crafting, weather, saves |
-| `src/art.js` | 807 | Every vector drawing, sprite overrides |
-| `src/ui.js` | 430 | HUD, panels, map, dialogue, save backup |
+| `src/game.js` | 1,950 | Rules, AI, party, bosses, dungeons, quests, bounties, crafting, weather, saves |
+| `src/art.js` | 849 | Every vector drawing, sprite overrides |
+| `src/ui.js` | 496 | HUD, panels, map, Journal, dialogue choices, save backup |
 | `src/render.js` | 348 | 2.5D drawing, night, weather |
-| `src/world.js` | 409 | Overworld and dungeon generation, collision |
-| `src/data.js` | 298 | All tunables |
+| `src/world.js` | 438 | Overworld and dungeon generation, collision |
+| `src/data.js` | 285 | All tunables |
+| `src/story.js` | 266 | All story text, villagers and side quests |
 | `src/audio.js` | 139 | Sound and music |
 | `src/input.js` | 102 | All input devices |
 | `src/main.js` | 80 | Boot and frame loop |
@@ -255,6 +266,7 @@ The full spec, the key list and tips for AI-generated sheets are in [assets/spri
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, entity model, render pipeline, state |
 | [docs/WORLD-GENERATION.md](docs/WORLD-GENERATION.md) | The generator step by step, with measured biome mix |
 | [docs/AI.md](docs/AI.md) | State machines for foes, Wardens, companions, beasts, mounts |
+| [docs/STORY.md](docs/STORY.md) | The cast, every quest and choice, and how to write a new one |
 | [docs/GAMEPLAY.md](docs/GAMEPLAY.md) | Combat maths, progression, economy, balance notes |
 | [docs/SAVE-FORMAT.md](docs/SAVE-FORMAT.md) | Save schema, compatibility rules, migration |
 | [docs/TESTING.md](docs/TESTING.md) | How the game is tested and the playtest checklist |
@@ -264,7 +276,7 @@ The full spec, the key list and tips for AI-generated sheets are in [assets/spri
 
 ## Roadmap
 
-0.4 "Deep Places" (dungeons) has shipped. Next is **0.5 "First Light"**, the first sprite pass, followed by villager side quests, party depth and a PWA install. See [ROADMAP.md](ROADMAP.md) for the milestone plan and backlog.
+0.5 "Voices" (villagers, side quests, the post-game) has shipped. Next is **0.6 "First Light"**, the sprite pass, which starts with an art-direction decision and a vertical slice. After that: 0.7 Kinship (party depth), 0.8 Under Stone (dungeons II), 0.9 Steady Hands (settings, accessibility, offline, CI), then 1.0. [ROADMAP.md](ROADMAP.md) has the plan, the 1.0 release criteria, ideas past 1.0, budgets and risks.
 
 ## Contributing
 
