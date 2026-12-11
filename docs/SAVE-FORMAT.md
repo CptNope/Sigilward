@@ -1,0 +1,158 @@
+# Save format
+
+Sigilward saves one JSON object to `localStorage` under `sigilward.save.v1` ([ADR-0007](adr/0007-localstorage-saves-and-migration.md)). The world isn't stored: it is regenerated from `seed`, and the save overlays what changed. A typical save is about 18 KB, most of it fog of war.
+
+## Lifecycle
+
+```mermaid
+sequenceDiagram
+  participant P as Player
+  participant G as game.js
+  participant LS as localStorage
+  P->>G: New journey (seed)
+  G->>G: newGame(seed): generate world, fresh party
+  loop every 40 s, and on key events
+    G->>LS: saveGame() → JSON
+  end
+  P->>G: Continue
+  G->>LS: migrateSave(), then read
+  G->>G: newGame(d.seed), then overlay player, party, sets, quests
+  G->>G: syncParty() rebuilds companion entities
+```
+
+**Saved on:** autosave every 40 s; buying a mount; recruiting; taming; opening a chest; destroying a den; resting at an inn or shrine; finishing a bounty or breaking a Warden; finishing the story; accepting a bounty; tab hidden or page closed; "Save now" in the menu.
+
+## Schema (v1)
+
+```mermaid
+erDiagram
+  SAVE ||--|| PLAYER : player
+  SAVE ||--|| PARTY : party
+  SAVE ||--o{ DEN_HP : dens
+  SAVE ||--o{ BOUNTY : bounties
+  SAVE ||--|| STORY : story
+  PLAYER ||--o{ ITEM : bag
+  PLAYER ||--o| ITEM : "gear.weapon / armor / charm"
+  PARTY ||--o{ PET : pets
+  SAVE {
+    int v
+    int seed
+    float clock
+    int day
+    string cmd
+    int[] cleared
+    int[] opened
+    int[] shrines
+    int[] villages
+    int[] seenDens
+    int[] seenShrines
+    string fog
+    object quests
+    object respawn
+    object talents
+    int tp
+    string[] wardens
+    object harvested
+    string[] bountyTaken
+    object buffs
+  }
+  PLAYER {
+    float x
+    float y
+    int lv
+    int xp
+    int hp
+    float mp
+    int gold
+    int potions
+    int treats
+    string riding
+    object mats
+    object elix
+  }
+  ITEM {
+    int id
+    string slot
+    string name
+    int lvl
+    int rar
+    int atk
+    int def
+    int hp
+    int mp
+    int spd
+    int value
+    int plus
+  }
+  PARTY {
+    string[] mounts
+    string activeMount
+    object mountHp
+    float mountCd
+    string[] allies
+    string[] active
+    int activePet
+  }
+  PET {
+    string key
+    string name
+    int bond
+  }
+  BOUNTY {
+    string id
+    string type
+    int vid
+    int n
+    int goal
+    object reward
+  }
+  STORY {
+    int stage
+  }
+  DEN_HP {
+    int id
+    int hp
+  }
+```
+
+| Field | Type | Since | Notes |
+| --- | --- | --- | --- |
+| `v` | number | 0.1 | Schema version, currently `1` |
+| `seed` | number | 0.1 | Regenerates the world |
+| `clock`, `day` | number | 0.1 | 0–1 time of day, day counter |
+| `cmd` | string | 0.1 | Party order: follow, engage, hold |
+| `player` | object | 0.1 | Position, level, XP, HP, MP, gold, potions, Treats, gear, bag, riding |
+| `player.mats`, `player.elix` | object | 0.3 | Materials and elixirs, keyed by id |
+| `party` | object | 0.1 | Mounts, active mount, mount HP, cooldown, pets, active pet, allies, active allies |
+| `party.pets[].bond` | number | 0.2 | Bond XP |
+| `cleared`, `opened`, `shrines`, `villages`, `seenDens`, `seenShrines` | number[] | 0.1 | Ids into the world's lists |
+| `dens` | `[id, hp][]` | 0.1 | Partly damaged dens |
+| `quests` | object | 0.1 | `{ id: { n, done } }` |
+| `respawn` | object | 0.1 | `{ x, y, name }` |
+| `fog` | string | 0.1 | 102,400 tiles bit-packed into 12,800 bytes, base64 |
+| `story` | object | 0.2 | `{ stage: 0 / 1 / 2 }` |
+| `talents`, `tp` | object, number | 0.2 | Ranks by id, unspent points |
+| `wardens` | string[] | 0.2 | Broken Warden ids |
+| `harvested` | object | 0.3 | `{ nodeId: day }` |
+| `bounties`, `bountyTaken` | array, string[] | 0.3 | Active jobs with progress; ids already taken today |
+| `buffs` | object | 0.3 | Remaining elixir seconds (might, ward, swift) |
+
+## Compatibility rules
+
+| Rule | Why |
+| --- | --- |
+| Only **add** fields, with defaults on load (`d.mats \|\| {}`) | Older saves stay valid |
+| Never reuse or reorder ids in world lists | Ids in `cleared` and `opened` must keep pointing at the same den or chest ([ADR-0006](adr/0006-separate-rng-streams.md)) |
+| Back-fill derived values | 0.2 gave old saves `tp = level − 1` |
+| Bump `v` only when a field changes meaning | Then write a `v1 → v2` converter in `loadGame` |
+| Keep old keys in `OLD_SAVE_KEYS` | The rename migration ([ADR-0013](adr/0013-rename-to-sigilward.md)) |
+
+## Compatibility matrix
+
+| Save from | Loads in 0.2 | 0.3 | 0.3.1 | Notes |
+| --- | --- | --- | --- | --- |
+| 0.1.0 | ✅ tested | ☑️ by design | ☑️ by design | Talent points back-filled; Wardens and nodes appear in the same world |
+| 0.2.0 | — | ✅ tested | ✅ tested (via key migration) | Materials and bounties start empty |
+| 0.3.0 | — | — | ☑️ by design | Key copied from `kinbound.save.v1` |
+
+✅ tested means a save captured from that version was loaded in the newer build and checked (level, story, party, cleared dens). ☑️ by design means the change only added fields with defaults, but it wasn't loaded directly. See [TESTING](TESTING.md#save-compatibility-check).

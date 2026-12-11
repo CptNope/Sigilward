@@ -1,0 +1,250 @@
+# Architecture
+
+How Sigilward's code is put together: the modules, the shared state, the entity model, the frame loop, the renderer, and the conventions that hold it together. For the *why* behind each choice, follow the ADR links.
+
+## Modules
+
+```mermaid
+flowchart TB
+  main[main.js<br/>boot · resize · loop]
+  subgraph Core
+    state[(state.js · G)]
+    config[config.js]
+    util[util.js]
+    data[data.js]
+  end
+  subgraph Simulation
+    world[world.js]
+    game[game.js]
+  end
+  subgraph Presentation
+    render[render.js]
+    art[art.js]
+    ui[ui.js]
+    audio[audio.js]
+  end
+  input[input.js]
+
+  main --> input & game & render & ui & audio & art
+  game --> world & data & util & audio & ui & render
+  render --> art & data & game
+  ui --> game & data & art & audio
+  world --> data & util
+  art --> util
+  game & render & ui & input --> state
+  game & world & render --> config
+```
+
+| Module | Responsibility | Depends on | Exports used elsewhere |
+| --- | --- | --- | --- |
+| `main.js` | Canvas sizing, boot, title drift, frame loop with error guards | everything | — |
+| `state.js` | The shared `G` object ([ADR-0003](adr/0003-shared-state-object.md)) | — | `G` |
+| `config.js` | Tile size, world size, `YSQ`, `LVL`, day length, save keys | — | constants |
+| `util.js` | Seeded RNG, value-noise fBm, hashing, colour shading, escaping | — | `rng`, `makeNoise`, `hash2`, `shade`, `esc`… |
+| `data.js` | Every tunable and content table | `util` | all content tables |
+| `world.js` | Generation and collision | `data`, `util`, `config` | `genWorld`, `blockedAt`, `tileIndex`, `levelAt` |
+| `game.js` | Rules, AI, party, bosses, economy, weather, saves | most modules | `update`, `newGame`, `loadGame`, `saveGame`, panel actions |
+| `render.js` | Projection, row renderer, markers, night, weather | `art`, `data`, `game` | `render`, `screenToWorld`, `isNight` |
+| `art.js` | Vector drawings and the sprite layer | `util`, `config` | `drawEntity`, `drawProp`, `loadSprites`… |
+| `ui.js` | HUD, panels, map, dialogue, title | `game`, `data`, `art`, `audio` | `toast`, `openPanel`, `openDialog`, `banner`… |
+| `input.js` | Merges keyboard, mouse, touch and gamepad into actions | `state` | `Input`, `initInput`, `initTouch`, `pollPad` |
+| `audio.js` | SFX, weather beds, generated music | — | `sfx`, `setMood`, `setRain`, `thunder`… |
+
+Cross-module cycles (`game` ↔ `ui`, `game` ↔ `render`) are safe because nothing calls across them while modules are loading.
+
+## Game modes and panels
+
+```mermaid
+stateDiagram-v2
+  [*] --> Title
+  Title --> Play: New journey / Continue
+  state Play {
+    [*] --> Running
+    Running --> Paused: open panel (bag, party, skills, map, help, inn, stable, shop, board)
+    Paused --> Running: close panel (Esc or same key)
+    Running --> Dialogue: talk to the Elder
+    Dialogue --> Running: last line / Esc
+  }
+  Play --> Dead: player HP 0
+  Dead --> Play: Wake up (respawn at last shrine or inn)
+```
+
+| `G.mode` | `G.panel` | Simulation | Rendering |
+| --- | --- | --- | --- |
+| `title` | `null` | camera drifts, no update | yes |
+| `play` | `null` | runs | yes |
+| `play` | any panel or `dialog` | paused | yes |
+| `dead` | `dead` | paused | yes |
+
+## Entity model
+
+Everything that moves or can be hit is an **actor**: a plain object made by `actor()` in `game.js` and stored in `G.ents`. `kind` selects the update function, and `team` decides hostility.
+
+```mermaid
+classDiagram
+  class Actor {
+    id
+    kind
+    team
+    x, y, z
+    lvv : visual elevation
+    r : radius
+    face : angle
+    hp, maxHp, atk, def, spd
+    anim, animT, animClock
+    hitT, atkT, wind, windKind
+    kbx, kby
+    stunT, slowT, poisonT
+    removed, dead, downed, hidden
+  }
+  class Player {
+    lv, xp, tp
+    gold, potions, treats
+    st, mp
+    gear, bag, mats, elix
+    riding
+  }
+  class Companion {
+    key, slot, skillCd
+    healer, taunt, flank
+    bond : pets only
+  }
+  class Enemy {
+    key, lvl, elite
+    ai, proj, range
+    hx, hy : home
+    den, markId, bossAdd
+  }
+  class Boss {
+    wid, wd : Warden data
+    phase, qi, busy
+    engaged, burrowT
+  }
+  class Beast {
+    provoked, subdued, subT
+  }
+  class Den {
+    denId, denType, spawnT
+  }
+  class Mount {
+    mountKey, called
+  }
+  Actor <|-- Player
+  Actor <|-- Companion
+  Actor <|-- Enemy
+  Actor <|-- Boss
+  Actor <|-- Beast
+  Actor <|-- Den
+  Actor <|-- Mount
+```
+
+| `kind` | `team` | Created by | Removed when |
+| --- | --- | --- | --- |
+| `player` | hero | `newGame` | never |
+| `ally` / `pet` | hero | `syncParty` | sent home in the Party panel |
+| `mount` | hero | dismount or whistle | ridden, or killed (45 s cooldown before it can be called again) |
+| `enemy` | foe | spawner, dens, bounties, Warden summons | dead, or more than 1,500 units away |
+| `boss` | foe | spawner within 1,300 of an arena | dead, or more than 1,900 away (resets) |
+| `beast` | wild | spawner (max 3 near you) | tamed, fled, dead, or far away |
+| `den` | foe | spawner within 1,200 | destroyed, or more than 1,700 away (health kept) |
+| `villager` | npc | spawner near villages; the Elder at Hearthmoor | more than 1,300 away |
+
+Hostility lives in one function, `hostileTo(src, target)`:
+
+| Source team | Hits `foe` | Hits `wild` | Hits `hero` |
+| --- | --- | --- | --- |
+| `hero` (player) | ✓ | ✓ always | — |
+| `hero` (companion) | ✓ | only if provoked and not subdued | — |
+| `foe` | — | — | ✓ |
+| `wild` | — | — | ✓ (only its attacker) |
+
+## The frame
+
+`main.js` runs one `requestAnimationFrame` loop. `dt` is capped at 50 ms and multiplied by 0.15 during hit-stop. Update and render each sit in a `try/catch` that logs the first error once and keeps the loop alive.
+
+```mermaid
+flowchart TD
+  F[frame] --> P[pollPad, mouse → world]
+  P --> K[UI.handleMenuKeys]
+  K --> M{mode}
+  M -- title --> D[camera drift]
+  M -- play, no panel --> U[Game.update]
+  U --> U1[tickCommon for every actor:<br/>timers, poison, knockback, elevation, swim, anim]
+  U1 --> U2[updatePlayer]
+  U2 --> U3[per kind: enemy · den · ally/pet · mount · beast · villager · boss]
+  U3 --> U4[separate → projectiles → particles → loot → drop removed]
+  U4 --> U5[markers → buffs → weather and music mood]
+  U5 --> U6[spawner → discovery → interaction prompt → autosave → camera]
+  D & U6 --> R[render]
+  R --> H[updateHUD, about 12/s]
+  H --> E[Input.endFrame]
+```
+
+## Coordinates and the camera
+
+| Space | Unit | Notes |
+| --- | --- | --- |
+| Tile | 1 tile | `WW × WH = 320 × 320`; index `ty * WW + tx` |
+| World | 32 units = 1 tile | All simulation; `y` grows southward |
+| Height | units | `level × LVL (16)` plus `z` (flying, jumping) |
+| Screen | device pixels | `x' = (x−cx)·z + W/2`, `y' = (y−cy)·z·YSQ + H/2 − h·z` ([ADR-0002](adr/0002-canvas-oblique-row-renderer.md)) |
+
+The camera eases toward the player plus a small lead in the movement direction, offset upward by the player's elevation so high ground stays centred. The base zoom comes from the viewport (`min(W, 1.5H) / 760`), times a user multiplier (0.55–1.9 via wheel or +/−), times 0.9 when mounted.
+
+## Rendering pipeline
+
+```mermaid
+flowchart LR
+  subgraph Prepare
+    B[Bucket actors, projectiles, loot,<br/>buildings, chests, shrines, nodes<br/>by tile row]
+  end
+  subgraph Per row
+    G[Ground tiles<br/>colour or tile_* sprite] --> W[Water shimmer, foam,<br/>roads, bridges, plaza]
+    W --> E[Plateau edges and<br/>south cliff faces]
+    E --> O[Props + bucketed items<br/>sorted by y]
+  end
+  subgraph Overlays
+    MK[Ground markers] --> TG[Telegraphs] --> PT[Particles] --> FT[Damage text]
+    FT --> NT[Night mask with<br/>radial lights] --> WX[Weather] --> FL[Lightning flash] --> VG[Vignette]
+  end
+  Prepare --> G
+  O --> MK
+```
+
+Details that matter:
+
+- Only visible rows and columns are walked, plus a margin below for tall terrain.
+- Trees, rocks and buildings that would hide the player draw at 42–50% opacity.
+- Actors in water are clipped at the waterline with a ripple line; flying actors draw at `z` above a ground shadow.
+- Night is an offscreen canvas filled with blue-black, with `destination-out` radial gradients for the player, doors, shrines, camps, bolts and glowing particles.
+- HUD and panels are DOM, not canvas, so text stays crisp and accessible.
+
+## Input
+
+```mermaid
+flowchart LR
+  KB[Keyboard codes] --> H[held / edge sets]
+  MS[Mouse buttons] --> H
+  TC[Touch buttons<br/>T_* codes] --> H
+  GP[Gamepad buttons<br/>Pad* codes] --> H
+  H --> A[KEYMAP: action → codes]
+  A --> Q[Input.down / Input.pressed]
+  ST[Touch stick + pad stick + WASD] --> MV[Input.move → normalised vector]
+  RS[Right stick] --> AIM[Input.aimStick]
+```
+
+Every action maps to a list of codes, so supporting a new device means adding codes to `KEYMAP`. Edge presses are cleared at the end of each frame.
+
+## Persistence
+
+Saves hold only what differs from the seeded world ([ADR-0007](adr/0007-localstorage-saves-and-migration.md)). The full schema is in [SAVE-FORMAT.md](SAVE-FORMAT.md).
+
+## Performance notes
+
+| Hot spot | Cost | Mitigation today | Next step |
+| --- | --- | --- | --- |
+| Ground and cliff drawing | about 800 tiles × a few `fillRect` per frame | culling to the view | cache 16×16-tile chunks in offscreen canvases |
+| Actor separation | O(n²) for about 60 actors | an early axis-aligned reject | a spatial hash if counts grow |
+| Night mask | one full-screen offscreen pass | reused canvas | lower-resolution mask |
+| World generation | about 160 ms at load | runs once | a Web Worker if it ever blocks the title |
+| Minimap | redraws at the HUD rate | image and fog canvases reused | — |

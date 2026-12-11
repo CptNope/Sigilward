@@ -1,0 +1,159 @@
+# AI
+
+Every non-player actor runs one of seven small brains, chosen by `kind`. They share building blocks (`step`, `moveTo`, `wander`, `fight`, `strike`) so behaviour feels consistent ([ADR-0008](adr/0008-shared-fight-brain.md)).
+
+| Kind | Brain | Thinks every | Key timings |
+| --- | --- | --- | --- |
+| `enemy` | `updateEnemy` → `fight` | target re-picked every 0.3 s | melee wind-up 0.38 s, ranged 0.42 s, charge 0.7 s, slam 0.55 s |
+| `boss` | `updateBoss` → `startPattern` / `bossStrike` | pattern cooldown 1.8 s (−0.3 s per phase) | marker delays 0.6–1.6 s |
+| `ally` / `pet` | `updateCompanion` → `companionSkill`, `fight` | target re-picked every 0.25 s | wind-up 0.10–0.12 s |
+| `beast` | `updateBeast` | — | subdued for 15 s |
+| `den` | `updateDen` | spawns every 6–9 s within 760 units | cap 3 + level/4 alive |
+| `mount` | `updateMountEnt` | — | runs to you when called |
+| `villager` | `updateVillager` | — | wanders; the Elder faces you |
+
+## Building blocks
+
+| Function | Does |
+| --- | --- |
+| `step(e, angle, speed, dt)` | Moves along an angle; if blocked, tries ±0.8 rad, then ±1.5 rad (simple steering around obstacles) |
+| `moveTo(e, x, y, speed, dt, stop)` | Faces and steps toward a point; returns true on arrival |
+| `wander(e, dt, radius, speed)` | Every 1.5–5 s, picks idle (40%) or a point near home |
+| `fight(e, target, dt, speed)` | Approach, kite or strafe by `ai` type; starts a wind-up when in range and off cooldown |
+| `strike(e, target)` | Resolves the wind-up: melee arc, projectile with target leading, dash, or slam |
+| `placeNear(e, x, y, r)` | Finds a valid spot near a point (used for spawns and teleports) |
+
+## Foes
+
+```mermaid
+stateDiagram-v2
+  [*] --> Sleeping: more than 1,150 from player, no target
+  Sleeping --> Wandering: player within range
+  Wandering --> Fighting: hero within aggro, or hit
+  Fighting --> Fighting: approach / kite / strafe
+  Fighting --> WindUp: in range and cooldown ready
+  WindUp --> Fighting: strike (dodgeable)
+  Fighting --> Leashing: more than 820 from home
+  Leashing --> Wandering: home reached (heals 25%/s on the way)
+  Fighting --> Stunned: stunT > 0
+  Stunned --> Fighting
+  Fighting --> [*]: dead (XP, gold, drops, bounty progress)
+```
+
+**Target choice** (every 0.3 s): a taunting knight wins. Otherwise keep the current target if it's still valid and within 1.9× aggro range, else take the nearest hero inside aggro range. Idle mounts are mostly ignored (70% skip).
+
+**By type:**
+
+| `ai` | Movement | Attack |
+| --- | --- | --- |
+| `melee` | Close to `range + target.r × 0.6` | 1.8 rad arc after the wind-up |
+| `ranged` | Hold between 42% and 90% of range; strafe and flip direction at random | One projectile aimed ahead of the target (up to 0.35 s of lead) |
+| `charger` | Slow approach | Charge (0.7 s wind-up, then 0.55 s dash at 360) when 70–280 away; slam (all around, 0.55 s wind-up) when close |
+
+**Spawning:**
+
+```mermaid
+flowchart LR
+  T[every 1.2 s] --> C{foes near you below cap?<br/>8 by day, 11 at night,<br/>none inside villages}
+  C -- yes --> R[random point 640–960 away]
+  R --> B[biome spawn list<br/>35% skeleton at night]
+  B --> V{valid spot?<br/>not a village or zone}
+  V -- yes --> G[group: wolves 2–3, others 1–2<br/>level = distance band, +1 at night<br/>6% elite from level 2]
+```
+
+Level by distance: `1 + floor(tiles from start / 17)`, capped at 30.
+
+## Companions
+
+```mermaid
+stateDiagram-v2
+  [*] --> Following
+  Following --> Fighting: valid target under current orders
+  Fighting --> Following: target gone
+  Following --> Fetching: pet sees loot within 220
+  Fetching --> Following
+  Following --> Dodging: inside a foe marker with under 0.7 s left
+  Fighting --> Dodging
+  Dodging --> Following
+  Following --> Teleport: more than 640 away (not on Hold)
+  Teleport --> Following
+  Fighting --> Downed: HP 0
+  Downed --> Following: 20 s (8 s with Rallying Cry) or E to revive
+```
+
+**Orders** decide what counts as a target:
+
+| Order | Anchor | Radius | Also takes |
+| --- | --- | ---: | --- |
+| Follow (1) | player | 270 | Only foes already attacking the party, or anything within 150; never dens |
+| Engage (2) | player | 430 | Anything hostile, including dens |
+| Hold (3) | the spot where you pressed it | 240 | Anything hostile except dens |
+
+The player's last target always takes priority if it's within radius + 80.
+
+**Formation:** allies take slots behind you at ±0.65 rad off your movement direction, 44 units back (62 mounted). The pet sits 2.1 rad off your movement direction (to the side and slightly behind), 34 units out (46 mounted). Companions speed up to ×1.45 when more than 140 from their slot.
+
+**Signature skills** are checked every frame once their cooldown is up:
+
+| Companion | Skill | Fires when | Effect |
+| --- | --- | --- | --- |
+| Bran | Shield Wall | 3+ foes near you, anyone under 60%, or a Warden fight | Party takes −40% damage for 5 s |
+| Bran | Taunt (passive, 7 s) | Foes within 170 targeting someone else | They target Bran for 4 s |
+| Isla | Volley | Target within 320 | 72-radius gold marker, 0.55 s, 2.4× attack |
+| Mira | Heal (passive, 4.5 s) | Anyone in range under 68% | Heals 2.4×atk + 12 + 8% max HP |
+| Mira | Sanctuary | 2+ under 60%, or anyone under 35% | Heals the whole party 35% and cures poison |
+| Thorne | Shadowstep | Target within 320 (not a den) | Teleports behind the target; forced crit at 2.6× |
+| Wolf (bond 3) | Howl | Has a target | Party +25% damage for 6 s |
+| Boar (bond 3) | Gore | Target within 240 | 2× damage, 1.5 s stun |
+| Owl (bond 3) | Dive | Target within 240 | 2.2× damage, 1.5 s stun |
+| Lynx (bond 3) | Pounce | Target within 240 | 1.6× damage, bleed for 4 s |
+
+Wardens can't be stunned.
+
+## Wardens
+
+Wardens don't use `fight()`. They run a **pattern list per phase** and wait out a short recovery after each attack.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Dormant
+  Dormant --> Engaged: player within 430, or any hero hit
+  Engaged --> Reset: player more than 900 from the arena
+  Reset --> Dormant: full heal, markers cleared
+  state Engaged {
+    [*] --> Moving
+    Moving --> Pattern: cooldown ready
+    Pattern --> WindUp: spit / nova / charge / summon
+    Pattern --> Markers: slam / roots / rain
+    Pattern --> Burrowed: burrow
+    WindUp --> Busy: bossStrike
+    Markers --> Busy
+    Burrowed --> Emerging: 1.5 s chasing underground
+    Emerging --> Busy: 95-radius eruption
+    Busy --> Moving
+  }
+  Engaged --> PhaseUp: HP under 66% / 33%
+  PhaseUp --> Engaged: enraged (faster, new list)
+  Engaged --> Broken: HP 0
+```
+
+| Pattern | Telegraph | What lands |
+| --- | --- | --- |
+| `slam` | 125-radius marker on the boss, 1.0 s | 1.6× attack, heavy knockback |
+| `roots` | A line of 7 (+2 per phase) markers toward the target; side lines from phase 2 | 1.2× each, staggered by 0.09 s |
+| `rain` | 5 + 3/phase markers (48 radius) on and around each hero | 1.3× each, may poison or storm |
+| `spit` | Red cone, 0.55 s | Fan of 3 + 2/phase projectiles |
+| `nova` | Expanding ring, 0.85 s | 12 + 4/phase projectiles all around |
+| `charge` | Long red lane, 0.8 s | 0.7 s dash, 1.3× to anyone in the way |
+| `summon` | Ring, 0.6 s | 2 + phase adds (max 5 alive) |
+| `burrow` | Dust trail chases the target | 95-radius eruption after 0.65 s |
+
+Wardens stay within 380 of their home, retarget at random over time (65% the player), and walk faster each phase.
+
+## Wild beasts and taming
+
+See [ADR-0011](adr/0011-subdue-before-tame.md) for the full state diagram. In short: they wander until a hero hits them, fight their attacker, and at ≤30% health become subdued for 15 s, during which E with a Treat tames them.
+
+## Mounts
+
+An idle mount grazes near where you left it. When called it runs to you at its full speed (×1.1), mounts you automatically within 34 units, and relocates near you if it's more than 900 away. If it's killed while idle it flees to the stable, and you have to wait 45 s before calling it again.
