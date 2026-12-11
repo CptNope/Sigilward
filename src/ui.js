@@ -1,0 +1,408 @@
+// HUD, panels, minimap, world map, title and touch controls (DOM overlay on top of the canvas).
+import { G } from './state.js';
+import { TILE, WW, WH } from './config.js';
+import { B, BIOME, MOUNTS, ALLIES, BEASTS, QUESTS, RAR, itemStats, TALENTS, CAP_COST, ALLY_SKILLS, PET_SKILLS, BOND_XP, bondLevel, MATS, ELIXIRS, RECIPES, REFORGE_MAX, reforgeCost, BOUNTY_MAX, WEATHER } from './data.js';
+import { esc, fmtTime, shade } from './util.js';
+import * as Game from './game.js';
+import { isNight } from './render.js';
+import { sfx, toggleMute, toggleMusic, musicEnabled } from './audio.js';
+import { drawEntity } from './art.js';
+
+const $ = (s) => document.querySelector(s);
+let worldImg = null, fogCv = null, fogDirty = true, fogT = 0, hudT = 0, lastRegion = '', bannerT = 0;
+let panelCtx = null, marketTab = 'trade';
+
+export function markFog() { fogDirty = true; }
+
+export function buildWorldImage() {
+  const W = G.world;
+  worldImg = document.createElement('canvas'); worldImg.width = WW; worldImg.height = WH;
+  const c = worldImg.getContext('2d'), img = c.createImageData(WW, WH);
+  const rgb = BIOME.map((b) => { const n = parseInt(b.map.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; });
+  for (let i = 0; i < WW * WH; i++) {
+    let [r, g, b] = rgb[W.biome[i]];
+    const l = W.level[i], k = 1 + l * 0.06 - (i >= WW && W.level[i - WW] > l ? 0.18 : 0);
+    r *= k; g *= k; b *= k;
+    if (W.road[i]) { r = 196; g = 168; b = 116; }
+    if (W.zone[i]) { r = 214; g = 196; b = 150; }
+    const o = i * 4; img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b; img.data[o + 3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+  fogCv = document.createElement('canvas'); fogCv.width = WW; fogCv.height = WH; fogDirty = true;
+}
+function refreshFog() {
+  if (!fogDirty || !fogCv) return; fogDirty = false;
+  const c = fogCv.getContext('2d'), img = c.createImageData(WW, WH);
+  for (let i = 0; i < WW * WH; i++) { const o = i * 4; img.data[o] = 16; img.data[o + 1] = 22; img.data[o + 2] = 30; img.data[o + 3] = G.fog[i] ? 0 : 228; }
+  c.putImageData(img, 0, 0);
+}
+
+// ---------------- Toasts & banner ----------------
+let lastToast = { msg: '', t: 0 };
+export function toast(msg, col) {
+  const box = $('#toasts'); if (!box) return;
+  const now = performance.now();
+  if (msg === lastToast.msg && now - lastToast.t < 2500) return;
+  lastToast = { msg, t: now };
+  const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg; if (col) d.style.borderColor = col;
+  box.prepend(d);
+  while (box.children.length > 4) box.lastChild.remove();
+  setTimeout(() => d.classList.add('out'), 3400); setTimeout(() => d.remove(), 4000);
+}
+export function banner(name, sub) {
+  const b = $('#banner'); b.innerHTML = `<b>${esc(name)}</b><span>${esc(sub)}</span>`; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+}
+
+// ---------------- HUD ----------------
+const bar = (el, v) => { el.style.width = Math.max(0, Math.min(100, v * 100)) + '%'; };
+export function initHUD() {
+  $('#abar').innerHTML = [
+    ['attack', 'Slash', 'J'], ['bolt', 'Firebolt', 'K'], ['whirl', 'Whirlwind', 'Q'], ['roll', 'Roll', 'Space'],
+    ['potion', 'Draught', 'F'], ['mount', 'Mount', 'R'], ['cmd', 'Orders', '1 2 3'],
+  ].map(([k, n, key]) => `<div class="slot" data-slot="${k}"><i class="ic ic-${k}"></i><em></em><span class="nm">${n}</span><kbd>${key}</kbd><b class="cnt"></b></div>`).join('');
+}
+export function updateHUD(dt) {
+  hudT -= dt; if (hudT > 0) return; hudT = 0.08;
+  const p = G.player; if (!p) return;
+  $('#lv').textContent = p.lv;
+  bar($('#hpb'), p.hp / p.maxHp); $('#hpt').textContent = `${Math.ceil(p.hp)} / ${p.maxHp}`;
+  bar($('#mpb'), p.mp / p.maxMp); bar($('#stb'), p.st / p.maxSt); bar($('#xpb'), p.xp / Game.xpNeed(p.lv));
+  $('#gold').textContent = p.gold; $('#pots').textContent = p.potions; $('#treats').textContent = p.treats;
+  // ability slots
+  const slot = (k) => $(`[data-slot="${k}"]`);
+  const cd = (k, v) => slot(k).style.setProperty('--cd', Math.max(0, Math.min(1, v)));
+  cd('attack', p.cd / 0.6); cd('bolt', p.boltCd / 0.45); cd('whirl', p.whirlCd / 4); cd('potion', p.potCd);
+  slot('bolt').classList.toggle('dim', p.mp < 10); slot('whirl').classList.toggle('dim', p.mp < 20);
+  slot('potion').querySelector('.cnt').textContent = p.potions;
+  slot('roll').querySelector('.nm').textContent = p.riding ? 'Gallop' : 'Roll';
+  slot('mount').querySelector('.nm').textContent = p.riding ? 'Dismount' : G.party.activeMount ? (G.mountEnt ? 'Mount' : 'Whistle') : 'Mount';
+  slot('mount').classList.toggle('dim', !G.party.activeMount || G.party.mountCd > 0);
+  slot('cmd').querySelector('.nm').textContent = { follow: 'Follow', engage: 'Engage', hold: 'Hold' }[G.cmd];
+  // party frames
+  const comps = Game.companions();
+  let html = comps.map((c) => `<div class="pm ${c.downed ? 'down' : ''}"><div class="pn"><b>${esc(c.name)}</b><span>${esc(c.cls || '')}</span></div><div class="pbar"><i style="width:${Math.max(0, (c.hp / c.maxHp) * 100)}%"></i></div>${c.downed ? `<small>Down, ${Math.ceil(c.downT)}s</small>` : ''}</div>`).join('');
+  const mk = G.party.activeMount;
+  if (mk) {
+    const st = p.riding ? 'Riding' : G.party.mountCd > 0 ? `Recovering ${Math.ceil(G.party.mountCd)}s` : G.mountEnt ? (G.mountEnt.called ? 'Coming' : 'Waiting nearby') : 'Whistle with R';
+    html += `<div class="pm mount"><div class="pn"><b>${esc(MOUNTS[mk].name)}</b><span>${st}</span></div></div>`;
+  }
+  $('#party').innerHTML = html;
+  // boss bar
+  const bb = $('#bossbar'), b = G.boss;
+  if (b && b.engaged && !b.removed && !b.dead) {
+    bb.hidden = false; $('#bossname').textContent = b.wd.name;
+    bar($('#bosshp'), b.hp / b.maxHp);
+    $('#bossph').innerHTML = [0, 1, 2].map((i) => `<i class="${i <= b.phase ? 'on' : ''}"></i>`).join('');
+  } else bb.hidden = true;
+  document.body.classList.toggle('bossfight', !bb.hidden);
+  for (const el of document.querySelectorAll('.tpbadge')) { el.textContent = p.tp; el.hidden = !p.tp; }
+  // prompt
+  const pr = $('#prompt');
+  if (G.prompt && G.mode === 'play') { pr.innerHTML = `<kbd>E</kbd>${esc(G.prompt.label)}`; pr.hidden = false; } else pr.hidden = true;
+  // quests
+  const mq = Game.mainQuest();
+  const bq = G.bounties.slice(0, 2);
+  const qs = QUESTS.filter((q) => !G.quests[q.id].done).slice(0, Math.max(0, (mq ? 2 : 3) - bq.length));
+  $('#quests').innerHTML = (mq ? `<div class="q main"><b>${esc(mq.name)}</b><span>${esc(mq.desc)}${mq.goal ? ` <em>${mq.n}/${mq.goal}</em>` : ''}</span></div>` : '')
+    + bq.map((b) => `<div class="q bounty"><b>${esc(b.title)}</b><span>${b.goal > 1 ? `<em>${b.n}/${b.goal}</em>` : b.type === 'den' || b.type === 'mark' ? 'Marked on your map' : ''}</span></div>`).join('') + (qs.length || bq.length ? qs.map((q) => { const g = Game.questGoal(q), n = Math.min(g, G.quests[q.id].n); return `<div class="q"><b>${esc(q.name)}</b><span>${esc(q.desc)}${g > 1 ? ` <em>${n}/${g}</em>` : ''}</span></div>`; }).join('') : (mq ? '' : '<div class="q"><b>Free roam</b><span>Every quest done. The wilds are yours.</span></div>'));
+  // clock & region
+  const rn = Game.regionName();
+  const wx = G.weather && G.weather.k > 0.4 && G.weather.type !== 'clear' ? ` · ${WEATHER[G.weather.type].name}` : '';
+  $('#clock').textContent = `Day ${G.day} · ${fmtTime(G.clock)}${isNight() ? ' · Night' : ''}${wx}`;
+  const bnames = { might: ['Might', '#ff7a5a'], ward: ['Frostward', '#8fd8ff'], swift: ['Swiftness', '#c0ff8a'], shield: ['Shield Wall', '#9fc4ff'], howl: ['Howl', '#ffd0a0'] };
+  $('#buffs').innerHTML = Object.entries(G.buffs).filter(([, v]) => v > 0).map(([k, v]) => `<span style="--bc:${bnames[k][1]}">${bnames[k][0]} <b>${v >= 60 ? Math.floor(v / 60) + ':' + String(Math.floor(v % 60)).padStart(2, '0') : Math.ceil(v) + 's'}</b></span>`).join('');
+  $('#region').textContent = rn;
+  if (rn !== lastRegion) { if (lastRegion) banner(rn, G.world.villages.some((v) => v.name === rn) ? 'Village' : 'Region'); lastRegion = rn; }
+  drawMinimap();
+}
+
+function drawMinimap() {
+  const cv = $('#mini'), c = cv.getContext('2d'), S = cv.width, p = G.player, span = 80;
+  refreshFog();
+  const tx = p.x / TILE - span / 2, ty = p.y / TILE - span / 2;
+  c.clearRect(0, 0, S, S); c.save(); c.beginPath(); c.arc(S / 2, S / 2, S / 2 - 2, 0, Math.PI * 2); c.clip();
+  c.fillStyle = '#10161e'; c.fillRect(0, 0, S, S);
+  c.imageSmoothingEnabled = false;
+  c.drawImage(worldImg, tx, ty, span, span, 0, 0, S, S);
+  c.drawImage(fogCv, tx, ty, span, span, 0, 0, S, S);
+  const k = S / span, to = (x, y) => [(x / TILE - tx) * k, (y / TILE - ty) * k];
+  for (const v of G.world.villages) if (G.villages.has(v.id)) { const [x, y] = to(v.x, v.y); c.fillStyle = '#f2c14e'; c.fillRect(x - 3, y - 3, 6, 6); }
+  for (const d of G.world.dens) if (G.seenDens.has(d.id) && !G.cleared.has(d.id)) { const [x, y] = to(d.x, d.y); c.fillStyle = '#e5483f'; c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill(); }
+  for (const w of G.world.wardens || []) if (!G.wardensDown.has(w.id) && (G.story.stage >= 1 || G.fog[w.ty * WW + w.tx])) { const [x, y] = to(w.x, w.y); c.fillStyle = '#ff5a8a'; c.beginPath(); c.moveTo(x, y - 5); c.lineTo(x + 5, y + 4); c.lineTo(x - 5, y + 4); c.closePath(); c.fill(); }
+  for (const s of G.world.shrines) if (G.seenShrines.has(s.id)) { const [x, y] = to(s.x, s.y); c.fillStyle = G.shrines.has(s.id) ? '#7fe8ff' : '#6a7c8a'; c.fillRect(x - 2, y - 2, 4, 4); }
+  for (const e of G.ents) {
+    if (e.kind === 'enemy' || e.kind === 'ally' || e.kind === 'pet' || e.kind === 'mount') {
+      const [x, y] = to(e.x, e.y); c.fillStyle = e.kind === 'enemy' ? '#ff6a5a' : e.kind === 'mount' ? '#f0d08a' : '#8fd0ff'; c.fillRect(x - 1.5, y - 1.5, 3, 3);
+    }
+  }
+  c.restore();
+  // player arrow
+  c.save(); c.translate(S / 2, S / 2); c.rotate(p.face + Math.PI / 2);
+  c.beginPath(); c.moveTo(0, -7); c.lineTo(5, 5); c.lineTo(0, 2); c.lineTo(-5, 5); c.closePath(); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#1a2028'; c.stroke();
+  c.restore();
+}
+
+// ---------------- Panels ----------------
+export function openPanel(kind, ctx) {
+  G.panel = kind; panelCtx = ctx || null;
+  $('#panel').hidden = false;
+  renderPanel();
+}
+export function closePanel() {
+  if (G.panel === 'dead') return;
+  G.panel = null; $('#panel').hidden = true; sfx('ui');
+}
+const money = (n) => `<span class="g">${n}g</span>`;
+function itemCard(it, actions, extra = '') {
+  return `<div class="item" style="--rc:${RAR[it.rar].c}"><div><b>${esc(it.name)}${it.plus ? ` <i class="plus">+${it.plus}</i>` : ''}</b><small>${RAR[it.rar].n} ${it.slot} · Lv ${it.lvl}</small><span>${esc(itemStats(it))}</span>${extra}</div><div class="acts">${actions}</div></div>`;
+}
+function compare(it) {
+  const cur = G.player.gear[it.slot]; if (!cur) return '<em class="up">Empty slot</em>';
+  const keys = ['atk', 'def', 'hp', 'mp', 'spd'], diffs = keys.map((k) => [k, (it[k] || 0) - (cur[k] || 0)]).filter(([, v]) => v);
+  return diffs.length ? `<em>${diffs.map(([k, v]) => `<i class="${v > 0 ? 'up' : 'dn'}">${v > 0 ? '+' : ''}${v} ${k.toUpperCase()}</i>`).join(' ')}</em>` : '<em>Same as equipped</em>';
+}
+function renderPanel() {
+  const k = G.panel, p = G.player, el = $('#panel');
+  let title = '', sub = '', body = '';
+  const v = panelCtx;
+  switch (k) {
+    case 'bag': {
+      title = 'Pack'; sub = `${p.bag.length} / 24 items`;
+      const gear = ['weapon', 'armor', 'charm'].map((s) => p.gear[s] ? itemCard(p.gear[s], '<span class="tag">Equipped</span>') : `<div class="item empty"><div><b>No ${s}</b><small>Equip one from your pack</small></div></div>`).join('');
+      body = `<div class="cols"><section><h3>Equipped</h3>${gear}<h3>Stats</h3><dl class="stats"><dt>Health</dt><dd>${p.maxHp}</dd><dt>Attack</dt><dd>${Math.round(p.atk)}</dd><dt>Defence</dt><dd>${Math.round(p.def)}</dd><dt>Mana</dt><dd>${p.maxMp}</dd><dt>Speed</dt><dd>${Math.round(p.spd)}</dd><dt>Gold</dt><dd>${p.gold}</dd><dt>Draughts</dt><dd>${p.potions}</dd><dt>Treats</dt><dd>${p.treats}</dd></dl></section>
+      <section><h3>Elixirs</h3>${Object.keys(ELIXIRS).some((k) => p.elix[k]) ? Object.entries(ELIXIRS).filter(([k]) => p.elix[k]).map(([k, e]) => `<div class="card" style="--rc:${e.col}"><div><b>${e.name} ×${p.elix[k]}</b><span>${e.desc}</span></div><button data-a="elixir" data-k="${k}">Drink</button></div>`).join('') : '<p class="muted">Brew elixirs at any market’s Alchemy tab.</p>'}
+      <h3>Materials</h3><p class="mats">${Object.entries(MATS).map(([k, m]) => `<span style="--mc:${m.col}"><i></i>${m.name} <b>${p.mats[k] || 0}</b></span>`).join('')}</p>
+      <h3>Pack</h3>${p.bag.length ? p.bag.map((it) => itemCard(it, `<button data-a="equip" data-id="${it.id}">Equip</button>`, compare(it))).join('') : '<p class="muted">Nothing yet. Monsters, dens and chests drop gear.</p>'}</section></div>`;
+      break;
+    }
+    case 'party': {
+      title = 'Party'; sub = 'Companions, pets and mounts';
+      const allies = G.party.allies.length ? G.party.allies.map((key) => { const a = ALLIES[key], on = G.party.active.includes(key), sk = ALLY_SKILLS[key]; return `<div class="card ${on ? 'on' : ''}"><div><b>${a.name}</b><small>${a.cls}</small><span>${a.role}</span><span class="skill">${sk.name}: ${sk.desc}</span></div><button data-a="ally" data-k="${key}">${on ? 'Send to rest' : 'Bring along'}</button></div>`; }).join('') : '<p class="muted">Recruit companions at any village inn.</p>';
+      const pets = G.party.pets.length ? G.party.pets.map((pt, i) => {
+        const b = BEASTS[pt.key], on = G.party.activePet === i, bx = pt.bond || 0, bl = bondLevel(bx), sk = PET_SKILLS[pt.key];
+        const next = BOND_XP[bl] ?? null, prev = BOND_XP[bl - 1], pc = next == null ? 100 : Math.round(((bx - prev) / (next - prev)) * 100);
+        return `<div class="card ${on ? 'on' : ''}"><div><b>${esc(pt.name)}</b><small>${b.name} · Bond ${bl}/5</small><div class="bondbar"><i style="width:${pc}%"></i></div><span>${b.role}</span><span class="skill ${bl >= 3 ? '' : 'locked'}">${sk.name}${bl >= 3 ? '' : ' (bond 3)'}: ${sk.desc}</span></div><button data-a="pet" data-i="${i}">${on ? 'Leave home' : 'Bring along'}</button></div>`; }).join('') : '<p class="muted">Weaken a wild wolf, boar, owl or lynx, then use a Treat on it.</p>';
+      const mounts = G.party.mounts.length ? G.party.mounts.map((key) => { const m = MOUNTS[key], on = G.party.activeMount === key; return `<div class="card ${on ? 'on' : ''}"><div><b>${m.name}</b><small>${on ? 'Active' : 'In the stable'}</small><span>${m.role}</span></div>${on ? '<span class="tag">Active</span>' : `<button data-a="mount" data-k="${key}">Make active</button>`}</div>`; }).join('') : '<p class="muted">Buy mounts at a village stable.</p>';
+      body = `<div class="orders"><button data-a="cmd" data-k="follow" class="${G.cmd === 'follow' ? 'on' : ''}"><b>1 · Follow</b><span>Stay close, defend you</span></button><button data-a="cmd" data-k="engage" class="${G.cmd === 'engage' ? 'on' : ''}"><b>2 · Engage</b><span>Hunt anything nearby, dens too</span></button><button data-a="cmd" data-k="hold" class="${G.cmd === 'hold' ? 'on' : ''}"><b>3 · Hold</b><span>Guard where you stand now</span></button></div>
+      <div class="cols three"><section><h3>Companions <small>${G.party.active.length}/2 out</small></h3>${allies}</section><section><h3>Pets</h3>${pets}</section><section><h3>Mounts</h3>${mounts}</section></div>`;
+      break;
+    }
+    case 'inn': {
+      title = `${v.name} Inn`; sub = 'Hire a blade, rest your bones';
+      body = `<div class="cards">${Object.entries(ALLIES).map(([key, a]) => {
+        const have = G.party.allies.includes(key), on = G.party.active.includes(key);
+        const btn = !have ? `<button data-a="recruit" data-k="${key}" ${p.gold < a.price ? 'disabled' : ''}>Recruit ${money(a.price)}</button>` : `<button data-a="ally" data-k="${key}">${on ? 'Send to rest' : 'Bring along'}</button>`;
+        return `<div class="card hire ${on ? 'on' : ''}"><canvas class="por" data-art="${a.art}"></canvas><div><b>${a.name}</b><small>${a.cls}</small><span>${a.role}</span></div>${btn}</div>`;
+      }).join('')}</div><div class="row"><button data-a="rest" class="big">Rest until morning · heal party · save</button><span class="muted">Gold: ${money(p.gold)}</span></div>`;
+      break;
+    }
+    case 'stable': {
+      title = `${v.name} Stable`; sub = 'Mounts take you where your feet cannot';
+      body = `<div class="cards">${Object.entries(MOUNTS).map(([key, m]) => {
+        const have = G.party.mounts.includes(key), on = G.party.activeMount === key;
+        const btn = !have && m.earned ? '<span class="tag">Earned by breaking Kharros of the Skyspire</span>' : !have ? `<button data-a="buymount" data-k="${key}" ${p.gold < m.price ? 'disabled' : ''}>Buy ${money(m.price)}</button>` : on ? '<span class="tag">Active</span>' : `<button data-a="mount" data-k="${key}">Make active</button>`;
+        return `<div class="card hire ${on ? 'on' : ''}"><canvas class="por" data-art="${key}"></canvas><div><b>${m.name}</b><small>${m.fly ? 'Flies' : m.swim ? 'Swims' : m.climb ? 'Climbs' : 'Fastest on foot'}</small><span>${m.role}</span></div>${btn}</div>`;
+      }).join('')}</div><div class="row"><button data-a="buy" data-k="treat">Buy a Treat ${money(15)}</button><span class="muted">Treats: ${p.treats} · Gold: ${money(p.gold)} · Taming: weaken a wild beast until it gives up, then press E.</span></div>`;
+      break;
+    }
+    case 'shop': {
+      title = `${v.name} Market`; sub = 'Supplies, arms, alchemy and the forge';
+      const st = Game.shopStock(v);
+      const tabs = `<div class="tabs">${[['trade', 'Buy & sell'], ['alchemy', 'Alchemy'], ['forge', 'Reforge']].map(([k, n]) => `<button data-a="tab" data-k="${k}" class="${marketTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+      const matsLine = `<p class="mats">${Object.entries(MATS).map(([k, m]) => `<span style="--mc:${m.col}"><i></i>${m.name} <b>${p.mats[k] || 0}</b></span>`).join('')}</p>`;
+      if (marketTab === 'alchemy') {
+        body = tabs + matsLine + `<div class="cards">${RECIPES.map((r) => `<div class="card"><div><b>${r.name}</b><small>${Object.entries(r.needs).map(([k, n]) => `${n} ${MATS[k].name}`).join(' + ')}</small><span>${r.desc}</span></div><button data-a="brew" data-k="${r.id}" ${Game.canBrew(r) ? '' : 'disabled'}>Brew</button></div>`).join('')}</div><p class="muted">Herbs and ore grow wild: look for glinting plants and veins and press E. They regrow after two days.</p>`;
+        break;
+      }
+      if (marketTab === 'forge') {
+        body = tabs + matsLine + ['weapon', 'armor', 'charm'].map((sl) => { const it = p.gear[sl]; if (!it) return `<div class="item empty"><div><b>No ${sl} equipped</b></div></div>`; const c = reforgeCost(it), max = (it.plus || 0) >= REFORGE_MAX; return itemCard(it, max ? '<span class="tag">Fully reforged</span>' : `<button data-a="reforge" data-k="${sl}" ${(p.mats.ironore || 0) >= c.ore && p.gold >= c.gold ? '' : 'disabled'}>Reforge ${c.ore} ore + ${money(c.gold)}</button>`, `<em>Each reforge adds about 12% to every stat, up to +${REFORGE_MAX}.</em>`); }).join('');
+        break;
+      }
+      body = tabs + `<div class="row"><button data-a="buy" data-k="potion">Healing Draught ${money(25)}</button><button data-a="buy" data-k="treat">Treat ${money(15)}</button><span class="muted">Draughts: ${p.potions} · Treats: ${p.treats} · Gold: ${money(p.gold)}</span></div>
+      <div class="cols"><section><h3>For sale</h3>${st.items.length ? st.items.map((it) => itemCard(it, `<button data-a="buyitem" data-id="${it.id}" ${p.gold < it.value * 3 ? 'disabled' : ''}>Buy ${money(it.value * 3)}</button>`, compare(it))).join('') : '<p class="muted">Sold out until tomorrow.</p>'}</section>
+      <section><h3>Sell from your pack</h3>${p.bag.length ? p.bag.map((it) => itemCard(it, `<button data-a="equip" data-id="${it.id}">Equip</button><button data-a="sell" data-id="${it.id}">Sell ${money(it.value)}</button>`, compare(it))).join('') : '<p class="muted">Your pack is empty.</p>'}</section></div>`;
+      break;
+    }
+    case 'board': {
+      title = `${v.name} Bounty Board`; sub = `New notices every morning · carrying ${G.bounties.length}/${BOUNTY_MAX}`;
+      const offers = Game.bountyOffers(v);
+      const card = (b, act) => `<div class="card bounty ${b.type}"><div><b>${esc(b.title)}</b><small>${{ hunt: 'Hunt', den: 'Den', mark: 'Wanted', gather: 'Gather' }[b.type]} · ${money(b.reward.gold)} · ${b.reward.xp} XP${b.reward.item ? ' · rare gear' : ''}</small><span>${esc(b.desc)}</span>${b.goal > 1 ? `<div class="bondbar gold"><i style="width:${Math.round(100 * b.n / b.goal)}%"></i></div><small>${b.n}/${b.goal}</small>` : ''}</div>${act}</div>`;
+      body = `<div class="cols"><section><h3>Today’s notices</h3>${offers.map((b) => card(b, G.bountyTaken.has(b.id) ? '<span class="tag">Taken</span>' : `<button data-a="accept" data-k="${b.id}">Accept</button>`)).join('')}</section>
+      <section><h3>Your bounties</h3>${G.bounties.length ? G.bounties.map((b) => card(b, `<button data-a="abandon" data-k="${b.id}">Drop</button>`)).join('') : '<p class="muted">None yet. Rewards pay out the moment a job is done, wherever you are.</p>'}</section></div>`;
+      break;
+    }
+    case 'map': {
+      title = 'Map of the Wilds'; sub = 'Click a village or awakened shrine to travel there';
+      body = `<div class="mapwrap"><canvas id="bigmap"></canvas></div><div class="legend"><span><i style="background:#f2c14e"></i>Village</span><span><i style="background:#7fe8ff"></i>Shrine</span><span><i style="background:#e5483f;border-radius:50%"></i>Den</span><span><i style="background:#ff5a8a"></i>Warden</span><span><i style="border:2px solid #f2c14e;border-radius:50%;background:none"></i>Bounty</span><span><i style="background:#c792ff"></i>Rare chest</span><span><i style="background:#fff"></i>You</span><span id="maptip" class="muted"></span></div>`;
+      break;
+    }
+    case 'talents': {
+      title = 'Skills'; sub = p.tp ? `${p.tp} point${p.tp > 1 ? 's' : ''} to spend` : 'Earn points by levelling up and breaking Wardens';
+      const trees = ['Blade', 'Flame', 'Kin'], blurb = { Blade: 'Sword mastery', Flame: 'Firebolt and Whirlwind', Kin: 'Companions, pets and mounts' };
+      body = `<div class="cols three">${trees.map((tr) => `<section><h3>${tr} <small>${blurb[tr]} · ${Game.treeSpent(tr)} spent</small></h3>${TALENTS.filter((t) => t.tree === tr).map((t) => {
+        const r = Game.T(t.id), locked = t.cap && Game.treeSpent(tr) < CAP_COST;
+        return `<div class="card talent ${r ? 'on' : ''} ${locked ? 'lockd' : ''}"><div><b>${t.name}</b><small>${[...Array(t.max)].map((_, i) => `<i class="pip ${i < r ? 'on' : ''}"></i>`).join('')} ${t.cap ? '· Capstone' : ''}</small><span>${t.desc}</span>${locked ? `<span class="skill locked">Needs ${CAP_COST} points in ${tr}</span>` : ''}</div><button data-a="learn" data-k="${t.id}" ${Game.canLearn(t) ? '' : 'disabled'}>${r >= t.max ? 'Max' : 'Learn'}</button></div>`;
+      }).join('')}</section>`).join('')}</div><div class="row"><button data-a="respec">Reset skills (${50 * p.lv}g)</button><span class="muted">Points come from each level and each Warden you break.</span></div>`;
+      break;
+    }
+    case 'help': {
+      title = 'Paused'; sub = 'How to play';
+      body = `<div class="cols"><section><h3>Controls</h3><dl class="keys">
+      <dt>WASD / arrows</dt><dd>Move</dd><dt>Mouse</dt><dd>Aim</dd><dt>J / left click</dt><dd>Slash (three-hit combo)</dd><dt>K / right click</dt><dd>Firebolt, 10 mana</dd><dt>Q</dt><dd>Whirlwind, 20 mana</dd><dt>Space</dt><dd>Roll (on a mount: gallop and trample)</dd><dt>F</dt><dd>Healing Draught</dd><dt>R</dt><dd>Mount, dismount, or whistle your mount</dd><dt>E</dt><dd>Interact, revive, tame</dd><dt>1 2 3</dt><dd>Party: follow, engage, hold</dd><dt>I · P · T · M</dt><dd>Pack · Party · Skills · Map</dd><dt>Wheel / + −</dt><dd>Zoom</dd><dt>N · B</dt><dd>All sound · music on/off</dd><dt>Gamepad</dt><dd>Supported</dd></dl></section>
+      <section><h3>The journey</h3><p>Buy a horse at the stable, hire companions at the inn and tame a wild beast as a pet. They all fight beside you, and your companions ride with you whenever you are mounted.</p><p>Red flashes on the ground mean an attack is coming. Roll through it.</p><p>A Craghorn goat climbs the Skyspire Peaks. A Shellback swims the open sea. Both lead to rare chests.</p>
+      <div class="row"><button data-a="save" class="big">Save now</button><button data-a="music">Music: ${musicEnabled() ? 'on' : 'off'}</button><button data-a="resume" class="big">Resume</button></div></section></div>`;
+      break;
+    }
+    case 'dead': {
+      title = 'You have fallen'; sub = '';
+      body = `<p class="center">Your companions carry you to <b>${esc(G.respawn.name)}</b>. You will lose a tenth of your gold.</p><div class="row center"><button data-a="respawn" class="big">Wake up</button></div>`;
+      break;
+    }
+  }
+  el.innerHTML = `<div class="sheet ${k}"><header><div><h2>${esc(title)}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}</div>${k !== 'dead' ? '<button class="x" data-a="close" aria-label="Close">Close <kbd>Esc</kbd></button>' : ''}</header><div class="body">${body}</div></div>`;
+  for (const cv of el.querySelectorAll('canvas.por')) portrait(cv, cv.dataset.art);
+  if (k === 'map') drawBigMap();
+}
+
+// tiny live portrait using the in-game vector art
+function portrait(cv, art) {
+  const d = Math.min(2, devicePixelRatio || 1); cv.width = 72 * d; cv.height = 72 * d;
+  const c = cv.getContext('2d'); c.scale(d, d);
+  const big = ['horse', 'goat', 'turtle'].includes(art);
+  drawEntity(c, { art, face: 0.3, animT: 1, moving: false, hitT: 0, atkT: 0, col: MOUNTS[art]?.col, mane: MOUNTS[art]?.mane }, 36, 62, big ? 1.45 : 1.75);
+}
+
+let mapPts = [];
+function drawBigMap() {
+  const cv = $('#bigmap'); if (!cv) return;
+  refreshFog();
+  const wrap = cv.parentElement, size = Math.min(wrap.clientWidth, wrap.clientHeight || wrap.clientWidth, 720);
+  const d = Math.min(2, devicePixelRatio || 1);
+  cv.style.width = size + 'px'; cv.style.height = size + 'px'; cv.width = size * d; cv.height = size * d;
+  const c = cv.getContext('2d'); c.scale(d, d); c.imageSmoothingEnabled = false;
+  c.drawImage(worldImg, 0, 0, size, size); c.drawImage(fogCv, 0, 0, size, size);
+  const k = size / (WW * TILE), W = G.world; mapPts = [];
+  const lbl = (t, x, y) => { c.font = '600 12px "Alegreya Sans", sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(16,22,30,.85)'; c.strokeText(t, x, y); c.fillStyle = '#f6efdc'; c.fillText(t, x, y); };
+  for (const dn of W.dens) if (G.seenDens.has(dn.id) && !G.cleared.has(dn.id)) { c.fillStyle = '#e5483f'; c.beginPath(); c.arc(dn.x * k, dn.y * k, 3.5, 0, 7); c.fill(); }
+  for (const ch of W.chests) if (ch.cat !== 'wild' && G.fog[ch.ty * WW + ch.tx] && !G.opened.has(ch.id)) { c.fillStyle = '#c792ff'; c.fillRect(ch.x * k - 3, ch.y * k - 3, 6, 6); }
+  for (const s of W.shrines) if (G.seenShrines.has(s.id)) {
+    const on = G.shrines.has(s.id); c.fillStyle = on ? '#7fe8ff' : '#6a7c8a';
+    c.beginPath(); c.moveTo(s.x * k, s.y * k - 6); c.lineTo(s.x * k + 4, s.y * k); c.lineTo(s.x * k, s.y * k + 6); c.lineTo(s.x * k - 4, s.y * k); c.fill();
+    if (on) mapPts.push({ x: s.x * k, y: s.y * k, tx: s.x, ty: s.y + 40, name: s.name });
+  }
+  for (const w of W.wardens || []) {
+    const down = G.wardensDown.has(w.id); if (!down && !(G.story.stage >= 1 || G.fog[w.ty * WW + w.tx])) continue;
+    const x = w.x * k, y = w.y * k;
+    c.fillStyle = down ? '#6a6f78' : '#ff5a8a'; c.strokeStyle = '#2a1018'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(x - 7, y + 5); c.lineTo(x - 7, y - 4); c.lineTo(x - 3.5, y); c.lineTo(x, y - 7); c.lineTo(x + 3.5, y); c.lineTo(x + 7, y - 4); c.lineTo(x + 7, y + 5); c.closePath(); c.fill(); c.stroke();
+    lbl(down ? `${w.def.short} (broken)` : w.def.short, x, y + 18);
+  }
+  for (const b of G.bounties) if ((b.type === 'den' || b.type === 'mark') && !b.done) {
+    const x = b.x * k, y = b.y * k; c.strokeStyle = '#f2c14e'; c.lineWidth = 2;
+    c.beginPath(); c.arc(x, y, 8, 0, 7); c.moveTo(x - 12, y); c.lineTo(x + 12, y); c.moveTo(x, y - 12); c.lineTo(x, y + 12); c.stroke();
+    if (b.type === 'mark') lbl(b.name, x, y - 14);
+  }
+  for (const v of W.villages) if (G.villages.has(v.id)) {
+    c.fillStyle = '#f2c14e'; c.fillRect(v.x * k - 5, v.y * k - 5, 10, 10); c.strokeStyle = '#3a2a10'; c.lineWidth = 1.5; c.strokeRect(v.x * k - 5, v.y * k - 5, 10, 10);
+    lbl(v.name, v.x * k, v.y * k - 9); mapPts.push({ x: v.x * k, y: v.y * k, tx: v.x, ty: v.y + 3 * TILE, name: v.name });
+  }
+  const p = G.player; c.save(); c.translate(p.x * k, p.y * k); c.rotate(p.face + Math.PI / 2);
+  c.beginPath(); c.moveTo(0, -8); c.lineTo(6, 6); c.lineTo(0, 3); c.lineTo(-6, 6); c.closePath(); c.fillStyle = '#fff'; c.fill(); c.strokeStyle = '#111'; c.stroke(); c.restore();
+  cv.onclick = (e) => {
+    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    let best = null, bd = 16; for (const m of mapPts) { const dd = Math.hypot(m.x - x, m.y - y); if (dd < bd) { bd = dd; best = m; } }
+    if (!best) { $('#maptip').textContent = 'Only discovered villages and awakened shrines can be travelled to.'; return; }
+    if (Game.travelTo(best.tx, best.ty, best.name)) closePanel();
+  };
+}
+
+export function initPanels() {
+  for (const b of document.querySelectorAll('#menubtns [data-open]')) b.addEventListener('click', () => { if (G.mode === 'play' && G.panel !== 'dead') { openPanel(b.dataset.open); sfx('ui'); } });
+  $('#panel').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+    const a = b.dataset.a, key = b.dataset.k, id = +b.dataset.id;
+    switch (a) {
+      case 'close': case 'resume': closePanel(); return;
+      case 'equip': Game.equip(id); break;
+      case 'sell': Game.sell(id); break;
+      case 'ally': Game.toggleAlly(key); break;
+      case 'pet': Game.setActivePet(+b.dataset.i); break;
+      case 'mount': Game.setActiveMount(key); break;
+      case 'cmd': Game.setCmd(key); break;
+      case 'recruit': Game.recruit(key); break;
+      case 'buymount': Game.buyMount(key); break;
+      case 'buy': Game.buy(key, panelCtx); break;
+      case 'buyitem': Game.buy('item', panelCtx, id); break;
+      case 'rest': Game.restInn(panelCtx); break;
+      case 'save': Game.saveGame(false); break;
+      case 'learn': Game.learnTalent(key); break;
+      case 'tab': marketTab = key; break;
+      case 'brew': Game.brew(key); break;
+      case 'reforge': Game.reforge(key); break;
+      case 'elixir': Game.useElixir(key); break;
+      case 'music': toggleMusic(); break;
+      case 'accept': { const b = Game.bountyOffers(panelCtx).find((x) => x.id === key); if (b) Game.acceptBounty(b); break; }
+      case 'abandon': Game.abandonBounty(key); break;
+      case 'respec': Game.resetTalents(); break;
+      case 'respawn': G.panel = null; $('#panel').hidden = true; Game.respawn(); return;
+    }
+    if (G.panel) renderPanel();
+  });
+}
+
+// ---------------- Title ----------------
+export function showTitle(hasSave, onStart) {
+  const t = $('#title');
+  t.hidden = false;
+  $('#continue').hidden = !hasSave;
+  $('#continue').onclick = () => onStart('continue');
+  $('#newgame').onclick = () => onStart('new', $('#seed').value.trim());
+  $('#howto').onclick = () => { $('#howtobox').hidden = !$('#howtobox').hidden; };
+}
+export function hideTitle() { $('#title').hidden = true; $('#hud').hidden = false; }
+
+export function handleMenuKeys(Input) {
+  if (Input.pressed('mute')) toast(toggleMute() ? 'Sound off' : 'Sound on');
+  if (G.mode === 'title') return;
+  if (G.panel === 'dead') return;
+  if (G.panel === 'dialog') {
+    if (Input.pressed('interact') || Input.pressed('roll') || Input.pressed('attack')) advanceDialog();
+    else if (Input.pressed('pause')) { while (dlg) advanceDialog(); }
+    return;
+  }
+  const toggle = (k) => { if (G.panel === k) closePanel(); else { openPanel(k); sfx('ui'); } };
+  if (Input.pressed('pause')) { if (G.panel) closePanel(); else openPanel('help'); }
+  else if (Input.pressed('map')) toggle('map');
+  else if (Input.pressed('bag')) toggle('bag');
+  else if (Input.pressed('help')) toggle('help');
+  else if (Input.pressed('party')) toggle('party');
+  else if (Input.pressed('talents')) toggle('talents');
+  if (Input.pressed('music')) toast(toggleMusic() ? 'Music on' : 'Music off');
+}
+
+// ---------------- Dialogue ----------------
+let dlg = null;
+export function openDialog(lines, who, onEnd) {
+  dlg = { lines: lines.slice(), i: 0, who, onEnd };
+  G.panel = 'dialog';
+  const el = $('#dialog'); el.hidden = false;
+  portrait($('#dlgpor'), who.art);
+  $('#dlgname').textContent = who.name;
+  showLine();
+}
+function showLine() {
+  const el = $('#dlgtext'); el.textContent = dlg.lines[dlg.i];
+  $('#dlgnext').textContent = dlg.i < dlg.lines.length - 1 ? 'Next' : 'Farewell';
+  sfx('ui');
+}
+export function advanceDialog() {
+  if (!dlg) return;
+  dlg.i++;
+  if (dlg.i < dlg.lines.length) { showLine(); return; }
+  const end = dlg.onEnd; dlg = null;
+  $('#dialog').hidden = true; G.panel = null;
+  if (end) end();
+}
+export function initDialog() {
+  $('#dialog').addEventListener('click', () => advanceDialog());
+}

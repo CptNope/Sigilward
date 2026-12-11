@@ -1,0 +1,4 @@
+{
+  "_readme": "Map a drawable key to a sprite sheet to replace its vector placeholder. See assets/sprites/SPRITES.md. Leave 'sprites' empty to use vector art everywhere.",
+  "sprites": {}
+}

@@ -1,0 +1,10 @@
+// Core tuning constants. World units: 1 tile = TILE units.
+export const TILE = 32;          // world units per tile
+export const WW = 320;           // world width in tiles
+export const WH = 320;           // world height in tiles
+export const YSQ = 0.74;         // ground-plane vertical squash: gives the 3/4 "2.5D" tilt
+export const LVL = 16;           // world units of height per elevation level (cliff height)
+export const DAY_LEN = 360;      // seconds for a full day/night cycle
+export const SAVE_KEY = 'sigilward.save.v1';
+export const OLD_SAVE_KEYS = ['kinbound.save.v1']; // saves from before the rename
+export const TAU = Math.PI * 2;

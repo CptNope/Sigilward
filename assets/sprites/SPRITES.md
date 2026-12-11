@@ -1,0 +1,76 @@
+# Swapping vector placeholders for sprite art
+
+Every drawable in Sigilward has a key. At startup the game reads `assets/sprites/manifest.json`. Any key listed there is drawn from its sprite sheet, and everything else keeps its vector placeholder. You can switch over one character at a time.
+
+## Manifest format
+
+```json
+{
+  "sprites": {
+    "hero": {
+      "src": "hero.png",
+      "frameW": 48, "frameH": 48,
+      "anchorX": 24, "anchorY": 44,
+      "scale": 0.75,
+      "pixel": true,
+      "dirs": 4,
+      "anims": {
+        "idle":   { "row": 0,  "frames": 4, "fps": 6 },
+        "walk":   { "row": 4,  "frames": 6, "fps": 10 },
+        "attack": { "row": 8,  "frames": 4, "fps": 16, "loop": false },
+        "hurt":   { "row": 12, "frames": 2, "fps": 10, "loop": false },
+        "roll":   { "row": 16, "frames": 4, "fps": 14, "loop": false },
+        "ride":   { "row": 20, "frames": 2, "fps": 4 },
+        "down":   { "row": 24, "frames": 1, "fps": 1 }
+      }
+    }
+  }
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `src` | PNG path relative to `assets/sprites/` |
+| `frameW`, `frameH` | Size of one frame in pixels |
+| `anchorX`, `anchorY` | Pixel in the frame that sits on the ground (usually the feet) |
+| `scale` | World units per pixel. 1 world unit ≈ 1 px at zoom 1; a person is about 34 units tall |
+| `pixel` | `true` turns off smoothing for crisp pixel art |
+| `dirs` | `4`: each animation uses 4 consecutive rows in the order **down, left, right, up**. `1`: one side-view row, mirrored for left (add `"facesLeft": true` if your art faces left) |
+| `anims.*.row` | First row of that animation |
+| `anims.*.loop` | `false` holds on the last frame |
+
+Animation names the game asks for: `idle`, `walk`, `attack`, `hurt`, `roll` (player), `ride` (a rider on a mount), `down` (knocked-out companion). A missing animation falls back to `idle`.
+
+## Keys
+
+**Characters:** `hero`, `knight`, `ranger`, `cleric`, `rogue`, `bandit`, `banditArcher`, `skeleton`, `elder`, `villager0` to `villager3`
+
+**Wardens (bosses):** `treant`, `wyrm`, `matriarch`, `hydra`, `titan`. These are big: aim for 128–192 px frames. Useful animations are `idle`, `walk` and `attack` (played during wind-ups).
+
+**Creatures and pets:** `slime`, `wolf`, `boar`, `owl`, `lynx`, `scorpion`, `lurker`, `imp`, `golem`
+
+**Mounts:** `horse`, `goat`, `turtle`, `gryphon`. When someone is riding, the mount sprite is drawn first and the rider sprite is drawn on top using its `ride` animation (rider offset per mount is set in `SEAT` in `src/art.js`).
+
+**Props** (one frame is fine, `dirs: 1`): `prop_1` tree, `prop_2` pine, `prop_3` palm, `prop_4` cactus, `prop_5` rock, `prop_6` bush, `prop_7` flowers, `prop_8` dead tree, `prop_9` snowy pine, `prop_10` reeds
+
+**Buildings:** `bld_inn`, `bld_stable`, `bld_shop`, `bld_house`, `bld_well`, `bld_board`. Anchor on the bottom-centre of the front wall.
+
+**Dens:** `den_camp`, `den_lair`, `den_bog`, `den_tomb`, `den_ice`, `den_crag`, `den_pit`
+
+**Objects:** `chest`, `chest_open`, `shrine`, `shrine_on`
+
+**Projectiles:** `proj_arrow`, `proj_fire`, `proj_ice`, `proj_holy`, `proj_feather`, `proj_acid` (drawn rotated to the flight direction; art should point right)
+
+**Gathering nodes:** `node_sunleaf`, `node_frostcap`, `node_bogroot`, `node_emberbloom`, `node_ironore` (drawn faded while regrowing)
+
+**Ground tiles:** `tile_deep`, `tile_shallow`, `tile_sand`, `tile_grass`, `tile_forest`, `tile_swamp`, `tile_desert`, `tile_snow`, `tile_rock`, `tile_peak`. Each frame is stretched to one tile (32 × 24 on screen at zoom 1, because the ground is tilted). Put variations side by side in one row and add `"variants": 4`; the game picks one per tile so the ground doesn't look like a grid. Elevation tinting is applied on top. Roads, the village plaza and cliff faces are still drawn in code.
+
+```json
+"tile_grass": { "src": "tiles/grass.png", "frameW": 32, "frameH": 24, "variants": 4, "pixel": true }
+```
+
+## Tips for AI-generated sheets
+
+- Ask for a fixed grid ("4 columns × 4 rows, 48×48 px cells, transparent background, character centred, feet on the bottom 4 px").
+- Keep the light from the top-left so it matches the vector shading.
+- Characters read best at 32–48 px tall; creatures can go up to 64 px.
