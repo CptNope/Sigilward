@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Sigilward</title>
+<meta name="claude:search" content="Sigilward is a 2.5D open-world action RPG playable in the browser. You explore a procedurally generated land of meadows, forests, deserts, snowfields and mountain peaks, fighting monsters in real time alongside recruited companions, tamed pets and mounts. It uses placeholder vector art built to be swapped for sprite sheets, in the vein of top-down action RPGs like Zelda or Diablo.">
+<meta name="theme-color" content="#121a1f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700;900&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Game world"></canvas>
+
+<div id="hud" hidden>
+  <div id="pf">
+    <div class="lvl"><small>Lv</small><b id="lv">1</b></div>
+    <div class="bars">
+      <div class="bar hp"><i id="hpb"></i><span id="hpt"></span></div>
+      <div class="bar mp"><i id="mpb"></i></div>
+      <div class="bar st"><i id="stb"></i></div>
+      <div class="bar xp"><i id="xpb"></i></div>
+      <div class="purse"><span class="coin"></span><b id="gold">0</b><span class="flask"></span><b id="pots">0</b><span class="treat"></span><b id="treats">0</b></div>
+    </div>
+  </div>
+  <div id="buffs"></div>
+  <div id="party"></div>
+  <div id="mm"><canvas id="mini"></canvas><div id="region"></div><div id="clock"></div></div>
+  <div id="quests"></div>
+  <div id="abar"></div>
+  <div id="prompt" hidden></div>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="banner"></div>
+  <div id="bossbar" hidden><div class="bn"><b id="bossname"></b><span id="bossph"></span></div><div class="bbar"><i id="bosshp"></i></div></div>
+  <div id="menubtns"><button data-open="talents">Skills <b class="tpbadge" hidden></b><kbd>T</kbd></button><button data-open="party">Party <kbd>P</kbd></button><button data-open="bag">Pack <kbd>I</kbd></button><button data-open="map">Map <kbd>M</kbd></button><button data-open="help">Menu <kbd>Esc</kbd></button></div>
+  <div id="seedtag"></div>
+</div>
+
+<div id="panel" hidden></div>
+<div id="dialog" hidden role="dialog" aria-live="polite"><canvas id="dlgpor"></canvas><div class="dlgbody"><b id="dlgname"></b><p id="dlgtext"></p><button id="dlgnext">Next</button><small>E, Space or click to continue · Esc to skip</small></div></div>
+
+<div id="title" hidden>
+  <div class="tbox">
+    <h1>Sigilward</h1>
+    <p class="tag">Ride out with your companions, your pets and your steeds. Open world, real-time battles.</p>
+    <div class="tbtns">
+      <button id="continue" class="big" hidden>Continue journey</button>
+      <button id="newgame" class="big">New journey</button>
+      <button id="howto">How to play</button>
+    </div>
+    <label class="seed">World seed <input id="seed" placeholder="random" maxlength="24" autocomplete="off"></label>
+    <div id="howtobox" hidden>
+      <p><b>Move</b> WASD · <b>Aim</b> mouse · <b>Slash</b> J or click · <b>Firebolt</b> K or right-click · <b>Whirlwind</b> Q · <b>Roll</b> Space · <b>Draught</b> F · <b>Mount / whistle</b> R · <b>Interact, tame, revive</b> E · <b>Orders</b> 1 2 3 · <b>Party</b> P · <b>Pack</b> I · <b>Map</b> M</p>
+      <p>Gamepad and touch work too.</p>
+    </div>
+    <p class="note">Prototype build: placeholder vector art, ready for sprite sheets.</p>
+  </div>
+</div>
+
+<div id="touch" hidden>
+  <div class="stickzone"><div class="stickbase"><div class="knob"></div></div></div>
+  <div class="tbtn-grid">
+    <button data-k="attack" class="t-attack">Slash</button>
+    <button data-k="bolt" class="t-bolt">Bolt</button>
+    <button data-k="roll" class="t-roll">Roll</button>
+    <button data-k="whirl" class="t-whirl">Whirl</button>
+    <button data-k="use" class="t-use">Use</button>
+    <button data-k="mount" class="t-mount">Mount</button>
+    <button data-k="potion" class="t-potion">Draught</button>
+    <button data-k="cmd" class="t-cmd">Orders</button>
+  </div>
+  <div class="ttop"><button data-k="talents">Skills <b class="tpbadge" hidden></b></button><button data-k="party">Party</button><button data-k="bag">Pack</button><button data-k="map">Map</button><button data-k="pause">Menu</button></div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
