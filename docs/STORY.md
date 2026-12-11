@@ -34,7 +34,7 @@ Villages are numbered by generation order, and village 0 is always Hearthmoor. E
 | 3 | Ilse Varrow | Cartographer | Edges of the Map |
 | 4 | Gideon Hart | Old Hunter | (post-game guide) |
 | 4 | Nell Briar | Beekeeper | Honey from the Hollows |
-| 5 | Rook | Informant | Names on the Board |
+| 5 | Rook | Informant | Names on the Board (and Thorne's quest) |
 | 5 | Aldric Stone | Mason | Stone for the Wall |
 
 Generic villagers still wander every village. 40% of the time they share a **rumour** that points at one of the named villagers; otherwise they give a gameplay tip.
@@ -80,6 +80,21 @@ flowchart TD
   marked[Names on the Board] -. needs bounties .-> boards([Bounty boards])
   stage2([Story stage 2]) --> hunger[The Hunger Beneath]
 ```
+
+## Your allies' stories (0.6)
+
+Each ally has a personal quest that opens at **loyalty 2** ([GAMEPLAY](GAMEPLAY.md#companions-06)). A gold **!** floats over them when they want to talk. Stand beside them and press E, or use **Talk** in the Party menu (which works for allies who are resting too). Their quests use the same engine with `ally:<key>` as the giver.
+
+| Quest | Ally | Steps | Reward |
+| --- | --- | --- | --- |
+| The Oath Unbroken | Bran | Clear a dungeon → talk → hunt **Sir Caddoc, the Hollow Knight** near the nearest tomb → talk | Bran wears **Oathkeeper's Plate** (epic armour), +160 loyalty |
+| The Long Shot | Isla | 10 bandit archers → talk → hunt **Corvin Blackfeather** near a bandit camp → talk | Isla carries the **Blackfeather Longbow**, +160 loyalty |
+| Light for the Lost | Mira | 12 skeletons and 5 shrines awake → talk | Mira wears **Dawnlight Vestments**, 3 draughts, +160 loyalty |
+| A Debt of Shadows | Thorne | Talk to Rook → **choice** → (hunt **the Ninth Knife**) → talk | **Pay** (300g): skips the fight, +220 loyalty. **Fight**: Thorne carries the **Ninth Knife**, +160 loyalty |
+
+Thorne's quest is the first to use `skip` on a choice option: paying jumps over the hunt step.
+
+**Travel banter.** Fourteen short exchanges in `BANTER` play as speech bubbles when the party is calm: six between pairs of allies, four between an ally and your pet, and one solo line per ally. Speakers are ally keys or `pet`.
 
 ## How talking works
 

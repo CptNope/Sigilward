@@ -6,14 +6,14 @@ This is the plan, not a promise. Milestones are themed content updates, as the [
 
 ## Where things stand
 
-After 0.5.0 "Voices":
+After 0.6.0 "Kinship":
 
 | Area | State | Notes |
 | --- | --- | --- |
 | World generation | ✅ Solid | Seeded, about 110 ms; layout stable across versions ([ADR-0006](docs/adr/0006-separate-rng-streams.md)) |
 | Combat core | ✅ Solid | Balance tested by a bot, not yet by people |
-| Party (allies, pets, mounts) | ✅ Solid | Companion pathing is simple steering; can get stuck on long cliff walls |
-| Story | ✅ Real | The Elder, 12 named villagers, 11 side quests with choices and perks, Warden echoes, a post-game boss and an epilogue ([STORY](docs/STORY.md)) |
+| Party (allies, pets, mounts) | ✅ Deep | Loyalty, gear, stances, second skills and a personal quest per ally; 7 pets; mount upgrades. Pathing is still simple steering |
+| Story | ✅ Real | The Elder, 12 named villagers, 15 side quests (4 of them your allies'), choices and perks, Warden echoes, travel banter, a post-game boss and an epilogue ([STORY](docs/STORY.md)) |
 | Bosses | ✅ 5 Wardens, 7 Den Lords, Hollowmaw | No unique arenas or per-boss music yet |
 | Dungeons | ✅ One per den (34 per world) | Generated rooms, traps and a rune ward; no lever puzzles, one floor |
 | Art | 🟡 Placeholder | Every key can take a sprite; **no sprites yet, and the art direction isn't decided** |
@@ -25,14 +25,14 @@ After 0.5.0 "Voices":
 
 ```mermaid
 pie showData
-  title Where the 0.5 code lives (lines)
-  "game.js: rules, AI, quests" : 1950
-  "art.js: vector art" : 849
-  "ui.js: HUD, panels, Journal" : 496
+  title Where the 0.6 code lives (lines)
+  "game.js: rules, AI, quests, party" : 2100
+  "art.js: vector art" : 896
+  "ui.js: HUD, panels, Journal" : 520
   "world.js: generation" : 438
+  "story.js: all story text" : 356
   "render.js" : 348
-  "data.js: tunables" : 285
-  "story.js: all story text" : 266
+  "data.js: tunables" : 313
   "other modules" : 422
 ```
 
@@ -49,10 +49,10 @@ gantt
   0.3 Hearth and Horizon          :done, m3, 2026-12-11, 1d
   0.4 Deep Places                 :done, m4, 2026-12-11, 1d
   0.5 Voices                      :done, m5, 2026-12-11, 1d
+  0.6 Kinship                     :done, m6, 2026-12-11, 1d
   section Next
   Art direction decision          :crit, d1, 2026-12-14, 5d
-  0.6 First Light (sprite pass)   :m6, after d1, 28d
-  0.7 Kinship (party depth)       :m7, after m6, 14d
+  0.7 First Light (sprite pass)   :m7, after d1, 28d
   0.8 Under Stone (dungeons II)   :m8, after m7, 14d
   section Release
   0.9 Steady Hands (polish, a11y) :m9, after m8, 14d
@@ -70,8 +70,8 @@ gantt
 | 0.3 | Hearth and Horizon | Economy | Bounties, gathering, alchemy, weather | ✅ |
 | 0.4 | Deep Places | Dungeons | A dungeon under every den | ✅ |
 | 0.5 | Voices | Story | People worth talking to, choices that stick, a post-game | ✅ |
-| **0.6** | **First Light** | **Art** | **Real sprites, starting with a vertical slice** | ⏳ blocked on a decision |
-| 0.7 | Kinship | Party | Companions you invest in, not just hire | Planned |
+| 0.6 | Kinship | Party | Companions you invest in, not just hire | ✅ |
+| **0.7** | **First Light** | **Art** | **Real sprites, starting with a vertical slice** | ⏳ still blocked on a decision |
 | 0.8 | Under Stone | Dungeons II | Puzzles, depth, secrets | Planned |
 | 0.9 | Steady Hands | Polish | Settings, accessibility, offline, CI | Planned |
 | 1.0 | Sigilward | Release | Content lock, human balance, release criteria met | Planned |
@@ -99,7 +99,7 @@ flowchart LR
 
 ## Decision needed: art direction for First Light
 
-The sprite system is ready ([ADR-0004](docs/adr/0004-vector-placeholders-sprite-override.md)). The art isn't. A full set is about **100 keys and 950 frames** ([ADR-0017](docs/adr/0017-story-before-sprites.md)). This is Jeremy's call; here are the options laid out honestly.
+The sprite system is ready ([ADR-0004](docs/adr/0004-vector-placeholders-sprite-override.md)). The art isn't. A full set was about **100 keys and 950 frames** at 0.5 ([ADR-0017](docs/adr/0017-story-before-sprites.md)); 0.6's three pets add about 50 more frames. This is Jeremy's call; here are the options laid out honestly. It has now been passed over twice (Voices went first, then Kinship), and the unblocked work that's left is thinner: after Under Stone, most of what remains (polish, playtest, release) is better done *after* the art lands.
 
 | Option | Cost | Time | Consistency | Licensing | Main risk |
 | --- | --- | --- | --- | --- | --- |
@@ -111,7 +111,7 @@ The sprite system is ready ([ADR-0004](docs/adr/0004-vector-placeholders-sprite-
 
 **Recommendation:** don't commit to 950 frames blind. Pick the **two** most likely options (my guess: E and D), and make the **vertical slice** in each: the hero (4 directions × idle, walk, attack, hurt), one wolf, the grass tileset and the inn. That's about 60 frames. Judge them in-game on a laptop and a phone, then decide. Whatever wins, the sheet linter gets built against those real sheets.
 
-**What I need from you to unblock 0.6:** which options to slice, and a budget ceiling if A or E is on the table.
+**What I need from you to unblock 0.7:** which options to slice, and a budget ceiling if A or E is on the table.
 
 ## Milestone details
 
@@ -128,7 +128,21 @@ The sprite system is ready ([ADR-0004](docs/adr/0004-vector-placeholders-sprite-
 | *(bonus)* Journal | ✅ Quests, choices, echoes and starter tasks (O) |
 | *(bonus)* Fixes | ✅ Hearthmoor villagers spawn again; closing a dialogue no longer re-triggers it; touch menu no longer covers the health bar |
 
-### 0.6 First Light: sprite pass
+### ✅ 0.6 Kinship: party depth (shipped)
+
+| Planned | Shipped as |
+| --- | --- |
+| Ally gear | ✅ A weapon and an armour slot per ally, given and taken back from the Party menu ([ADR-0018](docs/adr/0018-companion-progression-on-the-party.md)) |
+| Loyalty | ✅ Five levels from fights, travel and their quests; +6% stats per level; level 2 opens their quest, level 3 their second skill |
+| Ally personal quests | ✅ The Oath Unbroken (Bran), The Long Shot (Isla), Light for the Lost (Mira), A Debt of Shadows (Thorne, with a pay-or-fight choice) |
+| Second skills | ✅ Intercept, Pinning Shot, Second Wind, Fan of Knives |
+| More pets | ✅ Mire Toad (fen), Crag Ram (highlands), Tidecrab (coast), each with a bond-3 skill |
+| Mount upgrades | ✅ Saddles (+8/16/25% speed) and barding (+25/50/80% health), three tiers each. Gallop stamina already existed |
+| Tactics | ✅ Per-ally stances: Balanced, Focus, Guard (Mira heals sooner on Guard) |
+| Party banter | ✅ 14 exchanges as speech bubbles when the party is calm |
+| Better pathing | ⏭ Moved to 0.8, alongside the dungeon work that needs it most |
+
+### 0.7 First Light: sprite pass
 
 | Item | Detail | Done when |
 | --- | --- | --- |
@@ -136,22 +150,10 @@ The sprite system is ready ([ADR-0004](docs/adr/0004-vector-placeholders-sprite-
 | Vertical slice | Hero, wolf, grass tiles, inn in one or two styles | Judged in-game on laptop and phone |
 | Sheet linter | `tools/lint-sprites.mjs`: frame sizes, anchors, directions, required animations per key | Fails CI on a bad sheet |
 | Characters | Hero, 4 allies, 12 villagers, 4 generic villagers, the Elder: 4 directions × idle, walk, attack, hurt, plus `ride` | Every humanoid key has a sheet |
-| Creatures and bosses | 14 foes and beasts, 4 mounts, 5 Wardens, 7 Den Lords, Hollowmaw | Every creature key has a sheet |
+| Creatures and bosses | 9 foes, 7 beasts, 4 mounts, 5 Wardens, 7 Den Lords, Hollowmaw | Every creature key has a sheet |
 | World | 12 tile sets × 4 variants, 15 props, 6 buildings, dungeon pieces | No vector ground left |
 | Fallback | Vector stays for any key without a sprite | A missing file never breaks the game |
 | Budget | Sprite atlas under 4 MB; first load under 3 s on 4G | Measured |
-
-### 0.7 Kinship: party depth
-
-| Item | Detail |
-| --- | --- |
-| Ally gear | A weapon and an armour slot per ally; drops can be given to them |
-| Loyalty | Grows from travel, fights and quest choices; unlocks a second skill and a personal quest per ally |
-| Ally personal quests | One each for Bran, Isla, Mira and Thorne, on the 0.5 quest engine |
-| More pets | One tameable per remaining biome: fen, peaks and coast |
-| Mount upgrades | Saddles (speed) and barding (health); stamina for gallop |
-| Tactics | Per-companion orders: focus my target, defend me, healer priority, keep distance |
-| Party banter | Short lines between companions while travelling, from `story.js` |
 
 ### 0.8 Under Stone: dungeons II
 
@@ -163,6 +165,7 @@ The sprite system is ready ([ADR-0004](docs/adr/0004-vector-placeholders-sprite-
 | Identity | Tile palettes per den type, and a unique hazard each (ice floors, poison pools, collapsing tiles) |
 | Music | Per-Warden and per-Den-Lord music moods |
 | Scene interface | Formalise `Scene` (`enter`, `tick`, `exit`) before adding a third scene type ([ADR-0015](docs/adr/0015-dungeon-scene-swap.md)) |
+| Pathing | A* for companions when steering fails (moved from 0.6) |
 
 ### 0.9 Steady Hands: polish, accessibility, reliability
 
@@ -240,9 +243,9 @@ mindmap
 | --- | --- | --- |
 | World generation | under 300 ms on a laptop | about 110 ms (median of 8 seeds, max 157) |
 | Frame time | under 8 ms laptop, under 16 ms budget phone | laptop fine; phone not yet measured |
-| JavaScript | under 500 KB unminified | 324 KB |
+| JavaScript | under 500 KB unminified | 355 KB |
 | Save size | under 64 KB | about 18 KB mid-game |
-| Sprites (from 0.6) | under 4 MB total | none yet |
+| Sprites (from 0.7) | under 4 MB total | none yet |
 | First load on 4G | under 3 s | not measured |
 
 ## Value vs effort
@@ -260,8 +263,7 @@ quadrantChart
   PWA install: [0.3, 0.7]
   Key remapping: [0.27, 0.57]
   Sprite pass: [0.88, 0.86]
-  Ally gear: [0.43, 0.53]
-  Ally quests: [0.47, 0.64]
+  Companion pathing: [0.55, 0.5]
   Dungeon puzzles: [0.64, 0.57]
   Chunked ground cache: [0.6, 0.42]
   Per-boss music: [0.25, 0.4]
@@ -281,10 +283,11 @@ quadrantChart
 | Seed links | Med | Low | 1.x | `?seed=42` in the URL starts that world |
 | Lever doors and pressure plates | Med | Med | 0.8 | Deferred from 0.4; rooms are ready for them |
 | Multi-floor dungeons, secret rooms | Med | Med | 0.8 | Needs the `Scene` interface first |
-| Ally personal quests | Med | Low-med | 0.7 | Easy on the 0.5 quest engine |
 | Branching quest steps | Med | Med | When a quest needs it | `next` on choice options ([ADR-0016](docs/adr/0016-data-driven-side-quests.md)) |
 | Chunked ground rendering | Med | Med | 0.9 | 16×16-tile chunks in offscreen canvases; redraw on zoom |
-| Better companion pathing | Med | Med | 0.7 | A* over the tile grid with cliff rules, only when steering fails |
+| Better companion pathing | Med | Med | 0.8 | A* over the tile grid with cliff rules, only when steering fails; matters most in multi-floor dungeons |
+| Pet gear or collars | Low–Med | Low | After 1.0 | Same pattern as ally gear ([ADR-0018](docs/adr/0018-companion-progression-on-the-party.md)) |
+| More banter | Low | Low | Fill-in | Lines for three-way parties and for specific places (Warden lairs, dungeons) |
 | Per-boss music themes | Med | Low | 0.8 | New moods in `audio.js` |
 | Real music and SFX | Med | Med–High | Before 1.0 | Same decision shape as the art; can follow the art choice |
 | Localisation | Low–Med | Med | After 1.0 | All text is already in `story.js` and `data.js`, which makes this feasible |
@@ -297,9 +300,9 @@ quadrantChart
 | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- |
 | The art decision stalls the project | Medium | High | Vertical slice first; option D (vector final) is always available |
-| Content outgrows any art budget | High | Medium | Freeze the key list at 0.6 start; new content after that reuses keys |
+| Content outgrows any art budget | High | Medium | Freeze the key list when 0.7 starts; new content after that reuses keys. 0.6 added 3 pet keys |
 | Balance never meets real players | Medium | High | Human playtest is a hard 1.0 gate, not a nice-to-have |
-| `game.js` keeps growing (1,950 lines) | High | Medium | Split quests, bosses and dungeons into modules during 0.9, guarded by smoke tests |
+| `game.js` keeps growing (2,100 lines) | High | Medium | Split quests, bosses and dungeons into modules during 0.9, guarded by smoke tests |
 | A world-generation change breaks saves | Low | High | The fingerprint check on every PR; ADR-0006 rules |
 | localStorage is cleared | Medium | Medium | Save codes now; save slots and an auto-backup in 0.9 |
 | Licences for packs or tools block an open repo | Medium | Medium | Read licences before buying; keep paid assets out of the public repo if needed |
@@ -308,10 +311,11 @@ quadrantChart
 
 | Issue | Impact | Workaround or plan |
 | --- | --- | --- |
-| Companions can get stuck behind long cliff walls | Low | They teleport to you beyond 640 units; A* pathing in 0.7 |
+| Companions can get stuck behind long cliff walls | Low | They teleport to you beyond 640 units; A* pathing in 0.8 |
 | Keyboard-only auto-aim ignores unprovoked wild beasts | By design | Face the beast or aim with the mouse to start taming ([ADR-0011](docs/adr/0011-subdue-before-tame.md)) |
 | Hollowmaw and every boss balanced by bot only | Medium | Human playtest before 1.0 |
-| Named villagers have two idle lines each | Low | More lines and companion banter in 0.7 |
+| Named villagers have two idle lines each | Low | Allies now have 3–5 lines and banter; villagers next |
+| Items given to allies can't be reforged in place | Low | Take the item back, reforge, give it again |
 | Choices are one level deep | Low | Branching steps when a quest needs them |
 | Generated music is thin | Low | Real audio before 1.0 |
 | localStorage can be cleared by the browser | Medium | Use *Copy save code* in the menu |

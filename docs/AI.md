@@ -89,6 +89,14 @@ stateDiagram-v2
 | Engage (2) | player | 430 | Anything hostile, including dens |
 | Hold (3) | the spot where you pressed it | 240 | Anything hostile except dens |
 
+**Stances (0.6)** sit on top of the order, per ally:
+
+| Stance | Radius | Target rule |
+| --- | ---: | --- |
+| Balanced | as the order | Your last target if it's in range, otherwise the nearest valid foe |
+| Focus | 560 | Your last target from much farther away; otherwise as Balanced |
+| Guard | 170 | Only foes attacking the party or within 110 of you; drops a target that strays past 240 from you. Mira heals anyone under 85% instead of 68% |
+
 The player's last target always takes priority if it's within radius + 80.
 
 **Formation:** allies take slots behind you at ±0.65 rad off your movement direction, 44 units back (62 mounted). The pet sits 2.1 rad off your movement direction (to the side and slightly behind), 34 units out (46 mounted). Companions speed up to ×1.45 when more than 140 from their slot.
@@ -107,6 +115,20 @@ The player's last target always takes priority if it's within radius + 80.
 | Boar (bond 3) | Gore | Target within 240 | 2× damage, 1.5 s stun |
 | Owl (bond 3) | Dive | Target within 240 | 2.2× damage, 1.5 s stun |
 | Lynx (bond 3) | Pounce | Target within 240 | 1.6× damage, bleed for 4 s |
+| Mire Toad (bond 3) | Tongue Snare | Target 40–260 away | Pulls it to the toad, 1.5 s stun, 1.5× damage (bosses: slowed 3 s instead) |
+| Crag Ram (bond 3) | Battering Charge | Target 50–300 away | A 0.5 s dash through foes: 1.3× damage and heavy knockback to each |
+| Tidecrab (bond 3) | Shell Guard | Foes within 220 (not bosses) | Taunts them for 5 s; the crab takes half damage for 5 s |
+
+**Second skills (loyalty 3, 0.6)** run on their own cooldown (`companionSkill2`):
+
+| Ally | Skill | Fires when | Effect |
+| --- | --- | --- | --- |
+| Bran | Intercept | You drop below 40% health | Bran moves beside you; for 5 s half of every hit on you goes to him instead |
+| Isla | Pinning Shot | Target within 340 | 2.2× damage; 2 s root (bosses: 4 s slow) |
+| Mira | Second Wind | A companion is down within 320 | Revives them at 60% |
+| Thorne | Fan of Knives | 2+ foes within 120 | 1.6× damage and a 4 s bleed to each |
+
+**Banter (0.6):** when no foe is within 450 and no boss is engaged, every 110–200 s the party plays one exchange from `BANTER` whose speakers are all present, as speech bubbles 2.8 s apart. Exchanges with more speakers are preferred, and none repeats until all the available ones have played.
 
 Wardens can't be stunned.
 

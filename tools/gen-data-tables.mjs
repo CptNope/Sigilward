@@ -65,8 +65,15 @@ out.push(table(['Id', 'Name', 'Giver', 'Requires', 'Steps', 'Reward', 'By choice
 out.push('', '`{v3}` in a name is the name of village 3 in your world. Step types are explained in [STORY.md](STORY.md#the-quests).');
 
 h('## Allies');
-out.push(table(['Key', 'Name', 'Class', 'HP', 'ATK', 'DEF', 'Speed', 'Range', 'Price', 'Signature skill', 'Skill cooldown'], Object.entries(D.ALLIES).map(([k, a]) => ['`' + k + '`', a.name, a.cls, a.hp, a.atk, a.def, a.spd, a.range, a.price + 'g',
-  `${D.ALLY_SKILLS[k].name}: ${D.ALLY_SKILLS[k].desc}`, D.ALLY_SKILLS[k].cd + ' s'])));
+out.push(table(['Key', 'Name', 'Class', 'HP', 'ATK', 'DEF', 'Speed', 'Range', 'Price', 'Signature skill', 'Cooldown', 'Second skill (loyalty 3)', 'Cooldown'], Object.entries(D.ALLIES).map(([k, a]) => ['`' + k + '`', a.name, a.cls, a.hp, a.atk, a.def, a.spd, a.range, a.price + 'g',
+  `${D.ALLY_SKILLS[k].name}: ${D.ALLY_SKILLS[k].desc}`, D.ALLY_SKILLS[k].cd + ' s', `${D.ALLY_SKILLS2[k].name}: ${D.ALLY_SKILLS2[k].desc}`, D.ALLY_SKILLS2[k].cd + ' s'])));
+out.push('', table(['Loyalty level', '1', '2', '3', '4', '5'], [['Loyalty needed', ...D.LOYALTY_XP], ['Stat bonus', ...D.LOYALTY_XP.map((_, i) => `+${i * 6}%`)], ['Unlocks', '—', 'Personal quest', 'Second skill', '—', '—']]));
+out.push('', 'Loyalty is gained by every active ally within 700 of you: ' + Object.entries(D.LOYALTY_GAIN).map(([k, v]) => `${v} per ${k === 'travelMinute' ? 'minute of travel' : k}`).join(', ') + '. Gear given to an ally adds its attack, defence and health in full.');
+out.push('', table(['Stance', 'Behaviour'], Object.values(D.STANCES).map((s) => [s.name, s.desc])));
+
+h('## Mount upgrades');
+out.push(table(['Upgrade', 'Tier I', 'Tier II', 'Tier III'], Object.values(D.MOUNT_UPGRADES).map((u) => [u.name, ...u.tiers.map((t) => `${u.desc(t.bonus)} · ${t.price}g`)])));
+out.push('', 'Bought per mount at any stable. Saddles multiply riding speed (and your mounted companions\' speed); barding multiplies the mount\'s health.');
 
 h('## Tameable beasts (pets)');
 out.push(table(['Key', 'Name', 'HP', 'ATK', 'DEF', 'Speed', 'Kind', 'Lives in', 'Bond-3 skill'], Object.entries(D.BEASTS).map(([k, b]) => ['`' + k + '`', b.name, b.hp, b.atk, b.def, b.spd, b.kind + (b.fly ? ', flies' : ''),

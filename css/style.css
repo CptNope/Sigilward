@@ -279,3 +279,25 @@ body.bossfight #toasts { top: 82px; }
   body.touch .ttop { left: 14px; transform: none; top: calc(max(8px, env(safe-area-inset-top)) + 100px); flex-wrap: wrap; max-width: calc(100vw - 180px); }
   body.touch #toasts { top: 196px; }
 }
+
+/* v0.6: ally cards, gear slots, stances, mount upgrades, quest marks */
+.card.ally { align-items: flex-start; }
+.card.ally .abody { min-width: 0; flex: 1; }
+.card.ally .acts { display: flex; flex-direction: column; gap: 6px; }
+.bondbar.loy i { background: linear-gradient(90deg, #6aa8ff, #9fc4ff); }
+.agear { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.aslot { border: 1px solid rgba(255, 255, 255, .1); border-left: 3px solid var(--rc, #555); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.aslot.empty { opacity: .8; }
+.aslot b { font-size: 14px !important; color: var(--rc) !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aslot button { font-size: 13px; padding: 3px 8px; min-height: 0; }
+.chooser { margin-top: 8px; padding: 8px; border: 1px dashed rgba(159, 196, 255, .4); border-radius: 8px; }
+.stances { display: flex; gap: 4px; margin: 8px 0 2px; flex-wrap: wrap; }
+.stances button { font-size: 13px; padding: 4px 10px; min-height: 0; border-radius: 14px; }
+.stances button.on { background: rgba(159, 196, 255, .25); border-color: #9fc4ff; }
+.qmark { font-style: normal; color: #f2c14e; font-weight: 900; }
+.card.upgrades { display: block; }
+.upg { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.upg button { font-size: 13px; }
+@media (max-width: 600px) { .agear { grid-template-columns: 1fr; } .card.ally { flex-direction: column; } .card.ally .acts { flex-direction: row; } }
+.cards.allies { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.cards.allies .card { margin: 0; }

@@ -106,6 +106,12 @@ Scenarios that were run:
 | Finished 0.4.0 save in 0.5 | Post-game offered; five echoes in the Journal | 0.5 |
 | Hollowmaw vs Kharros, same bot and build | 64 s vs 47 s; about 1.5× damage taken | 0.5 |
 | Phone viewport, touch | Menu row clears the health panel; Journal button; dialogue choices tappable | 0.5 |
+| Kill foes with allies along | Loyalty rises; level 2 shows a **!** over the ally and the E prompt | 0.6 |
+| Each ally quest, start to reward | Ally item equipped on the ally; loyalty reward; Thorne's *pay* skips the hunt | 0.6 |
+| Fights with loyalty-3 allies and each bond-3 new pet | Intercept, Pinning Shot, Second Wind, Fan of Knives, Tongue Snare, Battering Charge, Shell Guard all fire | 0.6 |
+| Give and take back ally gear; buy saddle and barding | Ally and mount stats change at once | 0.6 |
+| Calm travel with two allies | A banter exchange plays as bubbles | 0.6 |
+| 0.5.0, 0.4.0, 0.3.1 saves in 0.6 | Load; party progression empty; quests intact | 0.6 |
 
 ## Story and quests
 
@@ -151,5 +157,6 @@ Run before every PR that changes gameplay, UI or rendering. Check the browser co
 - [ ] Break a den, descend, and climb back out
 - [ ] Talk to a villager with a **!**, accept, and see the quest in the tracker and Journal (O)
 - [ ] Make a choice in dialogue; check the Journal records it
+- [ ] Give an ally a weapon from the Party menu, switch their stance, and buy a saddle at a stable
 - [ ] Menu → *Copy save code*, then *Load from code* restores it
 - [ ] Reload and **Continue**: progress intact

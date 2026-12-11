@@ -1,8 +1,8 @@
 // Game rules: actors, combat, AI, companions, mounts, taming, loot, quests, saving.
 import { G } from './state.js';
 import { TILE, WW, WH, LVL, YSQ, DAY_LEN, SAVE_KEY, OLD_SAVE_KEYS, TAU } from './config.js';
-import { B, BIOME, ENEMIES, SPAWN, BEASTS, MOUNTS, ALLIES, DEN_TYPES, QUESTS, PROJ, PET_NAMES, TIPS, RAR, makeItem, bumpItemId, WARDENS, TALENTS, CAP_COST, ALLY_SKILLS, PET_SKILLS, bondLevel, MATS, NODE_REGROW_DAYS, ELIXIRS, RECIPES, REFORGE_MAX, reforgeCost, MARK_NAMES, BOUNTY_MAX, WEATHER, WEATHER_BY_BIOME, DEN_LORDS, DUNGEON_NAMES, HUNGER } from './data.js';
-import { ELDER, STORY, ECHOES, NPCS, SIDE, RUMOURS } from './story.js';
+import { B, BIOME, ENEMIES, SPAWN, BEASTS, MOUNTS, ALLIES, DEN_TYPES, QUESTS, PROJ, PET_NAMES, TIPS, RAR, makeItem, bumpItemId, WARDENS, TALENTS, CAP_COST, ALLY_SKILLS, PET_SKILLS, bondLevel, MATS, NODE_REGROW_DAYS, ELIXIRS, RECIPES, REFORGE_MAX, reforgeCost, MARK_NAMES, BOUNTY_MAX, WEATHER, WEATHER_BY_BIOME, DEN_LORDS, DUNGEON_NAMES, HUNGER, LOYALTY_XP, loyaltyLevel, LOYALTY_GAIN, ALLY_SKILLS2, STANCES, MOUNT_UPGRADES } from './data.js';
+import { ELDER, STORY, ECHOES, NPCS, SIDE, RUMOURS, ALLY_TALK, BANTER } from './story.js';
 import { addLooks } from './art.js';
 import { genWorld, genDungeon, blockedAt, tileIndex } from './world.js';
 import { clamp, lerp, dist, angDiff, rng, pick } from './util.js';
@@ -110,6 +110,12 @@ function scaleComp(e) {
   const ratio = e.maxHp > 1 ? e.hp / e.maxHp : 1;
   e.maxHp = Math.round(d.hp * (1 + 0.14 * (L - 1))); e.hp = Math.max(1, Math.round(e.maxHp * ratio));
   e.atk = d.atk * (1 + 0.13 * (L - 1)); e.def = d.def + (L - 1) * 0.6; e.lvl = L;
+  if (e.kind === 'ally' && G.party) { // v0.6: gear adds its stats, loyalty adds 6% per level
+    const g = (G.party.allyGear || {})[e.key] || {};
+    for (const it of [g.weapon, g.armor]) if (it) { e.atk += it.atk || 0; e.def += it.def || 0; e.maxHp += Math.round(it.hp || 0); }
+    const ll = loyaltyLevel((G.party.loyalty || {})[e.key] || 0), k = 1 + 0.06 * (ll - 1);
+    e.loyal = ll; e.atk *= k; e.maxHp = Math.round(e.maxHp * k); e.hp = Math.max(1, Math.round(e.maxHp * ratio));
+  }
   if (e.kind === 'pet' && G.party && G.party.pets[e.petIdx]) {
     const bl = bondLevel(G.party.pets[e.petIdx].bond || 0), k = 1 + 0.08 * (bl - 1);
     e.bond = bl; e.atk *= k; e.maxHp = Math.round(e.maxHp * k * (1 + 0.15 * T('beastbond'))); e.hp = Math.max(1, Math.round(e.maxHp * ratio));
@@ -122,12 +128,12 @@ function makeAlly(key) {
 }
 function makePet(pet, idx) {
   const d = BEASTS[pet.key];
-  const e = actor({ kind: 'pet', team: 'hero', key: pet.key, petIdx: idx, art: d.art, col: d.col, name: pet.name, cls: d.name, r: d.r, spd: d.spd, range: d.range, cdBase: d.cd, ai: d.kind, proj: d.proj, fly: !!d.fly });
+  const e = actor({ kind: 'pet', team: 'hero', key: pet.key, petIdx: idx, art: d.art, col: d.col, mane: d.mane, name: pet.name, cls: d.name, r: d.r, spd: d.spd, range: d.range, cdBase: d.cd, ai: d.kind, proj: d.proj, fly: !!d.fly });
   scaleComp(e); e.hp = e.maxHp; return e;
 }
 function makeMountEnt(key, x, y) {
   const m = MOUNTS[key];
-  const e = actor({ kind: 'mount', team: 'hero', mountKey: key, art: key, name: m.name, r: 14, spd: 150 * m.spd, x, y, maxHp: m.hp, hp: G.party.mountHp[key] ?? m.hp, called: false });
+  const e = actor({ kind: 'mount', team: 'hero', mountKey: key, art: key, name: m.name, r: 14, spd: 150 * mountSpd(key), x, y, maxHp: mountMaxHp(key), hp: Math.min(mountMaxHp(key), G.party.mountHp[key] ?? mountMaxHp(key)), called: false });
   e.lvv = levelAtXY(x, y); return e;
 }
 export function makeEnemy(key, x, y, lvl, o = {}) {
@@ -144,7 +150,7 @@ export function makeEnemy(key, x, y, lvl, o = {}) {
 function makeBeast(key, x, y, lvl) {
   const d = BEASTS[key], m = 1 + 0.2 * (lvl - 1);
   return actor({
-    kind: 'beast', team: 'wild', key, art: d.art, col: d.col, name: 'Wild ' + d.name, x, y, hx: x, hy: y, r: d.r, lvl,
+    kind: 'beast', team: 'wild', key, art: d.art, col: d.col, mane: d.mane, name: 'Wild ' + d.name, x, y, hx: x, hy: y, r: d.r, lvl,
     maxHp: Math.round(d.hp * m), hp: Math.round(d.hp * m), atk: d.atk * (1 + 0.12 * (lvl - 1)), def: d.def, spd: d.spd,
     range: d.range, cdBase: d.cd, ai: d.kind, proj: d.proj, fly: !!d.fly, xp: 6 + lvl * 2, aggro: 0,
   });
@@ -163,13 +169,13 @@ export function newGame(seed) {
   G.ents = []; G.projs = []; G.parts = []; G.floats = []; G.loot = [];
   G.cleared = new Set(); G.opened = new Set(); G.shrines = new Set(); G.villages = new Set([0]); G.seenDens = new Set(); G.seenShrines = new Set();
   G.fog = new Uint8Array(WW * WH);
-  G.party = { mounts: [], activeMount: null, mountHp: {}, mountCd: 0, pets: [], activePet: -1, allies: [], active: [] };
+  G.party = { mounts: [], activeMount: null, mountHp: {}, mountCd: 0, pets: [], activePet: -1, allies: [], active: [], loyalty: {}, allyGear: {}, stance: {}, mountUp: {} };
   G.quests = {}; for (const q of QUESTS) G.quests[q.id] = { n: 0, done: false };
   G.clock = 0.3; G.day = 1; G.t = 0; G.cmd = 'follow'; G.holdAt = null; G.shopStock = {};
   G.respawn = { x: G.start.x, y: G.start.y, name: 'Hearthmoor' };
-  G.story = { stage: 0 }; G.talents = {}; G.wardensDown = new Set(); G.buffs = { shield: 0, howl: 0, might: 0, ward: 0, swift: 0 }; G.marks = []; G.boss = null;
+  G.story = { stage: 0 }; G.talents = {}; G.wardensDown = new Set(); G.buffs = { shield: 0, howl: 0, might: 0, ward: 0, swift: 0, intercept: 0 }; G.marks = []; G.boss = null;
   G.scene = 'world'; G.dungeon = null; G.delved = new Set();
-  G.side = {}; G.flags = {}; G.lore = new Set(); G.stats = { bounties: 0 }; G.dlgQ = [];
+  G.side = {}; G.flags = {}; G.lore = new Set(); G.stats = { bounties: 0 }; G.dlgQ = []; G.sayQ = []; G.banterT = 70; G.loyT = 0;
   G.harvested = {}; G.bounties = []; G.bountyTaken = new Set(); G.weather = { type: 'clear', k: 0, t: 0, dur: 90 }; G.flash = 0;
   G.player = makePlayer(G.start.x, G.start.y); recalc(G.player); G.player.hp = G.player.maxHp; G.player.mp = G.player.maxMp;
   G.player.bag.push(makeItem(rng(G.seed), 1, 'weapon'));
@@ -214,6 +220,7 @@ export function loadGame() {
   let maxId = 0; for (const it of [...p.bag, ...Object.values(p.gear)]) if (it) maxId = Math.max(maxId, it.id); bumpItemId(maxId);
   recalc(p); p.hp = Math.min(p.maxHp, d.player.hp); p.mp = d.player.mp;
   G.party = Object.assign(G.party, d.party);
+  for (const k of ['loyalty', 'allyGear', 'stance', 'mountUp']) G.party[k] = G.party[k] || {};
   G.cleared = new Set(d.cleared); G.opened = new Set(d.opened); G.shrines = new Set(d.shrines); G.villages = new Set(d.villages);
   G.seenDens = new Set(d.seenDens || []); G.seenShrines = new Set(d.seenShrines || []);
   for (const [id, hp] of d.dens || []) if (G.world.dens[id]) G.world.dens[id].hp = hp;
@@ -268,6 +275,8 @@ export function damage(t, amt, src, o = {}) {
   if (t.team === 'hero' && G.buffs.shield > 0) amt *= 0.6;
   if (src && src.kind === 'player' && G.buffs.might > 0) amt *= 1.25;
   if (t.kind === 'player' && G.buffs.ward > 0) amt *= 0.75;
+  if (t.shellT > 0) amt *= 0.5;
+  if (t.kind === 'player' && G.buffs.intercept > 0 && valid(G.interceptBy) && !G.interceptBy.downed && !o.noDef) { damage(G.interceptBy, amt * 0.5, src, { noDef: false }); amt *= 0.5; }
   let d = o.noDef ? Math.round(amt) : Math.max(1, Math.round(amt * (0.9 + R() * 0.2) - (t.def || 0) * 0.6));
   if (o.holy && t.undead) d *= 2;
   let crit = false;
@@ -313,11 +322,11 @@ function kill(t, src) {
   }
   if (t.kind === 'ally' || t.kind === 'pet') { t.hp = 0; t.downed = true; t.downT = T('rally') ? 8 : 20; t.wind = 0; UI.toast(`${t.name} is down! Press E beside them to revive.`, '#ff9a7a'); return; }
   if (t.kind === 'mount') {
-    removeEnt(t); G.mountEnt = null; G.party.mountHp[t.mountKey] = MOUNTS[t.mountKey].hp; G.party.mountCd = 45;
+    removeEnt(t); G.mountEnt = null; G.party.mountHp[t.mountKey] = mountMaxHp(t.mountKey); G.party.mountCd = 45;
     UI.toast(`Your ${t.name} fled back to the stable. It will answer your whistle again soon.`, '#ffb070'); return;
   }
   t.dead = true; removeEnt(t);
-  if (t.kind === 'enemy' || t.kind === 'den' || t.kind === 'boss') bondXp(t.kind === 'boss' ? 25 : t.kind === 'den' ? 6 : t.elite ? 3 : 1);
+  if (t.kind === 'enemy' || t.kind === 'den' || t.kind === 'boss') { bondXp(t.kind === 'boss' ? 25 : t.kind === 'den' ? 6 : t.elite ? 3 : 1); loyaltyGain(t.kind === 'boss' ? LOYALTY_GAIN.boss : t.kind === 'den' ? LOYALTY_GAIN.den : t.elite ? LOYALTY_GAIN.elite : LOYALTY_GAIN.kill); }
   if (t.kind === 'boss') { bossDefeated(t); return; }
   bountyKill(t); sideKill(t);
   burst(t.x, t.y, t.lvv, 16, t.kind === 'den' ? '#9a8a70' : '#d8d0c0', 40);
@@ -465,7 +474,7 @@ function updatePlayer(p, dt) {
   } else {
     p.gallop = !!m && Input.down('roll') && p.st > 2 && mv.mag > 0.1;
     if (p.gallop) p.st -= 22 * (1 - 0.25 * T('rider')) * dt;
-    const sp = p.spd * (m ? m.spd * (1 + 0.08 * T('rider')) : 1) * terrainMult(p) * (p.gallop ? 1.45 : 1) * (p.atkT > 0 && !m ? 0.55 : 1) * (p.slowT > 0 ? 0.6 : 1) * (G.buffs.swift > 0 ? 1.2 : 1);
+    const sp = p.spd * (m ? mountSpd(p.riding) * (1 + 0.08 * T('rider')) : 1) * terrainMult(p) * (p.gallop ? 1.45 : 1) * (p.atkT > 0 && !m ? 0.55 : 1) * (p.slowT > 0 ? 0.6 : 1) * (G.buffs.swift > 0 ? 1.2 : 1);
     if (mv.mag > 0.05) {
       moveActor(p, mv.x * sp * dt * mv.mag, mv.y * sp * dt * mv.mag); p.moving = true; p.mvFace = Math.atan2(mv.y, mv.x);
       if (aim == null && !(p.spin > 0)) p.face = p.mvFace;
@@ -705,15 +714,18 @@ function updateCompanion(c, dt) {
     if (c.downT <= 0) { c.downed = false; c.hp = Math.round(c.maxHp * (T('rally') ? 0.6 : 0.4)); float(c, 'back up!', '#7ef08a'); }
     return;
   }
-  c.healCd -= dt; c.tauntCd -= dt;
+  c.healCd -= dt; c.tauntCd -= dt; if (c.shellT > 0) c.shellT -= dt;
+  if (c.kind === 'ally') { c.alertT = (c.alertT || 0) - dt; if (c.alertT <= 0) { c.alertT = 0.5; c.alert = npcAlert('ally:' + c.key); } }
+  if (c.dash > 0) { updateDash(c, dt); return; }
+  const stance = c.kind === 'ally' ? G.party.stance[c.key] || 'balanced' : 'balanced';
   c.riding = c.kind === 'ally' && p.riding && !c.swimmingBlocked ? p.riding : null;
-  const mountMul = p.riding ? MOUNTS[p.riding].spd * 1.08 : 1;
+  const mountMul = p.riding ? mountSpd(p.riding) * 1.08 : 1;
   const sp = c.spd * mountMul * terrainMult(c) * (c.slowT > 0 ? 0.6 : 1);
   const dP = Math.hypot(p.x - c.x, p.y - c.y);
   if (dP > 640 && G.cmd !== 'hold') { placeNear(c, p.x, p.y, 70); burst(c.x, c.y, c.lvv, 6, '#cfe8ff', 30); return; }
   // cleric: heal whoever needs it most
   if (c.healer && c.healCd <= 0) {
-    let best = null, br = 0.68;
+    let best = null, br = stance === 'guard' ? 0.85 : 0.68;
     for (const h of [p, ...companions()]) { if (h.downed || h.dead) continue; const r = h.hp / h.maxHp; if (r < br && Math.hypot(h.x - c.x, h.y - c.y) < 280) { br = r; best = h; } }
     if (best) { heal(best, Math.round(c.atk * 2.4 + 12 + best.maxHp * 0.08), c); c.healCd = 4.5; c.atkT = c.atkDur = 0.35; ring(best.x, best.y, best.lvv, 6, 30, '#a8ffb4'); sfx('heal'); }
   }
@@ -725,24 +737,26 @@ function updateCompanion(c, dt) {
   }
   // step out of danger zones about to go off
   for (const m of G.marks) if (m.team === 'foe' && m.t < 0.7 && Math.hypot(c.x - m.x, c.y - m.y) < m.r + c.r) { step(c, Math.atan2(c.y - m.y, c.x - m.x), sp * 1.2, dt); return; }
-  companionSkill(c, dt);
-  // target choice
+  companionSkill(c, dt); companionSkill2(c, dt);
+  // target choice (v0.6: stances change how far and at what a companion fights)
   c.think -= dt;
   if (c.think <= 0) {
     c.think = 0.25;
     const anchor = G.cmd === 'hold' && G.holdAt ? G.holdAt : p;
-    const radius = G.cmd === 'engage' ? 430 : G.cmd === 'hold' ? 240 : 270;
+    const radius = stance === 'guard' ? 170 : stance === 'focus' ? 560 : G.cmd === 'engage' ? 430 : G.cmd === 'hold' ? 240 : 270;
     let best = null, bd = 1e9;
-    if (valid(p.lastTarget) && hostileTo(c, p.lastTarget) && Math.hypot(p.lastTarget.x - anchor.x, p.lastTarget.y - anchor.y) < radius + 80) best = p.lastTarget;
+    if (valid(p.lastTarget) && hostileTo(c, p.lastTarget) && Math.hypot(p.lastTarget.x - anchor.x, p.lastTarget.y - anchor.y) < radius + (stance === 'guard' ? 0 : 80)) best = p.lastTarget;
     else for (const f of G.ents) {
       if (!hostileTo(c, f)) continue;
       if (f.kind === 'den' && G.cmd !== 'engage') continue;
       const da = Math.hypot(f.x - anchor.x, f.y - anchor.y); if (da > radius) continue;
+      if (stance === 'guard' && !(f.target && f.target.team === 'hero') && da > 110) continue;
       if (G.cmd === 'follow' && f.kind === 'enemy' && !(f.target && f.target.team === 'hero') && da > 150) continue;
       const d = Math.hypot(f.x - c.x, f.y - c.y); if (d < bd) { bd = d; best = f; }
     }
     c.target = best;
   }
+  if (stance === 'guard' && valid(c.target) && Math.hypot(c.target.x - p.x, c.target.y - p.y) > 240) c.target = null;
   if (valid(c.target) && hostileTo(c, c.target)) { fight(c, c.target, dt, sp); return; }
   c.wind = 0;
   // pet fetches loot
@@ -899,6 +913,7 @@ function findInteract() {
     if (e.removed) continue;
     const d = Math.hypot(e.x - p.x, e.y - p.y);
     if (e.downed && d < 46) consider(d - 10, { type: 'revive', e, label: `Revive ${e.name}` });
+    else if (e.kind === 'ally' && e.alert && d < 50) consider(d - 6, { type: 'talk', e, label: `Talk to ${e.name}` });
     else if (e.kind === 'beast' && e.subdued && d < 60) consider(d - 10, { type: 'tame', e, label: p.treats > 0 ? `Tame the ${BEASTS[e.key].name} (Treat ×${p.treats})` : 'You need a Treat to tame it' });
     else if (e.kind === 'mount' && !p.riding && d < 56) consider(d, { type: 'mount', e, label: `Ride your ${e.name}` });
     else if (e.kind === 'villager' && d < (e.elder || e.npc ? 52 : 40)) consider(d + (e.elder || e.npc ? -14 : 8), { type: 'talk', e, label: e.elder || e.npc ? `Talk to ${e.name}` : 'Talk' });
@@ -929,6 +944,7 @@ function doInteract(it) {
       it.e.face = Math.atan2(p.y - it.e.y, p.x - it.e.x);
       if (it.e.elder) { if (!talkNpc('maren')) talkElder(); break; }
       if (it.e.npc) { talkNpc(it.e.npc); break; }
+      if (it.e.kind === 'ally') { talkNpc('ally:' + it.e.key); break; }
       UI.toast(`“${R() < 0.4 ? fillText(pick(R, RUMOURS)) : pick(R, TIPS)}”`, '#e8dcc0'); break;
   }
 }
@@ -962,7 +978,7 @@ export function buyMount(key) {
   const p = G.player, m = MOUNTS[key];
   if (G.party.mounts.includes(key) || m.earned) return;
   if (p.gold < m.price) { UI.toast('Not enough gold'); sfx('deny'); return; }
-  p.gold -= m.price; G.party.mounts.push(key); G.party.mountHp[key] = m.hp;
+  p.gold -= m.price; G.party.mounts.push(key); G.party.mountHp[key] = mountMaxHp(key);
   if (!G.party.activeMount) G.party.activeMount = key;
   UI.toast(`You bought a ${m.name}! Press R to ride.`, '#f2c14e'); sfx('coin');
   if (key === 'horse') questEvent('horse');
@@ -1016,7 +1032,7 @@ export function buy(kind, v, id) {
 export function restInn(v) {
   const p = G.player;
   p.hp = p.maxHp; p.mp = p.maxMp; for (const c of companions()) { c.downed = false; c.hp = c.maxHp; }
-  for (const k of G.party.mounts) G.party.mountHp[k] = MOUNTS[k].hp; G.party.mountCd = 0;
+  for (const k of G.party.mounts) G.party.mountHp[k] = mountMaxHp(k); G.party.mountCd = 0;
   if (G.clock > 0.75 || G.clock < 0.22) { if (G.clock > 0.75) G.day++; G.clock = 0.27; }
   G.respawn = { x: v.x, y: v.y + 3 * TILE, name: v.name };
   UI.toast('You rest and wake refreshed. Journey saved.', '#bfe0ff'); sfx('heal'); saveGame();
@@ -1143,6 +1159,7 @@ export function update(dt) {
   discovery(dt);
   G.prompt = findInteract();
   G.sideT = (G.sideT || 0) - dt; if (G.sideT <= 0) { G.sideT = 0.5; sideCheck(); }
+  partyTick(dt);
   if (G.dlgQ.length && G.t >= G.dlgQ[0].at && !G.panel) { const q = G.dlgQ.shift(); UI.openDialog(q.lines, q.who, q.onEnd); }
   G.saveT += dt; if (G.saveT > 40) { G.saveT = 0; saveGame(); }
   updateCamera(dt);
@@ -1389,7 +1406,21 @@ function companionSkill(c, dt) {
     if ((c.bond || 1) < 3 || !t) { c.skillCd = 1; return; }
     const sk = PET_SKILLS[c.key], d = Math.hypot(t.x - c.x, t.y - c.y);
     if (c.key === 'wolf') { G.buffs.howl = 6; ring(c.x, c.y, c.lvv, 10, 160, '#ffd0a0'); say('Howl!', '#ffd0a0'); }
-    else if (d < 240) {
+    else if (c.key === 'crab') {
+      let n = 0; for (const f of G.ents) if (f.team === 'foe' && f.kind !== 'den' && f.kind !== 'boss' && Math.hypot(f.x - c.x, f.y - c.y) < 220) { f.tauntBy = c; f.tauntT = 5; f.target = c; n++; }
+      if (!n) { c.skillCd = 1; return; }
+      c.shellT = 5; ring(c.x, c.y, c.lvv, 8, 220, '#ffb08a'); say('Shell Guard!', '#ffb08a');
+    }
+    else if (c.key === 'toad' && d < 260 && d > 40) {
+      const a = Math.atan2(t.y - c.y, t.x - c.x);
+      for (let k = 0; k < 8; k++) G.parts.push({ x: c.x + Math.cos(a) * d * k / 8, y: c.y + Math.sin(a) * d * k / 8, z: 8, lv: c.lvv, col: '#e88aa0', size: 3, life: 0.3, max: 0.3 });
+      if (t.kind !== 'boss') { t.x = c.x + Math.cos(a) * (c.r + t.r + 4); t.y = c.y + Math.sin(a) * (c.r + t.r + 4); t.stunT = 1.5; } else t.slowT = 3;
+      damage(t, c.atk * 1.5, c, {}); say('Tongue Snare!', '#c8e07a');
+    }
+    else if (c.key === 'ram' && d < 300 && d > 50) {
+      c.dash = 0.5; c.dashA = Math.atan2(t.y - c.y, t.x - c.x); c.dashHit = new Set(); say('Charge!', '#e8e0d0');
+    }
+    else if (d < 240 && ['boar', 'owl', 'lynx'].includes(c.key)) {
       const a = Math.atan2(t.y - c.y, t.x - c.x); c.x = t.x - Math.cos(a) * (t.r + c.r); c.y = t.y - Math.sin(a) * (t.r + c.r);
       if (c.key === 'boar') { damage(t, c.atk * 2, c, { kb: 300 }); if (t.kind !== 'boss') t.stunT = 1.5; say('Gore!', '#ffb080'); }
       else if (c.key === 'owl') { damage(t, c.atk * 2.2, c, {}); if (t.kind !== 'boss') t.stunT = 1.5; say('Dive!', '#e8d0a0'); }
@@ -1690,15 +1721,23 @@ const surfaceFog = () => (G.scene === 'dungeon' && G.dungeon ? G.dungeon.surface
 export const fillText = (t) => String(t).replace(/\{v(\d)\}/g, (_, k) => surface().villages[+k]?.name || 'a distant village');
 const fl = (lines) => lines.map((l) => (typeof l === 'string' ? fillText(l) : { ...l, text: fillText(l.text) }));
 export const sideQuestDef = (id) => QUEST_BY_ID[id];
+const allyKey = (id) => (String(id).startsWith('ally:') ? id.slice(5) : null);
 export function speaker(id) {
   if (id === 'maren') return ELDER;
+  const ak = allyKey(id); if (ak) { const a = ALLIES[ak]; return { name: a.name, role: a.cls, art: a.art }; }
   const n = NPC_BY_ID[id]; return { name: n.name, role: n.role, art: 'npc_' + n.id };
 }
-export function npcHome(id) { const vid = id === 'maren' ? 0 : NPC_BY_ID[id]?.vid ?? 0; return surface().villages[vid]; }
+export function npcHome(id) { if (allyKey(id)) return null; const vid = id === 'maren' ? 0 : NPC_BY_ID[id]?.vid ?? 0; return surface().villages[vid]; }
+function idleLines(id) {
+  const ak = allyKey(id);
+  if (ak) { const t = ALLY_TALK[ak]; return loyaltyLevel(G.party.loyalty[ak] || 0) >= 4 ? [...t.idle, ...t.loyal] : t.idle; }
+  return NPC_BY_ID[id]?.idle || ['…'];
+}
 function sideReq(q) {
   const r = q.req || {};
   if (r.story != null && G.story.stage < r.story) return false;
   if (r.quest && !G.side[r.quest]?.done) return false;
+  if (r.loyalty && (!G.party.allies.includes(r.loyalty[0]) || loyaltyLevel(G.party.loyalty[r.loyalty[0]] || 0) < r.loyalty[1])) return false;
   return true;
 }
 export function sideStep(q) { const st = G.side[q.id]; return st && !st.done ? q.steps[st.s] : null; }
@@ -1778,7 +1817,7 @@ export function sideCheck() {
   }
 }
 function advanceSide(q) {
-  const st = G.side[q.id]; st.s++;
+  const st = G.side[q.id]; st.s += 1 + (st.skip || 0); st.skip = 0;
   if (st.s >= q.steps.length) { finishSide(q); return; }
   enterStep(q);
   UI.toast(`${fillText(q.name)}: ${fillText(q.steps[st.s].desc)}`, '#9fe6ff'); sfx('open');
@@ -1802,6 +1841,13 @@ function finishSide(q) {
     if (p.bag.length < 24) p.bag.push(it); else p.gold += it.value;
     got.push(it.name + (it.plus ? ` +${it.plus}` : ''));
   }
+  for (const [k, n] of Object.entries(rw.loyalty || {})) { loyaltyGain(n, k); }
+  if (rw.allyItem) {
+    const ai = rw.allyItem, it = makeItem(R, p.lv + 1, ai.slot, ai.rar || 2); if (ai.name) it.name = ai.name;
+    const g = (G.party.allyGear[ai.ally] = G.party.allyGear[ai.ally] || {}), old = g[ai.slot];
+    if (old) { if (p.bag.length < 24) p.bag.push(old); else p.gold += old.value; }
+    g[ai.slot] = it; rescaleAlly(ai.ally); got.push(`${ALLIES[ai.ally].name} now carries ${it.name}`);
+  }
   if (rw.flag) {
     G.flags[rw.flag] = true;
     if (rw.flag === 'cartographer') for (const s of surface().shrines) G.seenShrines.add(s.id);
@@ -1822,12 +1868,12 @@ export function npcAlert(id) {
 }
 // Returns true if this villager had something quest-related to say.
 export function talkNpc(id) {
-  const who = speaker(id), n = NPC_BY_ID[id];
+  const who = speaker(id), idle = idleLines(id);
   for (const q of SIDE) {
     const step = sideStep(q);
     if (!step || step.npc !== id || (step.type !== 'talk' && step.type !== 'hand')) continue;
     if (step.type === 'hand' && !hasItems(step.items)) {
-      UI.openDialog(fl([n ? pick(R, n.idle) : '…', `(${fillText(step.desc)} You have ${itemNames(step.items).map(([need, name, have]) => `${Math.min(have, need)} of ${need} ${name}`).join(' and ')}.)`]), who);
+      UI.openDialog(fl([pick(R, idle), `(${fillText(step.desc)} You have ${itemNames(step.items).map(([need, name, have]) => `${Math.min(have, need)} of ${need} ${name}`).join(' and ')}.)`]), who);
       return true;
     }
     runStep(q, step, who); return true;
@@ -1841,13 +1887,13 @@ export function talkNpc(id) {
     return true;
   }
   const act = own.find((q) => G.side[q.id] && !G.side[q.id].done);
-  if (act) { UI.openDialog(fl([pick(R, n.idle), `(${sideStep(act).desc})`]), who); return true; }
+  if (act) { UI.openDialog(fl([pick(R, idle), `(${fillText(sideStep(act).desc)})`]), who); return true; }
   const done = own.filter((q) => G.side[q.id]?.done).pop();
   if (done && R() < 0.6) {
     const dl = Array.isArray(done.done) ? done.done : done.done[choiceKey(done)] || [];
     if (dl.length) { UI.openDialog(fl(dl), who); return true; }
   }
-  UI.openDialog(fl([pick(R, n.idle)]), who);
+  UI.openDialog(fl([pick(R, idle)]), who);
   return true;
 }
 function runStep(q, step, who) {
@@ -1865,7 +1911,7 @@ function runStep(q, step, who) {
       if (r.cancelled || !r.choice) return;
       const o = step.choice.options.find((x) => x.key === r.choice);
       if (o.cost) p.gold -= o.cost;
-      st.choice = r.choice;
+      st.choice = r.choice; if (o.skip) st.skip = o.skip;
     }
     if (step.type === 'hand') { if (!hasItems(step.items)) return; takeItems(step.items); }
     advanceSide(q);
@@ -1926,11 +1972,11 @@ export function replayEcho(id) { const ec = ECHOES[id]; if (!ec || !G.lore.has(i
 export function journal() {
   const W = surface();
   const rows = SIDE.map((q) => {
-    const st = G.side[q.id], step = sideStep(q), giver = q.giver === 'maren' ? ELDER : NPC_BY_ID[q.giver];
-    const home = W.villages[q.giver === 'maren' ? 0 : giver.vid];
+    const st = G.side[q.id], step = sideStep(q), ak = allyKey(q.giver), giver = q.giver === 'maren' ? ELDER : ak ? { name: ALLIES[ak].name, role: ALLIES[ak].cls } : NPC_BY_ID[q.giver];
+    const home = ak ? null : W.villages[q.giver === 'maren' ? 0 : giver.vid];
     return {
-      id: q.id, name: fillText(q.name), main: !!q.main, giver: giver.name, role: giver.role, village: home?.name,
-      state: st?.done ? 'done' : st ? 'active' : q.offer && sideReq(q) && G.villages.has(home?.id) ? 'open' : 'hidden',
+      id: q.id, name: fillText(q.name), main: !!q.main, ally: ak, giver: giver.name, role: giver.role, village: ak ? 'travels with you' : home?.name,
+      state: st?.done ? 'done' : st ? 'active' : q.offer && sideReq(q) && (ak || G.villages.has(home?.id)) ? 'open' : 'hidden',
       desc: step ? fillText(step.desc) : '', prog: step ? sideProgress(q) : null, ready: !!step && (step.type === 'talk' || (step.type === 'hand' && hasItems(step.items))), choice: st?.choice ? q.steps.flatMap((s) => s.choice?.options || []).find((o) => o.key === st.choice)?.label : null, t: st?.t || 0,
     };
   });
@@ -1948,3 +1994,107 @@ export function questMarks() {
   }
   return out;
 }
+
+// =====================================================================
+// v0.6 "Kinship": ally gear and loyalty, stances, second skills, mount upgrades, banter
+// =====================================================================
+const upgBonus = (key, kind) => { const n = (G.party.mountUp[key] || {})[kind] || 0; return n ? MOUNT_UPGRADES[kind].tiers[n - 1].bonus : 0; };
+export const mountUpgradeLevel = (key, kind) => ((G.party && G.party.mountUp[key]) || {})[kind] || 0;
+export function mountSpd(key) { return MOUNTS[key].spd * (1 + (G.party ? upgBonus(key, 'saddle') : 0)); }
+export function mountMaxHp(key) { return Math.round(MOUNTS[key].hp * (1 + (G.party ? upgBonus(key, 'barding') : 0))); }
+export function buyUpgrade(key, kind) {
+  const P = G.party, p = G.player, cur = mountUpgradeLevel(key, kind), U = MOUNT_UPGRADES[kind];
+  if (!P.mounts.includes(key) || cur >= U.tiers.length) return;
+  const tier = U.tiers[cur];
+  if (p.gold < tier.price) { UI.toast('Not enough gold'); sfx('deny'); return; }
+  p.gold -= tier.price; P.mountUp[key] = { ...(P.mountUp[key] || {}), [kind]: cur + 1 };
+  P.mountHp[key] = mountMaxHp(key);
+  if (G.mountEnt && G.mountEnt.mountKey === key) { G.mountEnt.maxHp = mountMaxHp(key); G.mountEnt.hp = G.mountEnt.maxHp; G.mountEnt.spd = 150 * mountSpd(key); }
+  UI.toast(`${MOUNTS[key].name}: ${U.name} ${'I'.repeat(cur + 1)} (${U.desc(tier.bonus)})`, '#f2c14e'); sfx('coin'); saveGame();
+}
+
+// ---- Loyalty ----
+function rescaleAlly(key) { const e = G.ents.find((x) => x.kind === 'ally' && x.key === key && !x.removed); if (e) scaleComp(e); }
+// Adds loyalty to one ally (key) or to every active ally fighting near you (no key).
+function loyaltyGain(n, key = null) {
+  const P = G.party, p = G.player;
+  const keys = key ? [key] : companions().filter((c) => c.kind === 'ally' && !c.downed && Math.hypot(c.x - p.x, c.y - p.y) < 700).map((c) => c.key);
+  for (const k of keys) {
+    const before = loyaltyLevel(P.loyalty[k] || 0);
+    P.loyalty[k] = (P.loyalty[k] || 0) + n;
+    const after = loyaltyLevel(P.loyalty[k]);
+    if (after > before) {
+      rescaleAlly(k); const a = ALLIES[k];
+      const e = G.ents.find((x) => x.kind === 'ally' && x.key === k && !x.removed); if (e) ring(e.x, e.y, e.lvv, 6, 44, '#9fc4ff');
+      UI.toast(after === 2 ? `${a.name} trusts you more (loyalty 2). ${a.name} has something to tell you.` : after === 3 ? `${a.name} is loyal to you (loyalty 3) and learned ${ALLY_SKILLS2[k].name}!` : `${a.name}'s loyalty grew to ${after}`, '#9fc4ff');
+      sfx('tame');
+    }
+  }
+}
+export const allyLoyalty = (k) => { const xp = G.party.loyalty[k] || 0, l = loyaltyLevel(xp), next = LOYALTY_XP[l] ?? null, prev = LOYALTY_XP[l - 1]; return { xp, level: l, pct: next == null ? 100 : Math.round(((xp - prev) / (next - prev)) * 100) }; };
+
+// ---- Ally gear and stances ----
+export function giveAllyItem(key, id) {
+  const p = G.player, i = p.bag.findIndex((x) => x.id === id); if (i < 0 || !G.party.allies.includes(key)) return;
+  const it = p.bag[i]; if (it.slot !== 'weapon' && it.slot !== 'armor') { UI.toast('Companions can use weapons and armour'); sfx('deny'); return; }
+  const g = (G.party.allyGear[key] = G.party.allyGear[key] || {});
+  p.bag.splice(i, 1); if (g[it.slot]) p.bag.push(g[it.slot]); g[it.slot] = it;
+  rescaleAlly(key); UI.toast(`${ALLIES[key].name} takes the ${it.name}`, '#9fc4ff'); sfx('ui');
+}
+export function takeAllyItem(key, slot) {
+  const p = G.player, g = G.party.allyGear[key] || {}, it = g[slot]; if (!it) return;
+  if (p.bag.length >= 24) { UI.toast('Your pack is full'); sfx('deny'); return; }
+  p.bag.push(it); delete g[slot]; rescaleAlly(key); sfx('ui');
+}
+export function setStance(key, st) { if (!STANCES[st]) return; G.party.stance[key] = st; sfx('ui'); }
+export function talkToAlly(key) { if (!G.party.allies.includes(key)) return; UI.closePanel(); talkNpc('ally:' + key); }
+
+// ---- Second skills (loyalty 3) ----
+function companionSkill2(c, dt) {
+  if (c.kind !== 'ally' || (c.loyal || 1) < 3) return;
+  c.skill2Cd = (c.skill2Cd ?? 5) - dt; if (c.skill2Cd > 0) return;
+  const p = G.player, t = valid(c.target) && hostileTo(c, c.target) ? c.target : null, sk = ALLY_SKILLS2[c.key];
+  const say = (txt, col) => float(c, txt, col, true);
+  if (c.key === 'bran' && p.hp / p.maxHp < 0.4 && !p.dead) {
+    G.buffs.intercept = 5; G.interceptBy = c; placeNear(c, p.x + 20, p.y, 10); ring(p.x, p.y, p.lvv, 8, 40, '#9fc4ff'); say('Intercept!', '#9fc4ff'); sfx('heal');
+  } else if (c.key === 'isla' && t && Math.hypot(t.x - c.x, t.y - c.y) < 340) {
+    damage(t, c.atk * 2.2, c, {}); if (t.kind === 'boss') t.slowT = 4; else t.stunT = 2;
+    ring(t.x, t.y, t.lvv, 4, 26, '#ffe08a'); say('Pinning Shot!', '#ffe08a'); sfx('shoot');
+  } else if (c.key === 'mira') {
+    const down = companions().find((x) => x.downed && Math.hypot(x.x - c.x, x.y - c.y) < 320);
+    if (!down) { c.skill2Cd = 1; return; }
+    down.downed = false; down.hp = Math.round(down.maxHp * 0.6); ring(down.x, down.y, down.lvv, 8, 60, '#a8ffb4'); burst(down.x, down.y, down.lvv, 14, '#fff3c0', 50, true); say('Second Wind!', '#a8ffb4'); sfx('heal');
+  } else if (c.key === 'thorne') {
+    const near = G.ents.filter((f) => hostileTo(c, f) && f.kind !== 'den' && Math.hypot(f.x - c.x, f.y - c.y) < 120);
+    if (near.length < 2) { c.skill2Cd = 1; return; }
+    for (const f of near) { damage(f, c.atk * 1.6, c, { kb: 120 }); f.poisonT = 4.1; f.poisonDmg = Math.max(1, Math.round(c.atk * 0.4)); f.dotCol = '#ff5a5a'; }
+    for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU; G.parts.push({ x: c.x + Math.cos(a) * 20, y: c.y + Math.sin(a) * 12, z: 10, vz: 0, lv: c.lvv, col: '#d8d0e8', size: 2.5, life: 0.35, max: 0.35 }); }
+    say('Fan of Knives!', '#d8d0e8'); sfx('crit');
+  } else { c.skill2Cd = 1; return; }
+  c.skill2Cd = sk.cd;
+}
+
+// ---- Travel loyalty and banter ----
+function partyTick(dt) {
+  const p = G.player;
+  if (p.moving && companions().some((c) => c.kind === 'ally')) { G.loyT += dt; if (G.loyT >= 60) { G.loyT = 0; loyaltyGain(LOYALTY_GAIN.travelMinute); } }
+  // speech bubbles waiting to play
+  while (G.sayQ.length && G.t >= G.sayQ[0].at) {
+    const q = G.sayQ.shift(), e = banterSpeaker(q.w);
+    if (e) e.say = { text: q.txt, t: 3.2 };
+  }
+  for (const c of companions()) if (c.say && (c.say.t -= dt) <= 0) c.say = null;
+  G.banterT -= dt; if (G.banterT > 0 || G.sayQ.length) return;
+  const calm = !G.boss && !G.ents.some((f) => f.team === 'foe' && f.kind !== 'den' && Math.hypot(f.x - p.x, f.y - p.y) < 450);
+  if (!calm) { G.banterT = 12; return; }
+  const seen = (G.stats.banter = G.stats.banter || []);
+  let opts = BANTER.map((b, i) => [b, i]).filter(([b]) => b.who.every((w) => banterSpeaker(w)));
+  if (!opts.length) { G.banterT = 60; return; }
+  if (opts.every(([, i]) => seen.includes(i))) { G.stats.banter = []; G.banterT = 120; return; }
+  opts = opts.filter(([, i]) => !seen.includes(i));
+  const most = Math.max(...opts.map(([b]) => b.who.length)), pool = opts.filter(([b]) => b.who.length === most || R() < 0.3);
+  const [b, i] = pick(R, pool); G.stats.banter.push(i);
+  b.lines.forEach(([w, txt], k) => G.sayQ.push({ w, txt, at: G.t + 0.4 + k * 2.8 }));
+  G.banterT = 110 + R() * 90;
+}
+function banterSpeaker(w) { return companions().find((c) => !c.downed && (w === 'pet' ? c.kind === 'pet' : c.kind === 'ally' && c.key === w)); }

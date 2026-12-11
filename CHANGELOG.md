@@ -25,9 +25,45 @@ timeline
                       : Den Lords, rune wards, traps, save backup
     0.5.0 Voices : 12 named villagers, 11 side quests, choices
                  : Warden echoes, Hollowmaw post-game, Journal
+    0.6.0 Kinship : Ally loyalty, gear, stances, second skills
+                  : Ally quests, 3 new pets, mount upgrades, banter
 ```
 
 ## [Unreleased]
+
+## [0.6.0] — 2026-12-11 · Kinship
+
+### Added
+- **Loyalty.** Each ally gains loyalty from fights (1 per kill up to 20 per boss) and travel (2 per minute), across five levels. Every level adds 6% to their attack and health. Level 2 opens their personal quest and level 3 their second skill.
+- **Second skills** at loyalty 3:
+
+  | Ally | Skill | What it does |
+  | --- | --- | --- |
+  | Bran | Intercept | When you drop below 40% health, he takes half of every hit meant for you for 5 s |
+  | Isla | Pinning Shot | A heavy arrow that roots the target for 2 s (slows bosses) |
+  | Mira | Second Wind | Instantly revives a downed companion at 60% |
+  | Thorne | Fan of Knives | Hits every nearby foe and makes them bleed |
+
+- **Ally gear**: a weapon and an armour slot per ally. Give items from your pack in the Party menu and take them back any time. They add their stats in full.
+- **Stances** per ally: **Balanced**, **Focus** (always on your target, from farther away) and **Guard** (stays close and only fights what comes near; Mira heals sooner).
+- **Four ally quests**, which open at loyalty 2: *The Oath Unbroken* (Bran), *The Long Shot* (Isla), *Light for the Lost* (Mira) and *A Debt of Shadows* (Thorne, where paying off his guild skips the fight). Each ends with a signature item worn by that ally.
+- **Talk to your allies**: press E beside one with a **!** or **?**, or use **Talk** in the Party menu.
+- **Three new pets**: the **Mire Toad** (fen; Tongue Snare pulls and stuns), the **Crag Ram** (highlands; Battering Charge) and the **Tidecrab** (coast; Shell Guard draws foes and halves damage).
+- **Mount upgrades** at any stable: saddles (+8/16/25% speed) and barding (+25/50/80% health), three tiers each per mount.
+- **Party banter**: 14 short exchanges as speech bubbles when the party is calm.
+- [ADR-0018](docs/adr/0018-companion-progression-on-the-party.md): companion progression lives on the party record; stats are derived at spawn.
+- `docs/DATA-TABLES.md` gains second skills, loyalty, stances and mount upgrades.
+
+### Changed
+- **Milestones swapped again**: Kinship ships as 0.6 because First Light (sprites) is still waiting on the art-direction decision; First Light is now 0.7.
+- The Party menu is laid out wider: companion cards across the top, pets and mounts below.
+- Mount speed and health always go through `mountSpd()` and `mountMaxHp()`.
+- New sprite keys: `toad`, `ram`, `crab`.
+
+### Compatibility
+- Saves from 0.5.0, 0.4.0 and 0.3.1 load (tested); loyalty, ally gear, stances and upgrades start empty.
+- No world-generation changes: the fingerprint is identical to 0.5.0.
+- New save fields: `party.loyalty`, `party.allyGear`, `party.stance`, `party.mountUp`, `stats.banter` ([SAVE-FORMAT](docs/SAVE-FORMAT.md)).
 
 ## [0.5.0] — 2026-12-11 · Voices
 
@@ -210,6 +246,7 @@ timeline
 - Sprite override layer with `assets/sprites/manifest.json` and a written spec.
 
 [Unreleased]: https://github.com/CptNope/Sigilward/compare/main...HEAD
+[0.6.0]: https://github.com/CptNope/Sigilward/pull/5
 [0.5.0]: https://github.com/CptNope/Sigilward/pull/4
 [0.4.0]: https://github.com/CptNope/Sigilward/pull/3
 [0.3.1]: https://github.com/CptNope/Sigilward/pull/1

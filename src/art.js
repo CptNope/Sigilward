@@ -165,6 +165,7 @@ const QUAD = {
   boar:  { len: 23, h: 13, leg: 6, hr: 5, neck: 1, ears: 'point', tail: 'curl', tusks: true, bristle: true, gait: 14 },
   wolf:  { len: 22, h: 9, leg: 10, hr: 4.2, neck: 3, ears: 'point', tail: 'bushy', snout: 1.3, gait: 15 },
   lynx:  { len: 21, h: 9, leg: 10, hr: 4.4, neck: 3, ears: 'tuft', tail: 'short', spots: true, gait: 15 },
+  ram:   { len: 24, h: 13, leg: 9, hr: 4.8, neck: 4, ears: 'flop', tail: 'short', horns: true, gait: 12 },
 };
 function quad(ctx, e, q, col, mane) {
   const t = e.animT || 0, mv = e.moving, ph = t * q.gait;
@@ -224,6 +225,32 @@ function slime(ctx, e, col) {
   ell(ctx, -4, -h * 0.75, 3.5, 2, 'rgba(255,255,255,.55)');
   const side = Math.cos(e.face) >= 0 ? 1 : -1;
   ctx.fillStyle = C('#1b2a1f'); ctx.fillRect(1 * side - 1, -h * 0.55, 2, 3); ctx.fillRect(5 * side - 1, -h * 0.55, 2, 3);
+}
+// v0.6 pets
+function toad(ctx, e, col) {
+  const t = e.animT || 0, hop = e.moving ? Math.abs(Math.sin(t * 9)) * 6 : 0, puff = 1 + Math.sin(t * 2.4) * 0.05, dk = shade(col, -0.3);
+  ctx.save(); ctx.translate(0, -hop);
+  ell(ctx, -9, -2, 6, 3, C(dk)); ell(ctx, 9, -2, 6, 3, C(dk));
+  ell(ctx, 0, -8, 13 * puff, 9 * puff, C(col)); ell(ctx, 3, -5, 8, 4, C(shade(col, 0.35)));
+  for (const [x, y] of [[-6, -12], [1, -14], [-2, -8]]) circ(ctx, x, y, 1.6, C(dk));
+  circ(ctx, 7, -15, 3.6, C(col)); circ(ctx, 12, -14, 3.2, C(col));
+  circ(ctx, 7.6, -16, 1.8, C('#f2e15a')); circ(ctx, 12.4, -15, 1.6, C('#f2e15a')); circ(ctx, 8, -16, 0.8, C('#141414')); circ(ctx, 12.7, -15, 0.7, C('#141414'));
+  ctx.beginPath(); ctx.arc(11, -9, 4, 0.1, 1.6); ctx.lineWidth = 1.2; ctx.strokeStyle = C(dk); ctx.stroke();
+  if (e.atkT > 0) line(ctx, 14, -9, 14 + 50 * Math.sin((e.atkT / (e.atkDur || 0.25)) * Math.PI), -8, 2.4, C('#e88aa0'));
+  ctx.restore();
+}
+function crab(ctx, e, col) {
+  const t = e.animT || 0, mv = e.moving, sc = mv ? Math.sin(t * 16) * 2 : 0, dk = shade(col, -0.3), sh = e.shellT > 0;
+  for (let k = 0; k < 3; k++) for (const s of [-1, 1]) line(ctx, s * (6 + k * 2), -4, s * (13 + k * 2) + (k % 2 ? sc : -sc), 0, 1.8, C(dk));
+  ell(ctx, 0, -7, 13, 8, C(col)); ell(ctx, 0, -9, 10, 5, C(shade(col, 0.15)));
+  if (sh) { ctx.beginPath(); ctx.ellipse(0, -8, 17, 12, 0, 0, TAU); ctx.lineWidth = 2; ctx.strokeStyle = C('rgba(255,200,160,.8)'); ctx.stroke(); }
+  for (const s of [-1, 1]) {
+    const up = e.atkT > 0 ? -5 : 0;
+    line(ctx, s * 9, -8, s * 15, -14 + up, 2.4, C(dk));
+    ell(ctx, s * 17, -16 + up, 5, 3.6, C(col)); poly(ctx, [s * 19, -18 + up, s * 24, -21 + up, s * 21, -15 + up], C(dk));
+  }
+  line(ctx, -3, -14, -4, -19, 1.2, C(dk)); line(ctx, 3, -14, 4, -19, 1.2, C(dk));
+  circ(ctx, -4, -19.5, 1.6, C('#141414')); circ(ctx, 4, -19.5, 1.6, C('#141414'));
 }
 function owl(ctx, e, col) {
   const t = e.animT || 0, fl = Math.sin(t * 14) * 0.6, hov = -18 + Math.sin(t * 3) * 2;
@@ -418,7 +445,7 @@ function hollowmaw(ctx, e) {
 }
 
 // ---------------- Entity dispatcher ----------------
-const ENTITY_H = { hollowmaw: 112, treant: 104, wyrm: 80, matriarch: 92, hydra: 74, titan: 100, gryphon: 36, slime: 22, owl: 34, imp: 34, golem: 52, lurker: 26, scorpion: 22, turtle: 22, horse: 34, goat: 30, boar: 22, wolf: 24, lynx: 24, den: 40 };
+const ENTITY_H = { toad: 22, crab: 22, ram: 30, hollowmaw: 112, treant: 104, wyrm: 80, matriarch: 92, hydra: 74, titan: 100, gryphon: 36, slime: 22, owl: 34, imp: 34, golem: 52, lurker: 26, scorpion: 22, turtle: 22, horse: 34, goat: 30, boar: 22, wolf: 24, lynx: 24, den: 40 };
 export const entityHeight = (e) => (e.riding ? 50 : ENTITY_H[e.art] || 38) * (e.size || 1);
 
 const MOUNT_LOOK = { horse: ['#8a5a3b', '#2b1d14'], goat: ['#ddd6c6', '#6a6156'], turtle: ['#5f8f5a', '#8a6b3e'], gryphon: ['#c99a5a', '#f4efe4'] };
@@ -461,6 +488,8 @@ export function drawEntity(ctx, e, x, y, s) {
     case 'hollowmaw': hollowmaw(ctx, e); break;
     case 'slime': slime(ctx, e, e.col || '#7bd389'); break;
     case 'owl': owl(ctx, e, e.col || '#a58463'); break;
+    case 'toad': toad(ctx, e, e.col || '#6f8a3a'); break;
+    case 'crab': crab(ctx, e, e.col || '#d0603a'); break;
     case 'imp': imp(ctx, e); break;
     case 'scorpion': scorpion(ctx, e); break;
     case 'lurker': lurker(ctx, e); break;
@@ -474,6 +503,23 @@ export function drawEntity(ctx, e, x, y, s) {
   FL = false;
 }
 
+// Companion banter (v0.6): a word-wrapped bubble that fades in and out
+function speech(ctx, say, x, y, s) {
+  const a = Math.min(1, say.t * 3, (3.2 - say.t) * 5); if (a <= 0) return;
+  const fs = Math.max(12, Math.min(15, Math.round(9 * s))), maxW = fs * 15;
+  ctx.save(); ctx.globalAlpha = a; ctx.font = `500 ${fs}px "Alegreya Sans", sans-serif`;
+  const words = say.text.split(' '), lines = []; let cur = '';
+  for (const w of words) { const tryL = cur ? cur + ' ' + w : w; if (ctx.measureText(tryL).width > maxW && cur) { lines.push(cur); cur = w; } else cur = tryL; }
+  if (cur) lines.push(cur);
+  const lh = fs * 1.2, w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 14, h = lines.length * lh + 8, bx = x - w / 2, by = y - h - 8;
+  ctx.fillStyle = 'rgba(250,246,234,.95)'; ctx.strokeStyle = 'rgba(40,32,20,.55)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.roundRect(bx, by, w, h, 8); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 5, by + h); ctx.lineTo(x, by + h + 7); ctx.lineTo(x + 5, by + h); ctx.fill();
+  ctx.fillStyle = '#2a2418'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  lines.forEach((l, i) => ctx.fillText(l, x, by + 4 + i * lh));
+  ctx.restore();
+}
+
 // Status bits drawn above an actor (screen space)
 export function drawOverhead(ctx, e, x, y, s, t) {
   const top = y - entityHeight(e) * s - 8 * s;
@@ -485,6 +531,7 @@ export function drawOverhead(ctx, e, x, y, s, t) {
     ctx.font = `600 ${Math.round(10 * s)}px "Alegreya Sans", sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3 * s; ctx.strokeStyle = 'rgba(16,22,30,.8)';
     ctx.strokeText(e.name, x, top + 2 * s); ctx.fillStyle = '#f6efdc'; ctx.fillText(e.name, x, top + 2 * s);
   }
+  if (e.say && e.say.t > 0) speech(ctx, e.say, x, top - 8 * s, s);
   if (e.stunT > 0) for (let k = 0; k < 3; k++) { const a = t * 5 + (k * TAU) / 3; ctx.fillStyle = '#ffe27a'; ctx.beginPath(); ctx.arc(x + Math.cos(a) * 9 * s, top - 4 * s + Math.sin(a) * 3 * s, 2.2 * s, 0, TAU); ctx.fill(); }
   if (e.kind === 'boss') return;
   const showBar = (e.kind === 'enemy' || e.kind === 'den' || e.kind === 'beast') ? (e.hp < e.maxHp || e.elite) : (e.kind !== 'player' && e.kind !== 'villager' && e.hp < e.maxHp && !e.downed);

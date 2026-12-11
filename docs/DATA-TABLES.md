@@ -123,17 +123,44 @@ Dungeon level is the den's area level + 1. Den Lords are one level higher, with 
 | `marked` | Names on the Board | rook | — | bounties 3 → talk @rook | 120 gold, 280 xp, perk `rook` | — |
 | `wall` | Stone for the Wall | aldric | — | dens 3 → hand @aldric (4 ironore) | 220 gold, 320 xp, item (rarity 2, armor) | — |
 | `hunger` | The Hunger Beneath | maren | story 2 | talk @gideon → hunger → talk @maren | 600 gold, 1200 xp, 1 tp, item (rarity 3) | — |
+| `oath` | The Oath Unbroken | ally:bran | story 1, loyalty bran,2 | delve 1 → talk @ally:bran → hunt skeleton “Sir Caddoc, the Hollow Knight” → talk @ally:bran | 300 xp, [object Object] loyalty, [object Object] allyItem | — |
+| `longshot` | The Long Shot | ally:isla | loyalty isla,2 | kill 10 archer → talk @ally:isla → hunt archer “Corvin Blackfeather” → talk @ally:isla | 300 xp, [object Object] loyalty, [object Object] allyItem | — |
+| `lantern` | Light for the Lost | ally:mira | loyalty mira,2 | kill 12 skeleton → shrines 5 → talk @ally:mira | 280 xp, 3 potions, [object Object] loyalty, [object Object] allyItem | — |
+| `shadows` | A Debt of Shadows | ally:thorne | loyalty thorne,2 | talk @rook [choice] → hunt bandit “The Ninth Knife” → talk @ally:thorne | 320 xp, [object Object] loyalty | pay: [object Object] loyalty; fight: [object Object] allyItem |
 
 `{v3}` in a name is the name of village 3 in your world. Step types are explained in [STORY.md](STORY.md#the-quests).
 
 ## Allies
 
-| Key | Name | Class | HP | ATK | DEF | Speed | Range | Price | Signature skill | Skill cooldown |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `bran` | Bran | Knight | 150 | 10 | 5 | 112 | 30 | 100g | Shield Wall: Party takes 40% less damage for 5 seconds. | 18 s |
-| `isla` | Isla | Ranger | 90 | 11 | 2 | 118 | 250 | 100g | Volley: Arrows rain on a cluster of foes. | 11 s |
-| `mira` | Mira | Cleric | 95 | 8 | 2 | 112 | 220 | 140g | Sanctuary: Heals the whole party and cures poison. | 22 s |
-| `thorne` | Thorne | Rogue | 100 | 13 | 2 | 132 | 26 | 120g | Shadowstep: Vanishes behind the target for a guaranteed critical strike. | 9 s |
+| Key | Name | Class | HP | ATK | DEF | Speed | Range | Price | Signature skill | Cooldown | Second skill (loyalty 3) | Cooldown |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `bran` | Bran | Knight | 150 | 10 | 5 | 112 | 30 | 100g | Shield Wall: Party takes 40% less damage for 5 seconds. | 18 s | Intercept: When you fall below 40% health, Bran takes half of every hit meant for you for 5 seconds. | 24 s |
+| `isla` | Isla | Ranger | 90 | 11 | 2 | 118 | 250 | 100g | Volley: Arrows rain on a cluster of foes. | 11 s | Pinning Shot: A heavy arrow that roots the target for 2 seconds (slows bosses). | 12 s |
+| `mira` | Mira | Cleric | 95 | 8 | 2 | 112 | 220 | 140g | Sanctuary: Heals the whole party and cures poison. | 22 s | Second Wind: Instantly revives a downed companion at 60% health. | 40 s |
+| `thorne` | Thorne | Rogue | 100 | 13 | 2 | 132 | 26 | 120g | Shadowstep: Vanishes behind the target for a guaranteed critical strike. | 9 s | Fan of Knives: Knives in every direction: hits all nearby foes and makes them bleed. | 14 s |
+
+| Loyalty level | 1 | 2 | 3 | 4 | 5 |
+| --- | --- | --- | --- | --- | --- |
+| Loyalty needed | 0 | 40 | 120 | 260 | 480 |
+| Stat bonus | +0% | +6% | +12% | +18% | +24% |
+| Unlocks | — | Personal quest | Second skill | — | — |
+
+Loyalty is gained by every active ally within 700 of you: 1 per kill, 3 per elite, 5 per den, 20 per boss, 2 per minute of travel. Gear given to an ally adds its attack, defence and health in full.
+
+| Stance | Behaviour |
+| --- | --- |
+| Balanced | Fights what threatens the party; follows your orders. |
+| Focus | Always attacks your target, from farther away. |
+| Guard | Stays at your side and only fights what comes close. Mira heals sooner. |
+
+## Mount upgrades
+
+| Upgrade | Tier I | Tier II | Tier III |
+| --- | --- | --- | --- |
+| Saddle | +8% riding speed · 150g | +16% riding speed · 350g | +25% riding speed · 700g |
+| Barding | +25% mount health · 120g | +50% mount health · 300g | +80% mount health · 600g |
+
+Bought per mount at any stable. Saddles multiply riding speed (and your mounted companions' speed); barding multiplies the mount's health.
 
 ## Tameable beasts (pets)
 
@@ -143,6 +170,9 @@ Dungeon level is the den's area level + 1. Den Lords are one level higher, with 
 | `boar` | Boar | 85 | 10 | 3 | 115 | melee | Hearthmeadows, Greenwood | Gore: Charges the target and stuns it. |
 | `owl` | Owl | 42 | 8 | 0 | 155 | ranged, flies | Hearthmeadows, Greenwood, Frostreach | Dive: Dives from above, stunning the target. |
 | `lynx` | Sand Lynx | 58 | 12 | 1 | 155 | melee | Sunscar Wastes, Saltreach Coast | Pounce: Leaps onto the target and makes it bleed. |
+| `toad` | Mire Toad | 70 | 9 | 2 | 120 | melee | Mirefen | Tongue Snare: Yanks the target to the toad and stuns it. |
+| `ram` | Crag Ram | 95 | 11 | 3 | 125 | melee | Stoneback Highlands, Frostreach | Battering Charge: Charges through foes in a line, knocking them back. |
+| `crab` | Tidecrab | 110 | 8 | 5 | 105 | melee | Saltreach Coast | Shell Guard: Draws every nearby foe onto its shell and takes half damage for 5 seconds. |
 
 | Bond level | 1 | 2 | 3 | 4 | 5 |
 | --- | --- | --- | --- | --- | --- |

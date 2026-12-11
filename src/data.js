@@ -62,6 +62,10 @@ export const BEASTS = {
   boar: { name: 'Boar',      art: 'boar', col: '#7a5a44', hp: 85, atk: 10, def: 3, spd: 115, range: 28,  cd: 1.3, kind: 'melee',  r: 15, biomes: [3, 4], role: 'Sturdy tusker that soaks hits.' },
   owl:  { name: 'Owl',       art: 'owl',  col: '#a58463', hp: 42, atk: 8,  def: 0, spd: 155, range: 200, cd: 1.2, kind: 'ranged', proj: 'feather', fly: true, r: 11, biomes: [3, 4, 7], role: 'Flies anywhere, strikes from range.' },
   lynx: { name: 'Sand Lynx', art: 'lynx', col: '#d9a35e', hp: 58, atk: 12, def: 1, spd: 155, range: 28,  cd: 0.8, kind: 'melee',  r: 13, biomes: [6, 2], role: 'Lightning-quick clawer.' },
+  // v0.6 Kinship: one tameable for the fen, the highlands and the coast
+  toad: { name: 'Mire Toad',  art: 'toad', col: '#6f8a3a', hp: 70, atk: 9,  def: 2, spd: 120, range: 70,  cd: 1.2, kind: 'melee',  r: 13, biomes: [5], role: 'Snags foes with a long tongue from a distance.' },
+  ram:  { name: 'Crag Ram',   art: 'ram',  col: '#9a8f80', mane: '#e8e0d0', hp: 95, atk: 11, def: 3, spd: 125, range: 30, cd: 1.3, kind: 'melee', r: 15, biomes: [8, 7], role: 'Heavy charger that knocks foes flat.' },
+  crab: { name: 'Tidecrab',   art: 'crab', col: '#d0603a', hp: 110, atk: 8, def: 5, spd: 105, range: 26,  cd: 1.1, kind: 'melee',  r: 14, biomes: [2], role: 'Armoured coast-dweller that draws foes onto its shell.' },
 };
 export const PET_NAMES = ['Ash', 'Bramble', 'Pip', 'Juniper', 'Tuck', 'Sable', 'Moss', 'Fern', 'Biscuit', 'Ember', 'Kettle', 'Clover', 'Wick', 'Pebble'];
 
@@ -201,6 +205,9 @@ export const PET_SKILLS = {
   boar: { name: 'Gore',   cd: 10, desc: 'Charges the target and stuns it.' },
   owl:  { name: 'Dive',   cd: 9,  desc: 'Dives from above, stunning the target.' },
   lynx: { name: 'Pounce', cd: 8,  desc: 'Leaps onto the target and makes it bleed.' },
+  toad: { name: 'Tongue Snare', cd: 9, desc: 'Yanks the target to the toad and stuns it.' },
+  ram:  { name: 'Battering Charge', cd: 10, desc: 'Charges through foes in a line, knocking them back.' },
+  crab: { name: 'Shell Guard', cd: 14, desc: 'Draws every nearby foe onto its shell and takes half damage for 5 seconds.' },
 };
 export const BOND_XP = [0, 30, 90, 200, 380]; // bond level 1..5 thresholds; the skill unlocks at bond 3
 export const bondLevel = (xp) => { let l = 1; for (let i = 1; i < BOND_XP.length; i++) if (xp >= BOND_XP[i]) l = i + 1; return l; };
@@ -282,4 +289,25 @@ export const HUNGER = {
   id: 'hunger', name: 'Hollowmaw, the Hunger Beneath', short: 'Hollowmaw', title: 'The Hunger', art: 'hollowmaw', hp: 2000, atk: 22, def: 10, spd: 56, r: 38, size: 1,
   patterns: [['nova', 'spit', 'roots'], ['roots', 'spit', 'rain', 'summon'], ['charge', 'nova', 'roots', 'rain', 'slam', 'summon']],
   adds: 'skeleton', proj: 'shadow', col: '#9a6aff',
+};
+
+// ---------- v0.6 Kinship: loyalty, second skills, stances, mount upgrades ----------
+// Loyalty grows from fights and travel. Level 2 opens the ally's personal quest, level 3 their second skill.
+export const LOYALTY_XP = [0, 40, 120, 260, 480];
+export const loyaltyLevel = (xp) => { let l = 1; for (let i = 1; i < LOYALTY_XP.length; i++) if (xp >= LOYALTY_XP[i]) l = i + 1; return l; };
+export const LOYALTY_GAIN = { kill: 1, elite: 3, den: 5, boss: 20, travelMinute: 2 };
+export const ALLY_SKILLS2 = {
+  bran:   { name: 'Intercept',     cd: 24, desc: 'When you fall below 40% health, Bran takes half of every hit meant for you for 5 seconds.' },
+  isla:   { name: 'Pinning Shot',  cd: 12, desc: 'A heavy arrow that roots the target for 2 seconds (slows bosses).' },
+  mira:   { name: 'Second Wind',   cd: 40, desc: 'Instantly revives a downed companion at 60% health.' },
+  thorne: { name: 'Fan of Knives', cd: 14, desc: 'Knives in every direction: hits all nearby foes and makes them bleed.' },
+};
+export const STANCES = {
+  balanced: { name: 'Balanced', desc: 'Fights what threatens the party; follows your orders.' },
+  focus:    { name: 'Focus',    desc: 'Always attacks your target, from farther away.' },
+  guard:    { name: 'Guard',    desc: 'Stays at your side and only fights what comes close. Mira heals sooner.' },
+};
+export const MOUNT_UPGRADES = {
+  saddle:  { name: 'Saddle',  tiers: [{ price: 150, bonus: 0.08 }, { price: 350, bonus: 0.16 }, { price: 700, bonus: 0.25 }], desc: (b) => `+${Math.round(b * 100)}% riding speed` },
+  barding: { name: 'Barding', tiers: [{ price: 120, bonus: 0.25 }, { price: 300, bonus: 0.5 }, { price: 600, bonus: 0.8 }], desc: (b) => `+${Math.round(b * 100)}% mount health` },
 };

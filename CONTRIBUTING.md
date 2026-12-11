@@ -73,7 +73,15 @@ flowchart LR
 1. Add the stats to `ALLIES` and a skill to `ALLY_SKILLS` in `data.js`.
 2. Add a humanoid style to `HUM` in `art.js` and a horse colour to `ALLY_HORSE`.
 3. Add the skill's trigger and effect as a branch in `companionSkill()` in `game.js`.
-4. The Inn and Party panels pick the ally up automatically.
+4. Since 0.6: a loyalty-3 skill in `ALLY_SKILLS2` with a branch in `companionSkill2()`; talk lines in `ALLY_TALK` and a personal quest with giver `ally:<key>` in `story.js`; and a few `BANTER` entries with the other allies.
+5. The Inn and Party panels pick the ally up automatically.
+
+### Add a pet
+
+1. Add the beast to `BEASTS` (with the `biomes` it spawns in) and a bond-3 skill to `PET_SKILLS` in `data.js`.
+2. Draw it: a `QUAD` entry in `art.js` for four-legged animals (the Crag Ram is one), or a function plus a `case` in `drawEntity` (the Mire Toad and Tidecrab), and a height in `ENTITY_H`.
+3. Add the skill as a branch in the pet part of `companionSkill()`.
+4. Spawning, taming, bonds and the Party panel need nothing else.
 
 ### Add a Warden
 

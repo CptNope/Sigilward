@@ -1,7 +1,7 @@
 // HUD, panels, minimap, world map, title and touch controls (DOM overlay on top of the canvas).
 import { G } from './state.js';
 import { TILE, WW, WH } from './config.js';
-import { B, BIOME, MOUNTS, ALLIES, BEASTS, QUESTS, RAR, itemStats, TALENTS, CAP_COST, ALLY_SKILLS, PET_SKILLS, BOND_XP, bondLevel, MATS, ELIXIRS, RECIPES, REFORGE_MAX, BOUNTY_MAX, WEATHER } from './data.js';
+import { B, BIOME, MOUNTS, ALLIES, BEASTS, QUESTS, RAR, itemStats, TALENTS, CAP_COST, ALLY_SKILLS, PET_SKILLS, BOND_XP, bondLevel, MATS, ELIXIRS, RECIPES, REFORGE_MAX, BOUNTY_MAX, WEATHER, ALLY_SKILLS2, STANCES, MOUNT_UPGRADES } from './data.js';
 import { ECHOES } from './story.js';
 import { esc, fmtTime, shade } from './util.js';
 import * as Game from './game.js';
@@ -11,7 +11,7 @@ import { drawEntity } from './art.js';
 
 const $ = (s) => document.querySelector(s);
 let worldImg = null, fogCv = null, fogDirty = true, fogT = 0, hudT = 0, lastRegion = '', bannerT = 0;
-let panelCtx = null, marketTab = 'trade';
+let panelCtx = null, marketTab = 'trade', allyPick = null;
 
 export function markFog() { fogDirty = true; }
 
@@ -184,19 +184,33 @@ function renderPanel() {
       body = `<div class="cols"><section><h3>Equipped</h3>${gear}<h3>Stats</h3><dl class="stats"><dt>Health</dt><dd>${p.maxHp}</dd><dt>Attack</dt><dd>${Math.round(p.atk)}</dd><dt>Defence</dt><dd>${Math.round(p.def)}</dd><dt>Mana</dt><dd>${p.maxMp}</dd><dt>Speed</dt><dd>${Math.round(p.spd)}</dd><dt>Gold</dt><dd>${p.gold}</dd><dt>Draughts</dt><dd>${p.potions}</dd><dt>Treats</dt><dd>${p.treats}</dd></dl></section>
       <section><h3>Elixirs</h3>${Object.keys(ELIXIRS).some((k) => p.elix[k]) ? Object.entries(ELIXIRS).filter(([k]) => p.elix[k]).map(([k, e]) => `<div class="card" style="--rc:${e.col}"><div><b>${e.name} ×${p.elix[k]}</b><span>${e.desc}</span></div><button data-a="elixir" data-k="${k}">Drink</button></div>`).join('') : '<p class="muted">Brew elixirs at any market’s Alchemy tab.</p>'}
       <h3>Materials</h3><p class="mats">${Object.entries(MATS).map(([k, m]) => `<span style="--mc:${m.col}"><i></i>${m.name} <b>${p.mats[k] || 0}</b></span>`).join('')}</p>
-      <h3>Pack</h3>${p.bag.length ? p.bag.map((it) => itemCard(it, `<button data-a="equip" data-id="${it.id}">Equip</button>`, compare(it))).join('') : '<p class="muted">Nothing yet. Monsters, dens and chests drop gear.</p>'}</section></div>`;
+      <h3>Pack</h3>${G.party.allies.length ? '<p class="muted">Companions can carry a weapon and armour too: give them from the Party menu (P).</p>' : ''}${p.bag.length ? p.bag.map((it) => itemCard(it, `<button data-a="equip" data-id="${it.id}">Equip</button>`, compare(it))).join('') : '<p class="muted">Nothing yet. Monsters, dens and chests drop gear.</p>'}</section></div>`;
       break;
     }
     case 'party': {
       title = 'Party'; sub = 'Companions, pets and mounts';
-      const allies = G.party.allies.length ? G.party.allies.map((key) => { const a = ALLIES[key], on = G.party.active.includes(key), sk = ALLY_SKILLS[key]; return `<div class="card ${on ? 'on' : ''}"><div><b>${a.name}</b><small>${a.cls}</small><span>${a.role}</span><span class="skill">${sk.name}: ${sk.desc}</span></div><button data-a="ally" data-k="${key}">${on ? 'Send to rest' : 'Bring along'}</button></div>`; }).join('') : '<p class="muted">Recruit companions at any village inn.</p>';
+      const allies = G.party.allies.length ? G.party.allies.map((key) => {
+        const a = ALLIES[key], on = G.party.active.includes(key), sk = ALLY_SKILLS[key], sk2 = ALLY_SKILLS2[key], L = Game.allyLoyalty(key);
+        const g = G.party.allyGear[key] || {}, st = G.party.stance[key] || 'balanced';
+        const slot = (sl) => g[sl] ? `<div class="aslot" style="--rc:${RAR[g[sl].rar].c}"><b>${esc(g[sl].name)}${g[sl].plus ? ` +${g[sl].plus}` : ''}</b><small>${esc(itemStats(g[sl]))}</small><button data-a="allytake" data-k="${key}" data-s="${sl}">Take back</button></div>`
+          : `<div class="aslot empty"><small>No ${sl === 'armor' ? 'armour' : sl}</small><button data-a="allypick" data-k="${key}" data-s="${sl}">Give…</button></div>`;
+        const picking = allyPick && allyPick.key === key ? p.bag.filter((it) => it.slot === allyPick.slot) : null;
+        const chooser = picking ? `<div class="chooser"><small>Give ${allyPick.slot === 'armor' ? 'armour' : 'a weapon'} to ${a.name}:</small>${picking.length ? picking.map((it) => itemCard(it, `<button data-a="allygive" data-k="${key}" data-id="${it.id}">Give</button>`)).join('') : `<p class="muted">No ${allyPick.slot === 'armor' ? 'armour' : 'weapons'} in your pack.</p>`}<button data-a="allypick" data-k="">Cancel</button></div>` : '';
+        const alert = Game.npcAlert('ally:' + key);
+        return `<div class="card ally ${on ? 'on' : ''}"><div class="abody"><b>${a.name}${alert ? ` <i class="qmark">${alert}</i>` : ''}</b><small>${a.cls} · Loyalty ${L.level}/5</small><div class="bondbar loy"><i style="width:${L.pct}%"></i></div><span>${a.role}</span>
+          <span class="skill">${sk.name}: ${sk.desc}</span><span class="skill ${L.level >= 3 ? '' : 'locked'}">${sk2.name}${L.level >= 3 ? '' : ' (loyalty 3)'}: ${sk2.desc}</span>
+          <div class="agear">${slot('weapon')}${slot('armor')}</div>${chooser}
+          <div class="stances">${Object.entries(STANCES).map(([sk_, sv]) => `<button data-a="stance" data-k="${key}" data-s="${sk_}" class="${st === sk_ ? 'on' : ''}" title="${esc(sv.desc)}">${sv.name}</button>`).join('')}</div>
+          <small class="muted">${esc(STANCES[st].desc)}</small></div>
+          <div class="acts"><button data-a="ally" data-k="${key}">${on ? 'Send to rest' : 'Bring along'}</button><button data-a="allytalk" data-k="${key}">Talk</button></div></div>`;
+      }).join('') : '<p class="muted">Recruit companions at any village inn.</p>';
       const pets = G.party.pets.length ? G.party.pets.map((pt, i) => {
         const b = BEASTS[pt.key], on = G.party.activePet === i, bx = pt.bond || 0, bl = bondLevel(bx), sk = PET_SKILLS[pt.key];
         const next = BOND_XP[bl] ?? null, prev = BOND_XP[bl - 1], pc = next == null ? 100 : Math.round(((bx - prev) / (next - prev)) * 100);
-        return `<div class="card ${on ? 'on' : ''}"><div><b>${esc(pt.name)}</b><small>${b.name} · Bond ${bl}/5</small><div class="bondbar"><i style="width:${pc}%"></i></div><span>${b.role}</span><span class="skill ${bl >= 3 ? '' : 'locked'}">${sk.name}${bl >= 3 ? '' : ' (bond 3)'}: ${sk.desc}</span></div><button data-a="pet" data-i="${i}">${on ? 'Leave home' : 'Bring along'}</button></div>`; }).join('') : '<p class="muted">Weaken a wild wolf, boar, owl or lynx, then use a Treat on it.</p>';
-      const mounts = G.party.mounts.length ? G.party.mounts.map((key) => { const m = MOUNTS[key], on = G.party.activeMount === key; return `<div class="card ${on ? 'on' : ''}"><div><b>${m.name}</b><small>${on ? 'Active' : 'In the stable'}</small><span>${m.role}</span></div>${on ? '<span class="tag">Active</span>' : `<button data-a="mount" data-k="${key}">Make active</button>`}</div>`; }).join('') : '<p class="muted">Buy mounts at a village stable.</p>';
+        return `<div class="card ${on ? 'on' : ''}"><div><b>${esc(pt.name)}</b><small>${b.name} · Bond ${bl}/5</small><div class="bondbar"><i style="width:${pc}%"></i></div><span>${b.role}</span><span class="skill ${bl >= 3 ? '' : 'locked'}">${sk.name}${bl >= 3 ? '' : ' (bond 3)'}: ${sk.desc}</span></div><button data-a="pet" data-i="${i}">${on ? 'Leave home' : 'Bring along'}</button></div>`; }).join('') : '<p class="muted">Weaken a wild beast until it gives up, then use a Treat on it. Wolves, boars, owls, lynxes, fen toads, crag rams and tidecrabs can all be tamed.</p>';
+      const mounts = G.party.mounts.length ? G.party.mounts.map((key) => { const m = MOUNTS[key], on = G.party.activeMount === key, ups = ['saddle', 'barding'].map((u) => Game.mountUpgradeLevel(key, u)).map((n, i) => (n ? `${MOUNT_UPGRADES[i ? 'barding' : 'saddle'].name} ${'I'.repeat(n)}` : '')).filter(Boolean).join(' · '); return `<div class="card ${on ? 'on' : ''}"><div><b>${m.name}</b><small>${on ? 'Active' : 'In the stable'}${ups ? ' · ' + ups : ''}</small><span>${m.role}</span></div>${on ? '<span class="tag">Active</span>' : `<button data-a="mount" data-k="${key}">Make active</button>`}</div>`; }).join('') : '<p class="muted">Buy mounts at a village stable.</p>';
       body = `<div class="orders"><button data-a="cmd" data-k="follow" class="${G.cmd === 'follow' ? 'on' : ''}"><b>1 · Follow</b><span>Stay close, defend you</span></button><button data-a="cmd" data-k="engage" class="${G.cmd === 'engage' ? 'on' : ''}"><b>2 · Engage</b><span>Hunt anything nearby, dens too</span></button><button data-a="cmd" data-k="hold" class="${G.cmd === 'hold' ? 'on' : ''}"><b>3 · Hold</b><span>Guard where you stand now</span></button></div>
-      <div class="cols three"><section><h3>Companions <small>${G.party.active.length}/2 out</small></h3>${allies}</section><section><h3>Pets</h3>${pets}</section><section><h3>Mounts</h3>${mounts}</section></div>`;
+      <section><h3>Companions <small>${G.party.active.length}/2 out</small></h3><div class="cards allies">${allies}</div></section><div class="cols"><section><h3>Pets</h3>${pets}</section><section><h3>Mounts</h3>${mounts}</section></div>`;
       break;
     }
     case 'inn': {
@@ -214,7 +228,11 @@ function renderPanel() {
         const have = G.party.mounts.includes(key), on = G.party.activeMount === key;
         const btn = !have && m.earned ? '<span class="tag">Earned by breaking Kharros of the Skyspire</span>' : !have ? `<button data-a="buymount" data-k="${key}" ${p.gold < m.price ? 'disabled' : ''}>Buy ${money(m.price)}</button>` : on ? '<span class="tag">Active</span>' : `<button data-a="mount" data-k="${key}">Make active</button>`;
         return `<div class="card hire ${on ? 'on' : ''}"><canvas class="por" data-art="${key}"></canvas><div><b>${m.name}</b><small>${m.fly ? 'Flies' : m.swim ? 'Swims' : m.climb ? 'Climbs' : 'Fastest on foot'}</small><span>${m.role}</span></div>${btn}</div>`;
-      }).join('')}</div><div class="row"><button data-a="buy" data-k="treat">Buy a Treat ${money(15)}</button><span class="muted">Treats: ${p.treats} · Gold: ${money(p.gold)} · Taming: weaken a wild beast until it gives up, then press E.</span></div>`;
+      }).join('')}</div>${G.party.mounts.length ? `<h3>Tack and barding</h3><div class="cards">${G.party.mounts.map((key) => {
+        const m = MOUNTS[key];
+        const row = (kind) => { const U = MOUNT_UPGRADES[kind], n = Game.mountUpgradeLevel(key, kind), nx = U.tiers[n]; return `<div class="upg"><span>${U.name} ${n ? 'I'.repeat(n) : '—'}${n ? ` <small>(${U.desc(U.tiers[n - 1].bonus)})</small>` : ''}</span>${nx ? `<button data-a="upgrade" data-k="${key}" data-s="${kind}" ${p.gold < nx.price ? 'disabled' : ''}>${U.name} ${'I'.repeat(n + 1)}: ${U.desc(nx.bonus)} · ${money(nx.price)}</button>` : '<span class="tag">Best there is</span>'}</div>`; };
+        return `<div class="card upgrades"><div><b>${m.name}</b>${row('saddle')}${row('barding')}</div></div>`;
+      }).join('')}</div>` : ''}<div class="row"><button data-a="buy" data-k="treat">Buy a Treat ${money(15)}</button><span class="muted">Treats: ${p.treats} · Gold: ${money(p.gold)} · Taming: weaken a wild beast until it gives up, then press E.</span></div>`;
       break;
     }
     case 'shop': {
@@ -386,6 +404,12 @@ export function initPanels() {
       case 'brew': Game.brew(key); break;
       case 'reforge': Game.reforge(key); break;
       case 'echo': Game.replayEcho(key); return;
+      case 'allypick': allyPick = key ? { key, slot: b.dataset.s } : null; break;
+      case 'allygive': Game.giveAllyItem(key, +b.dataset.id); allyPick = null; break;
+      case 'allytake': Game.takeAllyItem(key, b.dataset.s); break;
+      case 'stance': Game.setStance(key, b.dataset.s); break;
+      case 'allytalk': allyPick = null; Game.talkToAlly(key); return;
+      case 'upgrade': Game.buyUpgrade(key, b.dataset.s); break;
       case 'elixir': Game.useElixir(key); break;
       case 'music': toggleMusic(); break;
       case 'copysave': {
