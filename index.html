@@ -34,12 +34,12 @@
   <div id="toasts" aria-live="polite"></div>
   <div id="banner"></div>
   <div id="bossbar" hidden><div class="bn"><b id="bossname"></b><span id="bossph"></span></div><div class="bbar"><i id="bosshp"></i></div></div>
-  <div id="menubtns"><button data-open="talents">Skills <b class="tpbadge" hidden></b><kbd>T</kbd></button><button data-open="party">Party <kbd>P</kbd></button><button data-open="bag">Pack <kbd>I</kbd></button><button data-open="map">Map <kbd>M</kbd></button><button data-open="help">Menu <kbd>Esc</kbd></button></div>
+  <div id="menubtns"><button data-open="talents">Skills <b class="tpbadge" hidden></b><kbd>T</kbd></button><button data-open="party">Party <kbd>P</kbd></button><button data-open="bag">Pack <kbd>I</kbd></button><button data-open="journal">Journal <b class="jbadge" hidden></b><kbd>O</kbd></button><button data-open="map">Map <kbd>M</kbd></button><button data-open="help">Menu <kbd>Esc</kbd></button></div>
   <div id="seedtag"></div>
 </div>
 
 <div id="panel" hidden></div>
-<div id="dialog" hidden role="dialog" aria-live="polite"><canvas id="dlgpor"></canvas><div class="dlgbody"><b id="dlgname"></b><p id="dlgtext"></p><button id="dlgnext">Next</button><small>E, Space or click to continue · Esc to skip</small></div></div>
+<div id="dialog" hidden role="dialog" aria-live="polite"><canvas id="dlgpor"></canvas><div class="dlgbody"><b id="dlgname"></b><p id="dlgtext"></p><div id="dlgchoices" hidden></div><button id="dlgnext">Next</button><small>E, Space or click to continue · Esc to skip</small></div></div>
 
 <div id="title" hidden>
   <div class="tbox">
@@ -71,7 +71,7 @@
     <button data-k="potion" class="t-potion">Draught</button>
     <button data-k="cmd" class="t-cmd">Orders</button>
   </div>
-  <div class="ttop"><button data-k="talents">Skills <b class="tpbadge" hidden></b></button><button data-k="party">Party</button><button data-k="bag">Pack</button><button data-k="map">Map</button><button data-k="pause">Menu</button></div>
+  <div class="ttop"><button data-k="talents">Skills <b class="tpbadge" hidden></b></button><button data-k="party">Party</button><button data-k="bag">Pack</button><button data-k="journal">Journal <b class="jbadge" hidden></b></button><button data-k="map">Map</button><button data-k="pause">Menu</button></div>
 </div>
 
 <script type="module" src="src/main.js"></script>

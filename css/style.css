@@ -255,3 +255,27 @@ body.bossfight #toasts { top: 82px; }
 
 /* ---------- v0.4 ---------- */
 #savecode { width: 100%; margin-top: 8px; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); background: rgba(0, 0, 0, .35); border: 1px solid var(--edge); border-radius: 8px; padding: 8px; resize: vertical; -webkit-user-select: text; user-select: text; }
+
+/* v0.5: dialogue choices, journal */
+#dlgchoices { display: grid; gap: 6px; margin: 4px 0 8px; }
+#dlgchoices[hidden] { display: none; }
+#dlgchoices button { text-align: left; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(242, 193, 78, .45); background: rgba(242, 193, 78, .08); color: var(--ink, #f6efdc); font: inherit; cursor: pointer; }
+#dlgchoices button:hover:not(:disabled), #dlgchoices button:focus-visible { background: rgba(242, 193, 78, .2); }
+#dlgchoices button:disabled { opacity: .45; cursor: not-allowed; }
+#dlgchoices button small { opacity: .75; margin-left: auto; }
+#dlgchoices kbd, #dlgname .role { font-size: 12px; opacity: .8; }
+#dlgname .role { font-weight: 400; margin-left: 6px; color: var(--gold, #f2c14e); }
+.journal .jq { border-left: 3px solid rgba(242, 193, 78, .5); padding: 6px 10px; margin: 6px 0; background: rgba(255, 255, 255, .03); border-radius: 0 8px 8px 0; }
+.journal .jq.main { border-left-color: #f2c14e; }
+.journal .jq.done { opacity: .7; border-left-color: rgba(126, 214, 126, .6); }
+.journal .jq b { display: block; }
+.journal .jq span, .journal .jq small { display: block; color: var(--muted, #b8b0a0); font-size: 14px; }
+.journal .jq em { color: #f2c14e; font-style: normal; }
+.journal .echo { margin: 4px 6px 4px 0; }
+.q.side b::before { content: '◆ '; color: #9fe6ff; font-size: 10px; vertical-align: 2px; }
+.jbadge { background: #9fe6ff; color: #10161e; border-radius: 8px; padding: 0 5px; font-size: 11px; margin-left: 4px; }
+/* narrow touch screens: the menu row sits under the health panel instead of over it (0.4 overlapped) */
+@media (max-width: 600px) {
+  body.touch .ttop { left: 14px; transform: none; top: calc(max(8px, env(safe-area-inset-top)) + 100px); flex-wrap: wrap; max-width: calc(100vw - 180px); }
+  body.touch #toasts { top: 196px; }
+}

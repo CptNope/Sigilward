@@ -87,6 +87,7 @@ export const PROJ = {
   holy:    { spd: 390, r: 7, life: 0.75 },
   feather: { spd: 430, r: 5, life: 0.6 },
   acid:    { spd: 300, r: 9, life: 1.3, poison: true },
+  shadow:  { spd: 340, r: 9, life: 1.2 },
 };
 
 // ---------- Items ----------
@@ -208,29 +209,7 @@ export const bondLevel = (xp) => { let l = 1; for (let i = 1; i < BOND_XP.length
 MOUNTS.gryphon = { name: 'Gryphon', art: 'gryphon', col: '#c99a5a', mane: '#f4efe4', spd: 2.3, price: 0, hp: 180, fly: true, earned: true, role: 'Flies over sea, cliffs and peaks. The fastest way across the wilds.' };
 
 // ---------- v0.2: Story ----------
-export const ELDER = { name: 'Elder Maren', art: 'elder' };
-export const STORY = {
-  intro: [
-    'Ah. Another traveller with dust on their boots. Sit, sit.',
-    'You feel it too, don’t you? The wilds are restless. Beasts that once kept to themselves now come to the walls at night.',
-    'Five Wardens guarded this land since before Hearthmoor had a name. Something has turned them. They no longer guard. They hunt.',
-    'Each Warden carries a sigil. Break the Warden, take the sigil, and its corner of the land will quiet.',
-    'You won’t manage it alone. Buy a mount, hire a sword or two at the inn, befriend a beast. Kin bind tighter than chains.',
-    'I’ve marked where the Wardens were last seen on your map. Come back when you hold all five sigils.',
-  ],
-  progress: (n) => [
-    n === 0 ? 'No sigils yet? The Wardens are marked on your map. Start with whichever is nearest, and take friends.'
-      : `${n} of five sigils. I can feel the land breathing easier already.`,
-    n < 5 ? 'Kharros of the Skyspire is the oldest and the worst. They say only a goat’s hooves can climb to him. Save him for last.' : '',
-  ].filter(Boolean),
-  ending: [
-    'All five. You actually did it.',
-    'Listen. No howling at the walls tonight. Just wind.',
-    'The Wardens weren’t evil. Something fed on them, and you’ve starved it. For now.',
-    'The wilds are yours to roam, traveller. You and your kin. Hearthmoor will always have a fire for you.',
-  ],
-  after: ['The wilds are quiet. Go on, enjoy them. Come back and tell me what you find.'],
-};
+// Story text lives in story.js (v0.5).
 
 // ---------- v0.3: Gathering ----------
 export const MATS = {
@@ -296,3 +275,11 @@ export const DEN_LORDS = {
     patterns: [['slam', 'summon', 'spit'], ['slam', 'spit', 'summon'], ['rain', 'slam', 'summon', 'spit']] },
 };
 QUESTS.push({ id: 'delve', name: 'Into the Deep', desc: 'Break a den, then descend and defeat the Den Lord below.', reward: { gold: 120, xp: 200 } });
+
+// ---------- v0.5: the post-game threat ----------
+// Runs on the Warden brain. Its patterns borrow one move from each Warden it fed on.
+export const HUNGER = {
+  id: 'hunger', name: 'Hollowmaw, the Hunger Beneath', short: 'Hollowmaw', title: 'The Hunger', art: 'hollowmaw', hp: 2000, atk: 22, def: 10, spd: 56, r: 38, size: 1,
+  patterns: [['nova', 'spit', 'roots'], ['roots', 'spit', 'rain', 'summon'], ['charge', 'nova', 'roots', 'rain', 'slam', 'summon']],
+  adds: 'skeleton', proj: 'shadow', col: '#9a6aff',
+};

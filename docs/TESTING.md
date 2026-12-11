@@ -100,6 +100,22 @@ Scenarios that were run:
 | Whistle or fast travel underground | Both refused with a message | 0.4 |
 | Copy a save code, clear storage, load the code | Progress restored | 0.4 |
 | 0.3.1 save in 0.4 | Loads; fingerprint identical | 0.4 |
+| Every side quest, offer to reward | Steps, choices, perks, rewards | 0.5 |
+| Esc at a choice; unaffordable option | Nothing advances or is taken; option disabled | 0.5 |
+| Break a Warden | Echo dialogue opens after the banner; replayable in the Journal | 0.5 |
+| Finished 0.4.0 save in 0.5 | Post-game offered; five echoes in the Journal | 0.5 |
+| Hollowmaw vs Kharros, same bot and build | 64 s vs 47 s; about 1.5× damage taken | 0.5 |
+| Phone viewport, touch | Menu row clears the health panel; Journal button; dialogue choices tappable | 0.5 |
+
+## Story and quests
+
+`npcAlert(id)`, `talkNpc(id)`, `startSide(id)`, `sideCheck()`, `journal()` and `questMarks()` are exported on `window.__Game`, and quest state is on `__G.side`. The 0.5 playtest drives every quest the way a player would:
+
+1. Move the player next to a villager (`G.ents.find(e => e.npc === 'tamsin')`), press E, and read `#dlgtext`.
+2. When `#dlgchoices` is visible, press `Digit1`/`Digit2`, or Esc to back out.
+3. Set counters directly for the slow parts (`G.side.pack.n = 8`, `G.stats.bounties += 3`, fog for exploration), but fight hunt targets and bosses for real.
+
+Checked in 0.5: every quest from offer to reward; decline and re-offer; a hand-in without the items; a choice you can't afford (disabled); Esc at a choice (nothing advances, nothing is taken); save and reload mid-quest; a choice carried into a later quest (the Thorne Brooch); every perk's effect; a Warden echo appearing after the kill; the full post-game from the Elder's hook to stage 3.
 
 ## Balance bot
 
@@ -133,5 +149,7 @@ Run before every PR that changes gameplay, UI or rendering. Check the browser co
 - [ ] Night falls (or set `__G.clock = 0.95`); lights and spawns look right
 - [ ] Phone size (390×844) with `?touch`: buttons work, panels fit
 - [ ] Break a den, descend, and climb back out
+- [ ] Talk to a villager with a **!**, accept, and see the quest in the tracker and Journal (O)
+- [ ] Make a choice in dialogue; check the Journal records it
 - [ ] Menu → *Copy save code*, then *Load from code* restores it
 - [ ] Reload and **Continue**: progress intact

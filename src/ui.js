@@ -1,7 +1,8 @@
 // HUD, panels, minimap, world map, title and touch controls (DOM overlay on top of the canvas).
 import { G } from './state.js';
 import { TILE, WW, WH } from './config.js';
-import { B, BIOME, MOUNTS, ALLIES, BEASTS, QUESTS, RAR, itemStats, TALENTS, CAP_COST, ALLY_SKILLS, PET_SKILLS, BOND_XP, bondLevel, MATS, ELIXIRS, RECIPES, REFORGE_MAX, reforgeCost, BOUNTY_MAX, WEATHER } from './data.js';
+import { B, BIOME, MOUNTS, ALLIES, BEASTS, QUESTS, RAR, itemStats, TALENTS, CAP_COST, ALLY_SKILLS, PET_SKILLS, BOND_XP, bondLevel, MATS, ELIXIRS, RECIPES, REFORGE_MAX, BOUNTY_MAX, WEATHER } from './data.js';
+import { ECHOES } from './story.js';
 import { esc, fmtTime, shade } from './util.js';
 import * as Game from './game.js';
 import { isNight } from './render.js';
@@ -100,11 +101,18 @@ export function updateHUD(dt) {
   const pr = $('#prompt');
   if (G.prompt && G.mode === 'play') { pr.innerHTML = `<kbd>E</kbd>${esc(G.prompt.label)}`; pr.hidden = false; } else pr.hidden = true;
   // quests
-  const mq = Game.mainQuest();
-  const bq = G.bounties.slice(0, 2);
-  const qs = QUESTS.filter((q) => !G.quests[q.id].done).slice(0, Math.max(0, (mq ? 2 : 3) - bq.length));
-  $('#quests').innerHTML = (mq ? `<div class="q main"><b>${esc(mq.name)}</b><span>${esc(mq.desc)}${mq.goal ? ` <em>${mq.n}/${mq.goal}</em>` : ''}</span></div>` : '')
-    + bq.map((b) => `<div class="q bounty"><b>${esc(b.title)}</b><span>${b.goal > 1 ? `<em>${b.n}/${b.goal}</em>` : b.type === 'den' || b.type === 'mark' ? 'Marked on your map' : ''}</span></div>`).join('') + (qs.length || bq.length ? qs.map((q) => { const g = Game.questGoal(q), n = Math.min(g, G.quests[q.id].n); return `<div class="q"><b>${esc(q.name)}</b><span>${esc(q.desc)}${g > 1 ? ` <em>${n}/${g}</em>` : ''}</span></div>`; }).join('') : (mq ? '' : '<div class="q"><b>Free roam</b><span>Every quest done. The wilds are yours.</span></div>'));
+  // tracker: main quest, then side quests you touched most recently, bounties, starter quests; three rows at most
+  if (G.t - (hud.jT || -9) > 0.5) { hud.jT = G.t; hud.j = Game.journal(); }
+  const mq = Game.mainQuest(), rows = [];
+  const prog = (pr) => (pr && pr.goal > 1 ? ` <em>${Math.min(pr.n, pr.goal)}${pr.pct ? '%' : ''}/${pr.goal}${pr.pct ? '%' : ''}</em>` : '');
+  if (mq) rows.push(`<div class="q main"><b>${esc(mq.name)}</b><span>${esc(mq.desc)}${mq.goal ? ` <em>${mq.n}/${mq.goal}</em>` : ''}</span></div>`);
+  const act = hud.j.filter((r) => r.state === 'active').sort((a, b) => (b.main - a.main) || b.t - a.t);
+  for (const r of act.slice(0, 2)) rows.push(`<div class="q side${r.main ? ' main' : ''}"><b>${esc(r.name)}</b><span>${esc(r.desc)}${prog(r.prog)}</span></div>`);
+  for (const b of G.bounties.slice(0, 2)) rows.push(`<div class="q bounty"><b>${esc(b.title)}</b><span>${b.goal > 1 ? `<em>${b.n}/${b.goal}</em>` : b.type === 'den' || b.type === 'mark' ? 'Marked on your map' : ''}</span></div>`);
+  for (const q of QUESTS.filter((x) => !G.quests[x.id].done)) { const g = Game.questGoal(q), n = Math.min(g, G.quests[q.id].n); rows.push(`<div class="q"><b>${esc(q.name)}</b><span>${esc(q.desc)}${g > 1 ? ` <em>${n}/${g}</em>` : ''}</span></div>`); }
+  $('#quests').innerHTML = rows.length ? rows.slice(0, 3).join('') : '<div class="q"><b>Free roam</b><span>Every quest done. The wilds are yours.</span></div>';
+  const ready = hud.j.filter((r) => r.state === 'active' && r.ready).length;
+  for (const el of document.querySelectorAll('.jbadge')) { el.textContent = ready; el.hidden = !ready; }
   // clock & region
   const rn = Game.regionName();
   const wx = G.weather && G.weather.k > 0.4 && G.weather.type !== 'clear' ? ` · ${WEATHER[G.weather.type].name}` : '';
@@ -132,6 +140,7 @@ function drawMinimap() {
   for (const ex of G.world.exits || []) { const [x, y] = to(ex.x, ex.y); c.fillStyle = '#fff3c0'; c.fillRect(x - 3, y - 3, 6, 6); }
   for (const w of G.world.wardens || []) if (!G.wardensDown.has(w.id) && (G.story.stage >= 1 || G.fog[w.ty * WW + w.tx])) { const [x, y] = to(w.x, w.y); c.fillStyle = '#ff5a8a'; c.beginPath(); c.moveTo(x, y - 5); c.lineTo(x + 5, y + 4); c.lineTo(x - 5, y + 4); c.closePath(); c.fill(); }
   for (const s of G.world.shrines) if (G.seenShrines.has(s.id)) { const [x, y] = to(s.x, s.y); c.fillStyle = G.shrines.has(s.id) ? '#7fe8ff' : '#6a7c8a'; c.fillRect(x - 2, y - 2, 4, 4); }
+  if (!G.world.isDungeon) for (const m of Game.questMarks()) { const [x, y] = to(m.x, m.y); c.fillStyle = m.col; c.beginPath(); c.moveTo(x, y - 5); c.lineTo(x + 4, y); c.lineTo(x, y + 5); c.lineTo(x - 4, y); c.closePath(); c.fill(); c.strokeStyle = '#10161e'; c.lineWidth = 1; c.stroke(); }
   for (const e of G.ents) {
     if (e.kind === 'enemy' || e.kind === 'ally' || e.kind === 'pet' || e.kind === 'mount') {
       const [x, y] = to(e.x, e.y); c.fillStyle = e.kind === 'enemy' ? '#ff6a5a' : e.kind === 'mount' ? '#f0d08a' : '#8fd0ff'; c.fillRect(x - 1.5, y - 1.5, 3, 3);
@@ -145,6 +154,7 @@ function drawMinimap() {
 }
 
 // ---------------- Panels ----------------
+const hud = { j: [], jT: -9 };
 export function openPanel(kind, ctx) {
   G.panel = kind; panelCtx = ctx || null;
   $('#panel').hidden = false;
@@ -213,11 +223,11 @@ function renderPanel() {
       const tabs = `<div class="tabs">${[['trade', 'Buy & sell'], ['alchemy', 'Alchemy'], ['forge', 'Reforge']].map(([k, n]) => `<button data-a="tab" data-k="${k}" class="${marketTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
       const matsLine = `<p class="mats">${Object.entries(MATS).map(([k, m]) => `<span style="--mc:${m.col}"><i></i>${m.name} <b>${p.mats[k] || 0}</b></span>`).join('')}</p>`;
       if (marketTab === 'alchemy') {
-        body = tabs + matsLine + `<div class="cards">${RECIPES.map((r) => `<div class="card"><div><b>${r.name}</b><small>${Object.entries(r.needs).map(([k, n]) => `${n} ${MATS[k].name}`).join(' + ')}</small><span>${r.desc}</span></div><button data-a="brew" data-k="${r.id}" ${Game.canBrew(r) ? '' : 'disabled'}>Brew</button></div>`).join('')}</div><p class="muted">Herbs and ore grow wild: look for glinting plants and veins and press E. They regrow after two days.</p>`;
+        body = tabs + matsLine + `<div class="cards">${RECIPES.map((r) => `<div class="card"><div><b>${r.name}</b><small>${Object.entries(Game.recipeNeeds(r)).map(([k, n]) => `${n} ${MATS[k].name}`).join(' + ')}</small><span>${r.desc}</span></div><button data-a="brew" data-k="${r.id}" ${Game.canBrew(r) ? '' : 'disabled'}>Brew</button></div>`).join('')}</div><p class="muted">Herbs and ore grow wild: look for glinting plants and veins and press E. They regrow after two days.</p>`;
         break;
       }
       if (marketTab === 'forge') {
-        body = tabs + matsLine + ['weapon', 'armor', 'charm'].map((sl) => { const it = p.gear[sl]; if (!it) return `<div class="item empty"><div><b>No ${sl} equipped</b></div></div>`; const c = reforgeCost(it), max = (it.plus || 0) >= REFORGE_MAX; return itemCard(it, max ? '<span class="tag">Fully reforged</span>' : `<button data-a="reforge" data-k="${sl}" ${(p.mats.ironore || 0) >= c.ore && p.gold >= c.gold ? '' : 'disabled'}>Reforge ${c.ore} ore + ${money(c.gold)}</button>`, `<em>Each reforge adds about 12% to every stat, up to +${REFORGE_MAX}.</em>`); }).join('');
+        body = tabs + matsLine + ['weapon', 'armor', 'charm'].map((sl) => { const it = p.gear[sl]; if (!it) return `<div class="item empty"><div><b>No ${sl} equipped</b></div></div>`; const c = Game.forgeCost(it), max = (it.plus || 0) >= REFORGE_MAX; return itemCard(it, max ? '<span class="tag">Fully reforged</span>' : `<button data-a="reforge" data-k="${sl}" ${(p.mats.ironore || 0) >= c.ore && p.gold >= c.gold ? '' : 'disabled'}>Reforge ${c.ore} ore + ${money(c.gold)}</button>`, `<em>Each reforge adds about 12% to every stat, up to +${REFORGE_MAX}.</em>`); }).join('');
         break;
       }
       body = tabs + `<div class="row"><button data-a="buy" data-k="potion">Healing Draught ${money(25)}</button><button data-a="buy" data-k="treat">Treat ${money(15)}</button><span class="muted">Draughts: ${p.potions} · Treats: ${p.treats} · Gold: ${money(p.gold)}</span></div>
@@ -237,7 +247,7 @@ function renderPanel() {
       title = G.scene === 'dungeon' ? G.world.name : 'Map of the Wilds'; sub = G.scene === 'dungeon' ? 'Find the Den Lord. The way you came in is marked in gold.' : 'Click a village or awakened shrine to travel there';
       const LG = (c, n, round) => `<span><i style="background:${c}${round ? ';border-radius:50%' : ''}"></i>${n}</span>`;
       const legend = G.scene === 'dungeon' ? LG('#fff3c0', 'Way up') + LG('#c792ff', 'Hoard') + LG('#fff', 'You')
-        : LG('#f2c14e', 'Village') + LG('#7fe8ff', 'Shrine') + LG('#e5483f', 'Den', true) + LG('#ff5a8a', 'Warden') + LG('#c99aff', 'Depths') + '<span><i style="border:2px solid #f2c14e;border-radius:50%;background:none"></i>Bounty</span>' + LG('#c792ff', 'Rare chest') + LG('#fff', 'You');
+        : LG('#f2c14e', 'Village') + LG('#7fe8ff', 'Shrine') + LG('#e5483f', 'Den', true) + LG('#ff5a8a', 'Warden') + LG('#c99aff', 'Depths') + '<span><i style="border:2px solid #f2c14e;border-radius:50%;background:none"></i>Bounty</span>' + LG('#c792ff', 'Rare chest') + LG('#9fe6ff', 'Quest') + LG('#fff', 'You');
       body = `<div class="mapwrap"><canvas id="bigmap"></canvas></div><div class="legend">${legend}<span id="maptip" class="muted"></span></div>`;
       break;
     }
@@ -250,10 +260,27 @@ function renderPanel() {
       }).join('')}</section>`).join('')}</div><div class="row"><button data-a="respec">Reset skills (${50 * p.lv}g)</button><span class="muted">Points come from each level and each Warden you break.</span></div>`;
       break;
     }
+    case 'journal': {
+      title = 'Journal'; const J = Game.journal(), mq = Game.mainQuest();
+      const done = J.filter((r) => r.state === 'done'), act = J.filter((r) => r.state === 'active').sort((a, b) => (b.main - a.main) || b.t - a.t), open = J.filter((r) => r.state === 'open');
+      sub = `${done.length} of ${J.length} tales told`;
+      const pr = (p) => (p && p.goal > 1 ? ` <em>${Math.min(p.n, p.goal)}${p.pct ? '%' : ''} / ${p.goal}${p.pct ? '%' : ''}</em>` : '');
+      const row = (r, extra = '') => `<div class="jq${r.main ? ' main' : ''}${r.state === 'done' ? ' done' : ''}"><b>${esc(r.name)}</b><small>${esc(r.giver)}${r.role ? `, ${esc(r.role)}` : ''}${r.village ? ` · ${esc(r.village)}` : ''}</small>${extra}</div>`;
+      const story = mq ? `<div class="jq main"><b>${esc(mq.name)}</b><span>${esc(mq.desc)}${mq.goal ? ` <em>${mq.n} / ${mq.goal}</em>` : ''}</span></div>` : '';
+      const echoes = [...G.lore].filter((id) => ECHOES[id]).map((id) => `<button class="echo" data-a="echo" data-k="${id}">${esc(ECHOES[id].who)}</button>`).join('');
+      const starters = QUESTS.map((q) => `<div class="jq${G.quests[q.id].done ? ' done' : ''}"><b>${G.quests[q.id].done ? '✓ ' : ''}${esc(q.name)}</b><span>${esc(q.desc)}</span></div>`).join('');
+      body = `<div class="cols journal"><section><h3>Story</h3>${story || '<p class="muted">The wilds are quiet.</p>'}
+        <h3>In progress</h3>${act.length ? act.map((r) => row(r, `<span>${esc(r.desc)}${pr(r.prog)}${r.ready ? ' <em>Ready to hand in</em>' : ''}</span>`)).join('') : '<p class="muted">Nothing yet. Villagers with a gold <b>!</b> over their heads have work for you.</p>'}
+        <h3>Someone needs help</h3>${open.length ? open.map((r) => row(r)).join('') : '<p class="muted">No one you’ve met is asking. Discover more villages.</p>'}</section>
+        <section><h3>Completed</h3>${done.length ? done.map((r) => row(r, r.choice ? `<span>You chose: ${esc(r.choice)}</span>` : '')).join('') : '<p class="muted">No tales yet.</p>'}
+        <h3>Echoes</h3>${echoes ? `<p>${echoes}</p><p class="muted">The last words of what you’ve broken. Click to hear them again.</p>` : '<p class="muted">Break a Warden and listen.</p>'}
+        <h3>First steps</h3>${starters}</section></div>`;
+      break;
+    }
     case 'help': {
       title = 'Paused'; sub = 'How to play';
       body = `<div class="cols"><section><h3>Controls</h3><dl class="keys">
-      <dt>WASD / arrows</dt><dd>Move</dd><dt>Mouse</dt><dd>Aim</dd><dt>J / left click</dt><dd>Slash (three-hit combo)</dd><dt>K / right click</dt><dd>Firebolt, 10 mana</dd><dt>Q</dt><dd>Whirlwind, 20 mana</dd><dt>Space</dt><dd>Roll (on a mount: gallop and trample)</dd><dt>F</dt><dd>Healing Draught</dd><dt>R</dt><dd>Mount, dismount, or whistle your mount</dd><dt>E</dt><dd>Interact, revive, tame</dd><dt>1 2 3</dt><dd>Party: follow, engage, hold</dd><dt>I · P · T · M</dt><dd>Pack · Party · Skills · Map</dd><dt>Wheel / + −</dt><dd>Zoom</dd><dt>N · B</dt><dd>All sound · music on/off</dd><dt>Gamepad</dt><dd>Supported</dd></dl></section>
+      <dt>WASD / arrows</dt><dd>Move</dd><dt>Mouse</dt><dd>Aim</dd><dt>J / left click</dt><dd>Slash (three-hit combo)</dd><dt>K / right click</dt><dd>Firebolt, 10 mana</dd><dt>Q</dt><dd>Whirlwind, 20 mana</dd><dt>Space</dt><dd>Roll (on a mount: gallop and trample)</dd><dt>F</dt><dd>Healing Draught</dd><dt>R</dt><dd>Mount, dismount, or whistle your mount</dd><dt>E</dt><dd>Interact, revive, tame</dd><dt>1 2 3</dt><dd>Party: follow, engage, hold</dd><dt>I · P · T · O · M</dt><dd>Pack · Party · Skills · Journal · Map</dd><dt>Wheel / + −</dt><dd>Zoom</dd><dt>N · B</dt><dd>All sound · music on/off</dd><dt>Gamepad</dt><dd>Supported</dd></dl></section>
       <section><h3>The journey</h3><p>Buy a horse at the stable, hire companions at the inn and tame a wild beast as a pet. They all fight beside you, and your companions ride with you whenever you are mounted.</p><p>Red flashes on the ground mean an attack is coming. Roll through it.</p><p>A Craghorn goat climbs the Skyspire Peaks. A Shellback swims the open sea. Both lead to rare chests.</p>
       <h3>Backup</h3><p class="muted">Your journey lives in this browser. Copy a save code to keep it safe or move it to another device.</p>
       <div class="row"><button data-a="copysave">Copy save code</button><button data-a="loadsave">Load from code</button></div>
@@ -316,6 +343,11 @@ function drawBigMap() {
     c.beginPath(); c.arc(x, y, 8, 0, 7); c.moveTo(x - 12, y); c.lineTo(x + 12, y); c.moveTo(x, y - 12); c.lineTo(x, y + 12); c.stroke();
     if (b.type === 'mark') lbl(b.name, x, y - 14);
   }
+  if (!W.isDungeon) for (const m of Game.questMarks()) {
+    const x = m.x * k, y = m.y * k; c.fillStyle = m.col; c.strokeStyle = '#10161e'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(x, y - 9); c.lineTo(x + 7, y); c.lineTo(x, y + 9); c.lineTo(x - 7, y); c.closePath(); c.fill(); c.stroke();
+    if (m.label) lbl(m.label, x, y - 13);
+  }
   for (const v of W.villages) if (G.villages.has(v.id)) {
     c.fillStyle = '#f2c14e'; c.fillRect(v.x * k - 5, v.y * k - 5, 10, 10); c.strokeStyle = '#3a2a10'; c.lineWidth = 1.5; c.strokeRect(v.x * k - 5, v.y * k - 5, 10, 10);
     lbl(v.name, v.x * k, v.y * k - 9); mapPts.push({ x: v.x * k, y: v.y * k, tx: v.x, ty: v.y + 3 * TILE, name: v.name });
@@ -353,6 +385,7 @@ export function initPanels() {
       case 'tab': marketTab = key; break;
       case 'brew': Game.brew(key); break;
       case 'reforge': Game.reforge(key); break;
+      case 'echo': Game.replayEcho(key); return;
       case 'elixir': Game.useElixir(key); break;
       case 'music': toggleMusic(); break;
       case 'copysave': {
@@ -388,8 +421,10 @@ export function handleMenuKeys(Input) {
   if (G.mode === 'title') return;
   if (G.panel === 'dead') return;
   if (G.panel === 'dialog') {
-    if (Input.pressed('interact') || Input.pressed('roll') || Input.pressed('attack')) advanceDialog();
-    else if (Input.pressed('pause')) { while (dlg) advanceDialog(); }
+    if (Input.pressed('cmd1')) chooseDialog(0); else if (Input.pressed('cmd2')) chooseDialog(1); else if (Input.pressed('cmd3')) chooseDialog(2);
+    else if (Input.pressed('interact') || Input.pressed('roll') || Input.pressed('attack')) advanceDialog();
+    else if (Input.pressed('pause')) skipDialog();
+    if (G.panel !== 'dialog') Input.endFrame(); // the key that closed it must not also talk, swing or roll
     return;
   }
   const toggle = (k) => { if (G.panel === k) closePanel(); else { openPanel(k); sfx('ui'); } };
@@ -399,32 +434,63 @@ export function handleMenuKeys(Input) {
   else if (Input.pressed('help')) toggle('help');
   else if (Input.pressed('party')) toggle('party');
   else if (Input.pressed('talents')) toggle('talents');
+  else if (Input.pressed('journal')) toggle('journal');
   if (Input.pressed('music')) toast(toggleMusic() ? 'Music on' : 'Music off');
 }
 
 // ---------------- Dialogue ----------------
+// lines: strings, or { text, choices: [{ label, value, disabled, note, reply: [lines] }] }.
+// onEnd(result): result.choice is the picked value; result.cancelled is true if Esc left a choice unmade.
 let dlg = null;
 export function openDialog(lines, who, onEnd) {
-  dlg = { lines: lines.slice(), i: 0, who, onEnd };
+  dlg = { lines: lines.slice(), i: 0, who, onEnd, choice: null };
   G.panel = 'dialog';
   const el = $('#dialog'); el.hidden = false;
   portrait($('#dlgpor'), who.art);
-  $('#dlgname').textContent = who.name;
+  $('#dlgname').innerHTML = esc(who.name) + (who.role ? ` <small class="role">${esc(who.role)}</small>` : '');
   showLine();
 }
+export const dialogOpen = () => !!dlg;
+function curLine() { const l = dlg.lines[dlg.i]; return typeof l === 'string' ? { text: l } : l; }
 function showLine() {
-  const el = $('#dlgtext'); el.textContent = dlg.lines[dlg.i];
-  $('#dlgnext').textContent = dlg.i < dlg.lines.length - 1 ? 'Next' : 'Farewell';
+  const l = curLine(), box = $('#dlgchoices');
+  $('#dlgtext').textContent = l.text;
+  if (l.choices) {
+    box.innerHTML = l.choices.map((c, k) => `<button data-k="${k}" ${c.disabled ? 'disabled' : ''}><kbd>${k + 1}</kbd>${esc(c.label)}${c.note ? ` <small>${esc(c.note)}</small>` : ''}</button>`).join('');
+    box.hidden = false; $('#dlgnext').hidden = true;
+  } else {
+    box.hidden = true; box.innerHTML = '';
+    $('#dlgnext').hidden = false;
+    $('#dlgnext').textContent = dlg.i < dlg.lines.length - 1 ? 'Next' : 'Farewell';
+  }
   sfx('ui');
 }
-export function advanceDialog() {
+export function chooseDialog(k) {
   if (!dlg) return;
+  const l = curLine(); if (!l.choices) return;
+  const c = l.choices[k]; if (!c || c.disabled) { if (c) sfx('deny'); return; }
+  dlg.choice = c.value;
+  dlg.lines.splice(dlg.i + 1, 0, ...(c.reply || []));
+  advanceDialog(true);
+}
+export function advanceDialog(fromChoice = false) {
+  if (!dlg) return;
+  if (!fromChoice && curLine().choices) return; // must pick
   dlg.i++;
   if (dlg.i < dlg.lines.length) { showLine(); return; }
-  const end = dlg.onEnd; dlg = null;
+  endDialog(false);
+}
+function endDialog(cancelled) {
+  const end = dlg.onEnd, choice = dlg.choice; dlg = null;
   $('#dialog').hidden = true; G.panel = null;
-  if (end) end();
+  if (end) end({ choice, cancelled });
+}
+// Esc: skip to the end, but stop at an unanswered choice and count that as "not now".
+export function skipDialog() {
+  if (!dlg) return;
+  while (dlg && !curLine().choices && dlg.i < dlg.lines.length - 1) dlg.i++;
+  if (curLine().choices) endDialog(true); else endDialog(false);
 }
 export function initDialog() {
-  $('#dialog').addEventListener('click', () => advanceDialog());
+  $('#dialog').addEventListener('click', (ev) => { const b = ev.target.closest('#dlgchoices button'); if (b) { ev.stopPropagation(); chooseDialog(+b.dataset.k); return; } advanceDialog(); });
 }

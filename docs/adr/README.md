@@ -21,6 +21,8 @@ ADRs capture *why* the code is the way it is: the context at the time, the optio
 | [0013](0013-rename-to-sigilward.md) | Rename the game from Kinbound to Sigilward | Accepted | 0.3.1 |
 | [0014](0014-branch-pr-and-pages-from-main.md) | Work in branches and PRs; deploy GitHub Pages from `main` | Accepted | 0.3.1 |
 | [0015](0015-dungeon-scene-swap.md) | Run dungeons as a swapped-in world, not a second engine | Accepted | 0.4.0 |
+| [0016](0016-data-driven-side-quests.md) | Write side quests as data with a fixed set of step types | Accepted | 0.5.0 |
+| [0017](0017-story-before-sprites.md) | Ship the story milestone before the sprite pass | Accepted | 0.5.0 |
 
 ## How the decisions connect
 
@@ -40,6 +42,10 @@ flowchart TD
   A1 --> A12[0012 WebAudio]
   A3 --> A15[0015 Dungeon scene swap]
   A6 --> A15
+  A3 --> A16[0016 Data-driven quests]
+  A7 --> A16
+  A1 --> A16
+  A4 --> A17[0017 Story before sprites]
 ```
 
 ## Proposed
@@ -48,9 +54,10 @@ Decisions we expect to need soon:
 
 | Topic | Trigger |
 | --- | --- |
-| Story data format | 0.6: dialogue trees and quest chains outside `game.js` |
 | Generator versioning | If a world-shape change is ever unavoidable ([ADR-0006](0006-separate-rng-streams.md)) |
 | Automated tests in CI | Before content lock |
+| Art direction for First Light | 0.6: see the roadmap's decision table ([ADR-0017](0017-story-before-sprites.md)) |
+| Settings storage | 0.9: key remapping and accessibility options need a second localStorage key |
 | A formal `Scene` interface | When a third scene type (interiors, sky) arrives ([ADR-0015](0015-dungeon-scene-swap.md)) |
 
 ## Writing a new ADR

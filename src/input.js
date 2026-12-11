@@ -11,7 +11,7 @@ const KEYMAP = {
   interact: ['KeyE', 'T_use', 'Pad3'],
   potion: ['KeyF', 'T_potion', 'Pad6'],
   cmd1: ['Digit1', 'Pad12'], cmd2: ['Digit2', 'Pad15'], cmd3: ['Digit3', 'Pad13'], cmdCycle: ['T_cmd', 'Pad14'],
-  map: ['KeyM', 'T_map', 'Pad8'], bag: ['KeyI', 'Tab', 'T_bag', 'Pad9'], party: ['KeyP', 'T_party'], talents: ['KeyT', 'T_talents'],
+  map: ['KeyM', 'T_map', 'Pad8'], bag: ['KeyI', 'Tab', 'T_bag', 'Pad9'], party: ['KeyP', 'T_party'], talents: ['KeyT', 'T_talents'], journal: ['KeyO', 'T_journal'],
   pause: ['Escape', 'T_pause'], help: ['KeyH'], mute: ['KeyN'], music: ['KeyB'],
   zoomIn: ['Equal', 'NumpadAdd'], zoomOut: ['Minus', 'NumpadSubtract'],
 };

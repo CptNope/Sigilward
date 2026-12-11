@@ -241,6 +241,7 @@ export function genWorld(seed) {
   W.reach = reach1;
   placeWardens(W, seed, farFromVillages, spaced, start);
   placeNodes(W, seed);
+  placeLair(W, seed, farFromVillages, start);
   return W;
 }
 
@@ -269,6 +270,34 @@ function placeWardens(W, seed, farFromVillages, spaced, start) {
     }
     W.wardens.push({ id: wd.id, def: wd, tx: spot.x, ty: spot.y, x: (spot.x + 0.5) * TILE, y: (spot.y + 0.5) * TILE });
   }
+}
+
+// ---------- Hollowmaw's lair (v0.5) ----------
+// Own stream and no edits to the map: it looks for a spot that is already clear.
+function placeLair(W, seed, farFromVillages, start) {
+  const R = rng(seed * 43 + 17), { biome, prop, zone, road, reach } = W;
+  const clearAround = (x, y, r) => { for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) { if (!inB(xx, yy)) return false; const i = idx(xx, yy); if (prop[i] || zone[i] || biome[i] === B.DEEP || biome[i] === B.SHALLOW || biome[i] === B.PEAK) return false; } return true; };
+  W.lair = null;
+  for (let pass = 0; pass < 3 && !W.lair; pass++) {
+    const minStart = [90, 70, 50][pass], r = [5, 4, 3][pass];
+    for (let tries = 0; tries < 8000; tries++) {
+      const x = 12 + Math.floor(R() * (WW - 24)), y = 12 + Math.floor(R() * (WH - 24)), i = idx(x, y);
+      if (!reach[i] || road[i] || Math.hypot(x - start.x, y - start.y) < minStart) continue;
+      if (!farFromVillages(x, y, 36) || (W.wardens || []).some((w) => Math.hypot(w.tx - x, w.ty - y) < 42)) continue;
+      if (W.dens.some((d) => Math.hypot(d.tx - x, d.ty - y) < 10) || !clearAround(x, y, r)) continue;
+      W.lair = { tx: x, ty: y, x: (x + 0.5) * TILE, y: (y + 0.5) * TILE }; break;
+    }
+  }
+  if (W.lair) return;
+  // Crowded or watery seeds: take the reachable open tile farthest from every village.
+  let best = null, bs = -1;
+  for (let tries = 0; tries < 6000; tries++) {
+    const x = 8 + Math.floor(R() * (WW - 16)), y = 8 + Math.floor(R() * (WH - 16)), i = idx(x, y);
+    if (!reach[i] || road[i] || zone[i] || prop[i] || biome[i] === B.PEAK) continue;
+    const score = Math.min(...W.villages.map((v) => Math.hypot(v.tx - x, v.ty - y)));
+    if (score > bs) { bs = score; best = { x, y }; }
+  }
+  if (best) W.lair = { tx: best.x, ty: best.y, x: (best.x + 0.5) * TILE, y: (best.y + 0.5) * TILE };
 }
 
 // ---------- Gathering nodes (v0.3) ----------

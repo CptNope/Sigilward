@@ -60,6 +60,8 @@ const HUM = {
   villager3: { skin: '#a8754f', tunic: '#a0477a', pants: '#3a3030', hair: '#e8e2d6', weapon: null },
   elder: { skin: '#e8c4a0', tunic: '#5f4a8a', trim: '#d6a63a', pants: '#5f4a8a', boots: '#3a2a20', hair: '#efece6', weapon: 'staff', orb: '#9ad4ff', robe: true, belt: '#d6a63a' },
 };
+// v0.5: named villagers register their looks from story.js as 'npc_<id>'
+export function addLooks(list) { for (const n of list) HUM['npc_' + n.id] = n.look; }
 
 function weapon(ctx, e, o, H) {
   const sh = { x: 3, y: -20 + H };
@@ -381,8 +383,42 @@ function titan(ctx, e) {
   if (e.wind > 0 && Math.floor(t * 20) % 2) { line(ctx, 30, -60 + arm, 38, -80, 1.5, '#fff'); line(ctx, -30, -60 + arm, -40, -76, 1.5, '#fff'); }
 }
 
+// ---------------- Hollowmaw (v0.5 post-game) ----------------
+const SIGIL_COLS = ['#7fd05a', '#e0b050', '#9fdcff', '#8aa04a', '#c8d4ff'];
+function hollowmaw(ctx, e) {
+  const t = e.animT || 0, hov = -22 + Math.sin(t * 1.6) * 4, open = e.wind > 0 ? 1 : 0.35 + Math.sin(t * 2.3) * 0.1;
+  // tendrils
+  for (let k = 0; k < 7; k++) {
+    const x0 = -26 + k * 8.5, sw = Math.sin(t * 2.4 + k * 1.3) * 6;
+    ctx.beginPath(); ctx.moveTo(x0, hov - 6); ctx.quadraticCurveTo(x0 + sw, hov + 14, x0 - sw * 0.6, 0 - (k % 2) * 3);
+    ctx.lineWidth = 5 - (k % 3); ctx.lineCap = 'round'; ctx.strokeStyle = C(k % 2 ? '#2a1c3a' : '#3a2650'); ctx.stroke();
+  }
+  ctx.save(); ctx.translate(0, hov);
+  // body
+  ell(ctx, 0, -40, 38, 42, C('#241830')); ell(ctx, -4, -46, 30, 32, C('#33224a'));
+  for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(0, -36, 18 + k * 4.5, Math.PI * 1.15, Math.PI * 1.85); ctx.lineWidth = 1.6; ctx.strokeStyle = C('rgba(160,120,220,.35)'); ctx.stroke(); }
+  // maw
+  const mh = 10 + open * 16;
+  ell(ctx, 4, -30, 20, mh, C('#0c0610'));
+  for (let k = 0; k < 7; k++) {
+    const tx = -12 + k * 5.5;
+    poly(ctx, [tx, -30 - mh + 2, tx + 2.6, -30 - mh + 9, tx + 5, -30 - mh + 2], C('#e8dcf0'));
+    poly(ctx, [tx, -30 + mh - 2, tx + 2.6, -30 + mh - 9, tx + 5, -30 + mh - 2], C('#d8cce4'));
+  }
+  if (e.wind > 0) circ(ctx, 4, -30, 6 + Math.sin(t * 30) * 2, C('#b080ff'));
+  // eyes
+  for (const [ex, ey, r] of [[-18, -62, 3.4], [-4, -70, 4.2], [12, -66, 3.2], [22, -54, 2.4]]) { circ(ctx, ex, ey, r + 2.5, C('rgba(176,128,255,.35)')); circ(ctx, ex, ey, r, C('#d8b8ff')); circ(ctx, ex + 0.6, ey, r * 0.4, C('#1a0a24')); }
+  // the five stolen sigils, orbiting (one dims per phase)
+  for (let k = 0; k < 5; k++) {
+    const a = t * 0.9 + (k * TAU) / 5, x = Math.cos(a) * 50, y = -40 + Math.sin(a) * 14, lit = k >= (e.phase || 0);
+    circ(ctx, x, y, lit ? 7 : 4, C(lit ? SIGIL_COLS[k] + '55' : 'rgba(80,70,90,.4)'));
+    poly(ctx, [x, y - 5, x + 3.5, y, x, y + 5, x - 3.5, y], C(lit ? SIGIL_COLS[k] : '#5a5064'));
+  }
+  ctx.restore();
+}
+
 // ---------------- Entity dispatcher ----------------
-const ENTITY_H = { treant: 104, wyrm: 80, matriarch: 92, hydra: 74, titan: 100, gryphon: 36, slime: 22, owl: 34, imp: 34, golem: 52, lurker: 26, scorpion: 22, turtle: 22, horse: 34, goat: 30, boar: 22, wolf: 24, lynx: 24, den: 40 };
+const ENTITY_H = { hollowmaw: 112, treant: 104, wyrm: 80, matriarch: 92, hydra: 74, titan: 100, gryphon: 36, slime: 22, owl: 34, imp: 34, golem: 52, lurker: 26, scorpion: 22, turtle: 22, horse: 34, goat: 30, boar: 22, wolf: 24, lynx: 24, den: 40 };
 export const entityHeight = (e) => (e.riding ? 50 : ENTITY_H[e.art] || 38) * (e.size || 1);
 
 const MOUNT_LOOK = { horse: ['#8a5a3b', '#2b1d14'], goat: ['#ddd6c6', '#6a6156'], turtle: ['#5f8f5a', '#8a6b3e'], gryphon: ['#c99a5a', '#f4efe4'] };
@@ -422,6 +458,7 @@ export function drawEntity(ctx, e, x, y, s) {
     case 'matriarch': matriarch(ctx, e); break;
     case 'hydra': hydra(ctx, e); break;
     case 'titan': titan(ctx, e); break;
+    case 'hollowmaw': hollowmaw(ctx, e); break;
     case 'slime': slime(ctx, e, e.col || '#7bd389'); break;
     case 'owl': owl(ctx, e, e.col || '#a58463'); break;
     case 'imp': imp(ctx, e); break;
@@ -441,8 +478,12 @@ export function drawEntity(ctx, e, x, y, s) {
 export function drawOverhead(ctx, e, x, y, s, t) {
   const top = y - entityHeight(e) * s - 8 * s;
   if (e.alert) {
-    const by = top - 6 * s + Math.sin(t * 4) * 3 * s;
-    ctx.font = `900 ${Math.round(20 * s)}px "Alegreya SC", serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3 * s; ctx.strokeStyle = '#3a2a10'; ctx.strokeText('!', x, by); ctx.fillStyle = '#f2c14e'; ctx.fillText('!', x, by);
+    const by = top - (e.showName ? 14 : 6) * s + Math.sin(t * 4) * 3 * s, g = e.alert === '?' ? '?' : '!';
+    ctx.font = `900 ${Math.round(20 * s)}px "Alegreya SC", serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3 * s; ctx.strokeStyle = '#3a2a10'; ctx.strokeText(g, x, by); ctx.fillStyle = g === '?' ? '#9fe6ff' : '#f2c14e'; ctx.fillText(g, x, by);
+  }
+  if (e.showName) {
+    ctx.font = `600 ${Math.round(10 * s)}px "Alegreya Sans", sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3 * s; ctx.strokeStyle = 'rgba(16,22,30,.8)';
+    ctx.strokeText(e.name, x, top + 2 * s); ctx.fillStyle = '#f6efdc'; ctx.fillText(e.name, x, top + 2 * s);
   }
   if (e.stunT > 0) for (let k = 0; k < 3; k++) { const a = t * 5 + (k * TAU) / 3; ctx.fillStyle = '#ffe27a'; ctx.beginPath(); ctx.arc(x + Math.cos(a) * 9 * s, top - 4 * s + Math.sin(a) * 3 * s, 2.2 * s, 0, TAU); ctx.fill(); }
   if (e.kind === 'boss') return;
@@ -738,6 +779,7 @@ export function drawProjectile(ctx, p, x, y, s, t) {
     case 'ice': poly(ctx, [-7, 0, 0, -3.5, 8, 0, 0, 3.5], '#bfeaff'); poly(ctx, [-3, 0, 0, -1.5, 5, 0, 0, 1.5], '#ffffff'); break;
     case 'holy': circ(ctx, 0, 0, 8, 'rgba(255,240,170,.35)'); circ(ctx, 0, 0, 4.5, '#fff3c0'); break;
     case 'feather': poly(ctx, [-6, 0, 2, -2.5, 7, 0, 2, 2.5], '#d9c8a8'); line(ctx, -6, 0, 7, 0, 0.8, '#8a6a42'); break;
+    case 'shadow': circ(ctx, 0, 0, 11, 'rgba(140,90,230,.3)'); circ(ctx, 0, 0, 6.5, '#2a1640'); circ(ctx, 1, -1, 3, '#b080ff'); line(ctx, -12, 0, -5, 0, 2, 'rgba(176,128,255,.6)'); break;
     case 'acid': circ(ctx, 0, 0, 9, 'rgba(150,230,90,.3)'); ell(ctx, 0, 0, 6.5, 5, '#8ad04a'); circ(ctx, 1.5, -1.5, 2, '#d8ff9a'); circ(ctx, -7, 1, 1.8, '#8ad04a'); break;
   }
   ctx.restore();

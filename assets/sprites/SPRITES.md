@@ -53,6 +53,8 @@ Animation names the game asks for: `idle`, `walk`, `attack`, `hurt`, `roll` (pla
 
 **Props** (one frame is fine, `dirs: 1`): `prop_1` tree, `prop_2` pine, `prop_3` palm, `prop_4` cactus, `prop_5` rock, `prop_6` bush, `prop_7` flowers, `prop_8` dead tree, `prop_9` snowy pine, `prop_10` reeds, `prop_11` brazier, `prop_12` crystals, `prop_13` bones, `prop_14` glowing mushrooms, `prop_15` crate
 
+**Named villagers (0.5):** `npc_tamsin`, `npc_oswin`, `npc_wren`, `npc_hollis`, `npc_corwin`, `npc_sela`, `npc_edda`, `npc_ilse`, `npc_gideon`, `npc_nell`, `npc_rook`, `npc_aldric` (humanoid sheets, like `villager0`). **Post-game:** `hollowmaw` (about 112 units tall, hovers) and `proj_shadow`.
+
 **Dungeons:** `entrance` (open den entrance), `entrance_sealed` (cleared), `exit` (way up), `trap` (`idle` and `attack` anims)
 
 **Buildings:** `bld_inn`, `bld_stable`, `bld_shop`, `bld_house`, `bld_well`, `bld_board`. Anchor on the bottom-centre of the front wall.

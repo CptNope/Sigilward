@@ -23,9 +23,60 @@ timeline
           : Save migration, repo and docs
     0.4.0 Deep Places : Dungeons under every den
                       : Den Lords, rune wards, traps, save backup
+    0.5.0 Voices : 12 named villagers, 11 side quests, choices
+                 : Warden echoes, Hollowmaw post-game, Journal
 ```
 
 ## [Unreleased]
+
+## [0.5.0] — 2026-12-11 · Voices
+
+### Added
+- **Twelve named villagers**, two in every village, each with their own look, role, idle lines and a quest. A gold **!** means they have work; a blue **?** means you can hand in or report back. Names show when you're near.
+- **Eleven side quests** on a data-driven quest engine ([ADR-0016](docs/adr/0016-data-driven-side-quests.md)), with ten step types: talk, hand-in, kill, hunt a named target, break dens, clear dungeons, finish bounties, wake shrines, claim sigils and explore.
+
+  | Quest | Villager | Highlights |
+  | --- | --- | --- |
+  | Ore for the Forge | Tamsin Hale, Hearthmoor | **Choice:** a +1 rare blade, or reforging 25% cheaper for good |
+  | The Warden Annals | Brother Oswin, Hearthmoor | Shrines and sigils; a skill point |
+  | The Grey Pack | Wren Ashdown | Thin the wolves, then hunt **Old Notch** |
+  | A Debt in {village} | Hollis Brann | **Choice:** pay a stranger's debt or take her heirloom |
+  | Red Garrick's Toll | Edda Thorne | Hunt a bandit captain; the debt choice decides whether you earn the epic **Thorne Brooch** |
+  | The Apprentice's Test | Corwin Vale | Brew two elixirs; Healing Draughts cost half the herbs afterwards |
+  | Slime in the Nets | Sela Marsh | Clear ten slimes for coin and herbs |
+  | Edges of the Map | Ilse Varrow | Explore an eighth of the land; every shrine goes on your map |
+  | Honey from the Hollows | Nell Briar | Clear two dungeons |
+  | Names on the Board | Rook | Finish three bounties; bounties pay 25% more afterwards |
+  | Stone for the Wall | Aldric Stone | Break three dens, then bring ore; rare armour |
+
+- **Dialogue choices**: number keys, clicks or taps. Options you can't afford show disabled. Esc backs out of a choice without committing.
+- **Warden echoes**: each Warden speaks as it falls. Together the five point to what turned them.
+- **Post-game: *The Hunger Beneath*.** After the ending, Elder Maren sends you to Gideon Hart, who marks the lair of **Hollowmaw, the Hunger Beneath**: a new boss with patterns borrowed from all five Wardens, a new look and `shadow` bolts. Beating it unlocks an epilogue.
+- **Journal** (O, or the Journal button): the story, quests in progress, who needs help, completed quests with the choices you made, echoes you can replay, and the starter tasks.
+- The quest tracker shows side quests, and quest targets are marked on the map and minimap.
+- **Rumours**: generic villagers sometimes point you to a named villager.
+- `src/story.js` holds all story text; `ELDER` and `STORY` moved out of `data.js`.
+- New sprite keys: `npc_tamsin` … `npc_aldric` (12), `hollowmaw`, `proj_shadow`.
+- [docs/STORY.md](docs/STORY.md): the cast, every quest and choice, and how to write a quest.
+- [ADR-0016](docs/adr/0016-data-driven-side-quests.md) (quests as data) and [ADR-0017](docs/adr/0017-story-before-sprites.md) (story before sprites).
+- `docs/DATA-TABLES.md` gains Hollowmaw, villager and side-quest tables.
+- **Roadmap rewrite**: milestones through 1.0 and horizons after it, a dependency graph, the art-direction decision with options, 1.0 release criteria, performance and size budgets, and a risk register.
+
+### Changed
+- **Milestones swapped**: 0.5 is Voices and the sprite pass moves to 0.6, because the sprites wait on an art-direction decision ([ADR-0017](docs/adr/0017-story-before-sprites.md)).
+- The main quest gains a "Quiet, for Now" stage after the ending.
+- On narrow touch screens, the menu row sits under the health panel and wraps, and includes Journal.
+- Talking to a villager wins over a nearby well when both are in reach.
+
+### Fixed
+- **Hearthmoor had no ordinary villagers.** The Elder counted as one, so the village never spawned the rest.
+- **Closing a dialogue with E re-opened it** (and closing with Space or J rolled or swung), because the same key press reached the game.
+- On phones, the touch menu row covered the health bar.
+
+### Compatibility
+- Saves from 0.4.0 and 0.3.1 load (tested). A save with the story finished is offered the post-game straight away, and Wardens broken before 0.5 can have their echoes replayed in the Journal.
+- Overworld generation is unchanged. Hollowmaw's lair comes from its own RNG stream and edits nothing on the map; the fingerprint's frozen lines are identical for seeds 1 and 42.
+- New save fields: `side`, `flags`, `lore`, `stats` ([SAVE-FORMAT](docs/SAVE-FORMAT.md)).
 
 ## [0.4.0] — 2026-12-11 · Deep Places
 
@@ -159,6 +210,7 @@ timeline
 - Sprite override layer with `assets/sprites/manifest.json` and a written spec.
 
 [Unreleased]: https://github.com/CptNope/Sigilward/compare/main...HEAD
+[0.5.0]: https://github.com/CptNope/Sigilward/pull/4
 [0.4.0]: https://github.com/CptNope/Sigilward/pull/3
 [0.3.1]: https://github.com/CptNope/Sigilward/pull/1
 [0.3.0]: https://github.com/CptNope/Sigilward/pull/1

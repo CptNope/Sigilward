@@ -169,6 +169,18 @@ stateDiagram-v2
 | Den Lord summons | Aggro 400; they don't count toward the ward |
 | Spike traps | Not actors: every 2.6 s, if a hero is within 300, a trap drops a 24-radius foe marker (0.85 s fuse, 10 + 3.5·level damage). Foes ignore traps |
 
+## Hollowmaw (0.5)
+
+The post-game boss is a `boss` actor with `wid: 'hunger'`, on the Warden brain. Its patterns take one move from each Warden (Thornback's roots, Ssareth's spit, Ylva's nova, Mirethrall's rain, Kharros's charge) and summon skeletons. It fires `shadow` bolts. It wakes within 1,300 of its lair and despawns past 1,900, like a Warden, but only while *The Hunger Beneath* is on its fight step. Its death goes to `hungerDefeated()`, not the sigil count.
+
+## Quest targets and villagers (0.5)
+
+| Actor | Behaviour |
+| --- | --- |
+| Hunt target (`sideId`) | An elite of the step's enemy type, level = area + 3, named (Old Notch, Red Garrick), with two lower-level escorts. Spawned within 1,100 of its saved spot; doesn't count toward the ambient foe cap |
+| Named villager (`npc`) | Wanders within 26 of their spot at 30% speed; stops and faces you within 90; shows their name within 150; refreshes their **!** or **?** every 0.4 s |
+| Generic villager | Wanders within 150. Before 0.5, none spawned in Hearthmoor, because the Elder counted as one of them. Fixed |
+
 ## Wild beasts and taming
 
 See [ADR-0011](adr/0011-subdue-before-tame.md) for the full state diagram. In short: they wander until a hero hits them, fight their attacker, and at ≤30% health become subdued for 15 s, during which E with a Treat tames them.

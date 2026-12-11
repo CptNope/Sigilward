@@ -35,6 +35,10 @@ erDiagram
   PLAYER ||--o| ITEM : "gear.weapon / armor / charm"
   PARTY ||--o{ PET : pets
   SAVE {
+    object side
+    object flags
+    string[] lore
+    object stats
     int[] delved
     int v
     int seed
@@ -138,6 +142,10 @@ erDiagram
 | `bounties`, `bountyTaken` | array, string[] | 0.3 | Active jobs with progress; ids already taken today |
 | `buffs` | object | 0.3 | Remaining elixir seconds (might, ward, swift) |
 | `delved` | number[] | 0.4 | Den ids whose dungeon is cleared |
+| `side` | object | 0.5 | Side quest state by id: `{ s, n, base, choice, x, y, killed, done, t }`. Unknown ids are dropped on load |
+| `flags` | object | 0.5 | Perks and world flags from quests ([STORY](STORY.md#the-quests)) |
+| `lore` | string[] | 0.5 | Echoes heard. On load, every broken Warden is added, so pre-0.5 saves can replay them |
+| `stats` | object | 0.5 | `{ bounties }`: bounties completed, read by *Names on the Board* |
 | `opened` (strings) | string[] | 0.4 | Dungeon hoard chests use string ids (`d24-hoard`) alongside numeric overworld ids |
 
 ## Saving underground
@@ -166,5 +174,7 @@ Saving inside a dungeon writes your **surface position** (just south of the den)
 | 0.2.0 | — | ✅ tested | ✅ tested (via key migration) | Materials and bounties start empty |
 | 0.3.0 | — | — | ☑️ by design | Key copied from `kinbound.save.v1` |
 | 0.3.1 → 0.4.0 | | | ✅ tested | `delved` starts empty; level, story, materials and cleared dens intact |
+| 0.3.1 → 0.5.0 | | | ✅ tested | No side quests; the Thornback echo is replayable |
+| 0.4.0 → 0.5.0 | | | ✅ tested | Save captured from the 0.4.0 release with the story finished: offered the post-game at once, all five echoes replayable |
 
 ✅ tested means a save captured from that version was loaded in the newer build and checked (level, story, party, cleared dens). ☑️ by design means the change only added fields with defaults, but it wasn't loaded directly. See [TESTING](TESTING.md#save-compatibility-check).
