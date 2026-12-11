@@ -21,17 +21,50 @@ timeline
                            : Weather, generated music, boss balance pass
     0.3.1 : Renamed Kinbound to Sigilward
           : Save migration, repo and docs
+    0.4.0 Deep Places : Dungeons under every den
+                      : Den Lords, rune wards, traps, save backup
 ```
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-11 · Deep Places
+
 ### Added
-- Documentation set: ROADMAP, CONTRIBUTING, 14 architecture decision records, and deep-dive docs on architecture, world generation, AI, gameplay maths, save format and testing.
-- `tools/gen-data-tables.mjs`, which generates `docs/DATA-TABLES.md` from `src/data.js` so the stat reference can't drift from the game.
-- `tools/world-fingerprint.mjs`, which hashes terrain, villages, dens, shrines and chests per seed to prove a change didn't move existing worlds. Verified identical from 0.1.0 to 0.3.1.
+- **Dungeons under every den.** Breaking a den leaves an entrance; press E to descend. Each den type has its own themed dungeon:
+
+  | Den | Dungeon | Den Lord | Brood |
+  | --- | --- | --- | --- |
+  | Bandit Camp | Smugglers' Tunnels | Varga, the Bandit Chieftain | Bandits, archers |
+  | Wolf Den | Gnawed Hollows | Old Greymaw, the Alpha | Greywolves |
+  | Fen Hollow | Drowned Warren | The Mire Mother | Lurkers, slimes |
+  | Sunken Tomb | Sunken Crypt | Hollow King Ashur | Skeletons, scorpions |
+  | Rime Grotto | Rimeheart Caverns | The Rime Sovereign | Frost imps |
+  | Golem Cairn | The Golem Forge | The Elder Golem | Golems, imps |
+  | Slime Pit | Ooze Cellars | The Slime Monarch | Slimes |
+
+- **Dungeon generator**: 9–11 rooms connected by a minimum spanning tree plus two loops, with 3-wide corridors. The boss lair is the room deepest from the entrance. There are braziers, themed clutter (bones, crates, crystals, glowing mushrooms) and up to 7 spike traps on corridor tiles. Seeded by world seed and den, so a den always has the same dungeon.
+- **Den Lords**: seven mini-bosses on the Warden brain with three phases each, behind a **rune ward** that makes them immune until every brood foe in the dungeon is dead.
+- **Spike traps** that fire a telegraphed ground marker every 2.6 s while anyone is nearby.
+- The Den Lord's **hoard chest** (rare or better) and a second way up appear when the Den Lord falls.
+- **Into the Deep**, a guide quest for clearing your first dungeon.
+- **Save backup**: *Copy save code* and *Load from code* in the menu, to back up or move a journey between browsers and devices.
+- **Dungeon presentation**: cave tiles, torchlight, a dungeon minimap and map view, a "Depths" map icon for open entrances, a dungeon music mood, and a ward-strength line in the HUD.
+- New sprite keys: `prop_11`–`prop_15`, `entrance`, `entrance_sealed`, `exit`, `trap`, `tile_cave`, `tile_cavewall`.
+- [ADR-0015](docs/adr/0015-dungeon-scene-swap.md): dungeons swap in as a world-shaped object.
+- **Documentation**: ROADMAP, CONTRIBUTING, 15 ADRs, and docs on architecture, world generation, AI, gameplay, save format and testing.
+- `tools/gen-data-tables.mjs` generates `docs/DATA-TABLES.md` from `src/data.js`.
+- `tools/world-fingerprint.mjs` proves a change didn't move existing worlds.
 
 ### Changed
-- README rewritten with feature tables, a controls matrix for all three input types, and Mermaid diagrams.
+- `blockedAt` treats cave walls as solid for everyone, fliers and climbers included.
+- Saving underground stores your surface position by the den, so reloading puts you back outside.
+- Dying underground returns you to the surface before respawning.
+- Mount whistling and fast travel are disabled underground.
+- README rewritten with feature tables, a controls matrix and diagrams.
+
+### Compatibility
+- The overworld is byte-identical to 0.3.1 (world fingerprint).
+- 0.3.1 saves load with progress intact; `delved` starts empty.
 
 ## [0.3.1] — 2026-12-11 · Renamed to Sigilward
 
@@ -126,6 +159,7 @@ timeline
 - Sprite override layer with `assets/sprites/manifest.json` and a written spec.
 
 [Unreleased]: https://github.com/CptNope/Sigilward/compare/main...HEAD
+[0.4.0]: https://github.com/CptNope/Sigilward/pull/3
 [0.3.1]: https://github.com/CptNope/Sigilward/pull/1
 [0.3.0]: https://github.com/CptNope/Sigilward/pull/1
 [0.2.0]: https://github.com/CptNope/Sigilward/pull/1

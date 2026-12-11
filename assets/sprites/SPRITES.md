@@ -51,7 +51,9 @@ Animation names the game asks for: `idle`, `walk`, `attack`, `hurt`, `roll` (pla
 
 **Mounts:** `horse`, `goat`, `turtle`, `gryphon`. When someone is riding, the mount sprite is drawn first and the rider sprite is drawn on top using its `ride` animation (rider offset per mount is set in `SEAT` in `src/art.js`).
 
-**Props** (one frame is fine, `dirs: 1`): `prop_1` tree, `prop_2` pine, `prop_3` palm, `prop_4` cactus, `prop_5` rock, `prop_6` bush, `prop_7` flowers, `prop_8` dead tree, `prop_9` snowy pine, `prop_10` reeds
+**Props** (one frame is fine, `dirs: 1`): `prop_1` tree, `prop_2` pine, `prop_3` palm, `prop_4` cactus, `prop_5` rock, `prop_6` bush, `prop_7` flowers, `prop_8` dead tree, `prop_9` snowy pine, `prop_10` reeds, `prop_11` brazier, `prop_12` crystals, `prop_13` bones, `prop_14` glowing mushrooms, `prop_15` crate
+
+**Dungeons:** `entrance` (open den entrance), `entrance_sealed` (cleared), `exit` (way up), `trap` (`idle` and `attack` anims)
 
 **Buildings:** `bld_inn`, `bld_stable`, `bld_shop`, `bld_house`, `bld_well`, `bld_board`. Anchor on the bottom-centre of the front wall.
 
@@ -63,7 +65,7 @@ Animation names the game asks for: `idle`, `walk`, `attack`, `hurt`, `roll` (pla
 
 **Gathering nodes:** `node_sunleaf`, `node_frostcap`, `node_bogroot`, `node_emberbloom`, `node_ironore` (drawn faded while regrowing)
 
-**Ground tiles:** `tile_deep`, `tile_shallow`, `tile_sand`, `tile_grass`, `tile_forest`, `tile_swamp`, `tile_desert`, `tile_snow`, `tile_rock`, `tile_peak`. Each frame is stretched to one tile (32 × 24 on screen at zoom 1, because the ground is tilted). Put variations side by side in one row and add `"variants": 4`; the game picks one per tile so the ground doesn't look like a grid. Elevation tinting is applied on top. Roads, the village plaza and cliff faces are still drawn in code.
+**Ground tiles:** `tile_deep`, `tile_shallow`, `tile_sand`, `tile_grass`, `tile_forest`, `tile_swamp`, `tile_desert`, `tile_snow`, `tile_rock`, `tile_peak`, `tile_cave` (dungeon floor), `tile_cavewall` (dungeon wall tops). Each frame is stretched to one tile (32 × 24 on screen at zoom 1, because the ground is tilted). Put variations side by side in one row and add `"variants": 4`; the game picks one per tile so the ground doesn't look like a grid. Elevation tinting is applied on top. Roads, the village plaza and cliff faces are still drawn in code.
 
 ```json
 "tile_grass": { "src": "tiles/grass.png", "frameW": 32, "frameH": 24, "variants": 4, "pixel": true }

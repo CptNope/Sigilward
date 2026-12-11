@@ -35,6 +35,7 @@ erDiagram
   PLAYER ||--o| ITEM : "gear.weapon / armor / charm"
   PARTY ||--o{ PET : pets
   SAVE {
+    int[] delved
     int v
     int seed
     float clock
@@ -136,6 +137,16 @@ erDiagram
 | `harvested` | object | 0.3 | `{ nodeId: day }` |
 | `bounties`, `bountyTaken` | array, string[] | 0.3 | Active jobs with progress; ids already taken today |
 | `buffs` | object | 0.3 | Remaining elixir seconds (might, ward, swift) |
+| `delved` | number[] | 0.4 | Den ids whose dungeon is cleared |
+| `opened` (strings) | string[] | 0.4 | Dungeon hoard chests use string ids (`d24-hoard`) alongside numeric overworld ids |
+
+## Saving underground
+
+Saving inside a dungeon writes your **surface position** (just south of the den), the surface fog and the surface den health, and drops `riding`. Reloading always puts you outside. The dungeon regenerates identically from the seed, but its brood respawns, because progress below ground is only recorded once the Den Lord falls (`delved`).
+
+## Save codes
+
+*Copy save code* in the menu produces `SIGILWARD1:` followed by the base64 of the save JSON. *Load from code* accepts that, plain base64, or raw JSON, checks `v === 1` and that `seed` and `player` are present, writes it to `localStorage` and loads it.
 
 ## Compatibility rules
 
@@ -154,5 +165,6 @@ erDiagram
 | 0.1.0 | ✅ tested | ☑️ by design | ☑️ by design | Talent points back-filled; Wardens and nodes appear in the same world |
 | 0.2.0 | — | ✅ tested | ✅ tested (via key migration) | Materials and bounties start empty |
 | 0.3.0 | — | — | ☑️ by design | Key copied from `kinbound.save.v1` |
+| 0.3.1 → 0.4.0 | | | ✅ tested | `delved` starts empty; level, story, materials and cleared dens intact |
 
 ✅ tested means a save captured from that version was loaded in the newer build and checked (level, story, party, cleared dens). ☑️ by design means the change only added fields with defaults, but it wasn't loaded directly. See [TESTING](TESTING.md#save-compatibility-check).

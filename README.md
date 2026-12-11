@@ -6,11 +6,11 @@ Sigilward is a 2.5D open-world action RPG that runs in the browser. You ride out
 
 All the art is placeholder vector graphics, drawn in code. Each piece can be swapped for a sprite sheet by adding one entry to a manifest, with no code changes.
 
-There is no build step and there are no runtime dependencies: plain ES modules, one `<canvas>`, about 4,000 lines of JavaScript.
+There is no build step and there are no runtime dependencies: plain ES modules, one `<canvas>`, about 4,400 lines of JavaScript.
 
 | | |
 | --- | --- |
-| **Version** | 0.3.1 ([changelog](CHANGELOG.md)) |
+| **Version** | 0.4.0 "Deep Places" ([changelog](CHANGELOG.md)) |
 | **Status** | Playable prototype, vector placeholder art |
 | **Platforms** | Desktop and mobile browsers; keyboard and mouse, gamepad, touch |
 | **Engine** | Hand-written Canvas 2D renderer, no framework |
@@ -73,6 +73,8 @@ mindmap
     Things to do
       Main story
       5 Warden bosses
+      34 dungeons
+      7 Den Lords
       Bounty boards
       Monster dens
       Gathering and alchemy
@@ -93,6 +95,8 @@ mindmap
 | **Talents** | Twelve talents in three trees (Blade, Flame, Kin), each tree ending in a capstone. Points come from levels and Wardens. Reset for gold | 0.2 |
 | **Bounties** | Every village posts four new jobs each morning: hunt, den, wanted elite, gather. Carry up to three | 0.3 |
 | **Crafting** | 300 herb and ore nodes, alchemy (potions, Treats, three elixirs) and reforging gear up to +5 | 0.3 |
+| **Dungeons** | Every den you break opens a generated dungeon: themed rooms, brood packs, spike traps and a Den Lord sealed behind a rune ward until its brood is dead. Its hoard is rare or better | 0.4 |
+| **Save backup** | Copy a save code from the menu and load it in another browser or device | 0.4 |
 | **Atmosphere** | Weather by biome (rain, storms with lightning, snow, sandstorms, fog) and a generated soundtrack per region, plus night and boss themes | 0.3 |
 
 Every stat, price and drop rate is listed in [docs/DATA-TABLES.md](docs/DATA-TABLES.md), which is generated from the game data.
@@ -111,6 +115,10 @@ journey
     Tame a wolf with a Treat: 5: Player
     Break a monster den: 4: Player, Party
     Gather herbs, brew an elixir: 3: Player
+  section The Depths
+    Descend below a broken den: 4: Player, Party
+    Dodge spike traps: 3: Player
+    Break the rune ward, fell the Den Lord: 5: Player, Party
   section First Warden
     Find Thornback on the map: 4: Player
     Three-phase boss fight: 5: Player, Party
@@ -194,7 +202,7 @@ Sigilward/
 │   ├── config.js           tile size, world size, 2.5D tilt, day length, save key
 │   ├── state.js            the shared G object
 │   ├── data.js             every tunable: biomes, foes, Wardens, allies, pets, mounts, items, talents, recipes, quests
-│   ├── world.js            seeded generation and collision (blockedAt)
+│   ├── world.js            seeded overworld and dungeon generation, collision (blockedAt)
 │   ├── game.js             actors, combat, AI, party, bosses, bounties, crafting, weather, saves
 │   ├── render.js           camera, row renderer, markers, night lighting, weather overlay
 │   ├── art.js              vector drawings and the sprite override layer
@@ -210,13 +218,13 @@ Sigilward/
 
 | File | Lines | Owns |
 | --- | ---: | --- |
-| `src/game.js` | 1,526 | Rules, AI, party, bosses, bounties, crafting, weather, saves |
-| `src/art.js` | 742 | Every vector drawing, sprite overrides |
-| `src/ui.js` | 408 | HUD, panels, map, dialogue |
-| `src/render.js` | 330 | 2.5D drawing, night, weather |
-| `src/world.js` | 323 | Generation, collision |
-| `src/data.js` | 271 | All tunables |
-| `src/audio.js` | 138 | Sound and music |
+| `src/game.js` | 1,648 | Rules, AI, party, bosses, dungeons, bounties, crafting, weather, saves |
+| `src/art.js` | 807 | Every vector drawing, sprite overrides |
+| `src/ui.js` | 430 | HUD, panels, map, dialogue, save backup |
+| `src/render.js` | 348 | 2.5D drawing, night, weather |
+| `src/world.js` | 409 | Overworld and dungeon generation, collision |
+| `src/data.js` | 298 | All tunables |
+| `src/audio.js` | 139 | Sound and music |
 | `src/input.js` | 102 | All input devices |
 | `src/main.js` | 80 | Boot and frame loop |
 | `src/util.js` · `state.js` · `config.js` | 101 | Helpers and shared state |
@@ -256,7 +264,7 @@ The full spec, the key list and tips for AI-generated sheets are in [assets/spri
 
 ## Roadmap
 
-Next up is **0.4 "Deep Places"**: hand-shaped dungeons under the dens, followed by a first sprite pass, villager side quests and a PWA install. See [ROADMAP.md](ROADMAP.md) for the milestone plan and backlog.
+0.4 "Deep Places" (dungeons) has shipped. Next is **0.5 "First Light"**, the first sprite pass, followed by villager side quests, party depth and a PWA install. See [ROADMAP.md](ROADMAP.md) for the milestone plan and backlog.
 
 ## Contributing
 

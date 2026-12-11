@@ -5,7 +5,7 @@ Every non-player actor runs one of seven small brains, chosen by `kind`. They sh
 | Kind | Brain | Thinks every | Key timings |
 | --- | --- | --- | --- |
 | `enemy` | `updateEnemy` → `fight` | target re-picked every 0.3 s | melee wind-up 0.38 s, ranged 0.42 s, charge 0.7 s, slam 0.55 s |
-| `boss` | `updateBoss` → `startPattern` / `bossStrike` | pattern cooldown 1.8 s (−0.3 s per phase) | marker delays 0.6–1.6 s |
+| `boss` | `updateBoss` → `startPattern` / `bossStrike` | pattern cooldown 1.8 s (−0.3 s per phase) | marker delays 0.6–1.6 s; Den Lords share this brain |
 | `ally` / `pet` | `updateCompanion` → `companionSkill`, `fight` | target re-picked every 0.25 s | wind-up 0.10–0.12 s |
 | `beast` | `updateBeast` | — | subdued for 15 s |
 | `den` | `updateDen` | spawns every 6–9 s within 760 units | cap 3 + level/4 alive |
@@ -149,6 +149,25 @@ stateDiagram-v2
 | `burrow` | Dust trail chases the target | 95-radius eruption after 0.65 s |
 
 Wardens stay within 380 of their home, retarget at random over time (65% the player), and walk faster each phase.
+
+## Den Lords and dungeon foes
+
+Den Lords are `boss` actors with `mini: true`; they run exactly the Warden brain above, with their own pattern lists ([data tables](DATA-TABLES.md#dungeons-and-den-lords)).
+
+```mermaid
+stateDiagram-v2
+  [*] --> Warded: spawned in the lair
+  Warded --> Warded: immune, shows warded on hit
+  Warded --> Dormant: last brood foe dies → ward shatters
+  Dormant --> Engaged: within 280, or hit
+  Engaged --> Broken: HP 0 → hoard chest + way up + delved
+```
+
+| Dungeon actor | Difference from the overworld |
+| --- | --- |
+| Brood foes (`dng: true`) | Aggro capped at 200 so a room doesn't pull its neighbours; leash home is their room's centre |
+| Den Lord summons | Aggro 400; they don't count toward the ward |
+| Spike traps | Not actors: every 2.6 s, if a hero is within 300, a trap drops a 24-radius foe marker (0.85 s fuse, 10 + 3.5·level damage). Foes ignore traps |
 
 ## Wild beasts and taming
 

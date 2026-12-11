@@ -552,6 +552,35 @@ export function drawProp(ctx, id, x, y, s, v, t, night) {
       line(ctx, 0, 0, 1, -22, 3.5, c); line(ctx, 0.5, -12, -7, -19, 2, c); line(ctx, 1, -17, 8, -24, 2, c); line(ctx, -4, -16, -5, -24, 1.5, c);
       break;
     }
+    case 11: { // brazier (dungeon light)
+      groundShadow(ctx, 0, 0, 8, 1, 0.25);
+      ctx.fillStyle = '#4a4048'; ctx.fillRect(-1.5, -14, 3, 14); poly(ctx, [-7, -14, 7, -14, 5, -19, -5, -19], '#5a5058');
+      for (let k = 0; k < 3; k++) { const f = Math.sin(t * 13 + k * 2 + v * 9) * 1.6; poly(ctx, [-5 + k * 3, -19, -1 + k * 2, -30 - f - (k === 1 ? 4 : 0), 1 + k * 2, -19], k === 1 ? '#ffe27a' : '#ff8a2a'); }
+      break;
+    }
+    case 12: { // crystal cluster
+      groundShadow(ctx, 0, 0, 9, 1, 0.22);
+      const c = v > 0.5 ? '#8fd8ff' : '#c49aff';
+      poly(ctx, [-8, 0, -6, -16, -3, 0], shade(c, -0.2)); poly(ctx, [-3, 0, 1, -24, 5, 0], c); poly(ctx, [4, 0, 8, -14, 10, 0], shade(c, -0.1));
+      poly(ctx, [-1, -2, 1, -22, 2, -2], 'rgba(255,255,255,.55)');
+      break;
+    }
+    case 13: { // bones
+      ctx.lineCap = 'round';
+      line(ctx, -8, -2, 4, 1, 2.2, '#e8e2cc'); circ(ctx, -9, -2.5, 1.8, '#e8e2cc'); circ(ctx, 5, 1, 1.8, '#e8e2cc');
+      if (v > 0.4) { circ(ctx, 6, -5, 3.6, '#ece6d0'); ctx.fillStyle = '#2a2420'; ctx.fillRect(4.6, -6, 1.2, 1.2); ctx.fillRect(7, -6, 1.2, 1.2); }
+      break;
+    }
+    case 14: { // glowing mushrooms
+      for (const [ox, h, r] of [[-5, 5, 3.5], [2, 8, 4.5], [7, 4, 2.5]]) { ctx.fillStyle = '#d8d0c0'; ctx.fillRect(ox - 0.9, -h, 1.8, h); ctx.beginPath(); ctx.ellipse(ox, -h, r, r * 0.6, 0, Math.PI, 0); ctx.fillStyle = v > 0.5 ? '#7ef0c0' : '#c08aff'; ctx.fill(); }
+      break;
+    }
+    case 15: { // crate
+      groundShadow(ctx, 0, 0, 10, 1, 0.25);
+      ctx.fillStyle = '#7a5532'; ctx.fillRect(-8, -14, 16, 14); ctx.fillStyle = '#8f6740'; ctx.fillRect(-8, -18, 16, 4);
+      ctx.strokeStyle = '#4e3520'; ctx.lineWidth = 1.2; ctx.strokeRect(-8, -14, 16, 14); ctx.beginPath(); ctx.moveTo(-8, -14); ctx.lineTo(8, 0); ctx.stroke();
+      break;
+    }
     case 10: { // reeds
       for (let k = 0; k < 6; k++) { const rx = -7 + k * 2.8, h = 10 + ((k * 7 + v * 13) % 6); line(ctx, rx, 0, rx + sway * 0.6, -h, 1.2, '#6f8a45'); if (k % 2 === 0) line(ctx, rx + sway * 0.6, -h, rx + sway * 0.6, -h - 4, 2.4, '#6a4a2a'); }
       break;
@@ -738,5 +767,41 @@ export function drawNode(ctx, n, x, y, s, t, ready, col) {
     circ(ctx, 0, -12, 1.6, '#fff3c0');
   }
   if (ready) { ctx.globalAlpha = 0.25 + glint * 0.5; circ(ctx, 0, -6, 13, 'rgba(255,240,170,.18)'); }
+  ctx.restore();
+}
+
+
+// ---------------- Dungeon pieces (v0.4) ----------------
+export function drawEntrance(ctx, x, y, s, t, delved) {
+  const sp = SPR[delved ? 'entrance_sealed' : 'entrance'];
+  if (sp) { drawSprite(ctx, sp, { face: 0, animClock: t }, x, y, s); return; }
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s * YSQ);
+  ell(ctx, 0, 0, 30, 22, '#5a5048'); ell(ctx, 0, 0, 24, 17, '#1a1418');
+  if (!delved) {
+    for (let k = 0; k < 4; k++) { ctx.fillStyle = shade('#7a6a5a', -k * 0.18); ctx.fillRect(-12 + k * 2, -12 + k * 6, 24 - k * 4, 4); }
+    const g = (Math.sin(t * 2) + 1) / 2; ell(ctx, 0, 8, 10, 6, `rgba(200,150,255,${0.15 + g * 0.2})`);
+  } else {
+    for (let k = 0; k < 6; k++) { const a = k * 1.1; ell(ctx, Math.cos(a) * 11, Math.sin(a) * 8, 7, 5, k % 2 ? '#6a6058' : '#7a7068'); }
+  }
+  ctx.restore();
+}
+export function drawExit(ctx, x, y, s, t) {
+  const sp = SPR.exit;
+  if (sp) { drawSprite(ctx, sp, { face: 0, animClock: t }, x, y, s); return; }
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.save(); ctx.scale(1, YSQ); ell(ctx, 0, 0, 20, 20, 'rgba(255,236,170,.25)'); ell(ctx, 0, 0, 13, 13, 'rgba(255,246,210,.45)'); ctx.restore();
+  for (let k = 0; k < 6; k++) { const ph = (t * 0.6 + k / 6) % 1; ctx.globalAlpha = 1 - ph; ell(ctx, Math.sin(k * 2.1) * 9, -ph * 60, 1.6, 1.6, '#fff3c0'); }
+  ctx.globalAlpha = 0.35; ctx.fillStyle = '#fff3c0'; ctx.fillRect(-9, -70, 18, 70); ctx.globalAlpha = 1;
+  ctx.restore();
+}
+export function drawTrap(ctx, x, y, s, t, firing, until) {
+  const sp = SPR.trap;
+  if (sp) { drawSprite(ctx, sp, { face: 0, animClock: t, anim: firing ? 'attack' : 'idle' }, x, y, s); return; }
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.save(); ctx.scale(1, YSQ); ctx.fillStyle = '#3a3640'; ctx.fillRect(-13, -13, 26, 26); ctx.strokeStyle = '#5a5462'; ctx.lineWidth = 1.5; ctx.strokeRect(-13, -13, 26, 26);
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) ell(ctx, i * 8, j * 8, 1.6, 1.6, '#1a181e');
+  ctx.restore();
+  if (firing) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) poly(ctx, [i * 8 - 2, j * 8 * YSQ, i * 8, j * 8 * YSQ - 12, i * 8 + 2, j * 8 * YSQ], '#cfd6dc');
+  else if (until < 0.9) { ctx.globalAlpha = 0.6; ell(ctx, 0, 0, 14, 10 * YSQ, 'rgba(255,80,60,.35)'); }
   ctx.restore();
 }

@@ -1,11 +1,11 @@
 import { TILE, WW, WH } from './config.js';
-import { B, DEN_BY_BIOME, DEN_TYPES, VILLAGE_NAMES, SHRINE_NAMES, WARDENS, MATS } from './data.js';
+import { B, DEN_BY_BIOME, DEN_TYPES, VILLAGE_NAMES, SHRINE_NAMES, WARDENS, MATS, DUNGEON_NAMES, DEN_LORDS } from './data.js';
 import { rng, makeNoise, hash2, clamp, pick } from './util.js';
 
 // Prop ids
-export const P = { NONE: 0, TREE: 1, PINE: 2, PALM: 3, CACTUS: 4, ROCK: 5, BUSH: 6, FLOWERS: 7, DEAD: 8, SNOWPINE: 9, REEDS: 10 };
-export const PROP_NAMES = ['', 'tree', 'pine', 'palm', 'cactus', 'rock', 'bush', 'flowers', 'deadtree', 'snowpine', 'reeds'];
-export const SOLID = [0, 1, 1, 1, 1, 1, 0, 0, 1, 1, 0];
+export const P = { NONE: 0, TREE: 1, PINE: 2, PALM: 3, CACTUS: 4, ROCK: 5, BUSH: 6, FLOWERS: 7, DEAD: 8, SNOWPINE: 9, REEDS: 10, BRAZIER: 11, CRYSTAL: 12, BONES: 13, SHROOMS: 14, CRATE: 15 };
+export const PROP_NAMES = ['', 'tree', 'pine', 'palm', 'cactus', 'rock', 'bush', 'flowers', 'deadtree', 'snowpine', 'reeds', 'brazier', 'crystal', 'bones', 'shrooms', 'crate'];
+export const SOLID = [0, 1, 1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 0, 0, 1];
 
 const idx = (x, y) => y * WW + x;
 const inB = (x, y) => x >= 0 && y >= 0 && x < WW && y < WH;
@@ -300,8 +300,9 @@ export function biomeAt(W, x, y) { const i = tileIndex(x, y); return i < 0 ? B.D
 export function blockedAt(W, x, y, caps) {
   const i = tileIndex(x, y);
   if (i < 0) return true;
-  if (caps.fly) return false;
   const b = W.biome[i];
+  if (b === B.CAVEWALL) return true; // cave walls stop everyone, fliers and climbers included
+  if (caps.fly) return false;
   if (b === B.DEEP && !W.road[i] && !caps.swim) return true;
   if (b === B.PEAK && !caps.climb) return true;
   if (caps.fromLevel != null && !caps.climb && Math.abs(W.level[i] - caps.fromLevel) > 1) return true;
@@ -320,4 +321,89 @@ export function blockedAt(W, x, y, caps) {
 export function footSpot(W, x, y) {
   const i = tileIndex(x, y); if (i < 0) return false;
   return !blockedAt(W, x, y, {});
+}
+
+
+// ---------- Dungeons (v0.4) ----------
+// Each broken den opens onto a dungeon generated from (world seed, den id). It is built in a
+// world-sized grid so the renderer, collision and minimap work unchanged; only a 56×56 corner is used.
+const DW = 56, DH = 56, DOX = 6, DOY = 6;
+const DECOR = { camp: [P.CRATE, P.BONES], lair: [P.BONES, P.BONES], bog: [P.SHROOMS, P.SHROOMS], tomb: [P.BONES, P.CRATE], ice: [P.CRYSTAL, P.BONES], crag: [P.CRYSTAL, P.CRATE], pit: [P.SHROOMS, P.BONES] };
+export function genDungeon(seed, den, lvl) {
+  const R = rng(seed * 31 + den.id * 101 + 5), N = WW * WH;
+  const biome = new Uint8Array(N).fill(B.CAVEWALL), level = new Uint8Array(N).fill(3), prop = new Uint8Array(N), road = new Uint8Array(N), zone = new Uint8Array(N);
+  const room = new Int16Array(N).fill(-1);
+  const floor = (x, y, r = -1) => { if (x < DOX + 1 || y < DOY + 1 || x >= DOX + DW - 1 || y >= DOY + DH - 1) return; const i = idx(x, y); biome[i] = B.CAVE; level[i] = 0; if (r >= 0) room[i] = r; };
+  // rooms
+  const rooms = [];
+  for (let tries = 0; tries < 400 && rooms.length < 11; tries++) {
+    const w = 7 + Math.floor(R() * 5), h = 6 + Math.floor(R() * 4);
+    const x = DOX + 2 + Math.floor(R() * (DW - w - 4)), y = DOY + 2 + Math.floor(R() * (DH - h - 4));
+    if (rooms.some((o) => x < o.x + o.w + 3 && x + w + 3 > o.x && y < o.y + o.h + 3 && y + h + 3 > o.y)) continue;
+    rooms.push({ x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1) });
+  }
+  rooms.forEach((r, k) => { for (let yy = r.y; yy < r.y + r.h; yy++) for (let xx = r.x; xx < r.x + r.w; xx++) floor(xx, yy, k); });
+  // connect with a minimum spanning tree (Prim) plus a couple of loops
+  const d2 = (a, b) => (a.cx - b.cx) ** 2 + (a.cy - b.cy) ** 2;
+  const inTree = new Set([0]), edges = [];
+  while (inTree.size < rooms.length) {
+    let best = null;
+    for (const a of inTree) for (let b = 0; b < rooms.length; b++) if (!inTree.has(b)) { const d = d2(rooms[a], rooms[b]); if (!best || d < best[2]) best = [a, b, d]; }
+    inTree.add(best[1]); edges.push(best);
+  }
+  for (let k = 0; k < 2; k++) { const a = Math.floor(R() * rooms.length), b = Math.floor(R() * rooms.length); if (a !== b) edges.push([a, b, 0]); }
+  const corridor = (a, b) => {
+    let x = a.cx, y = a.cy; const horizFirst = R() < 0.5;
+    const stepTo = (tx, ty) => { while (x !== tx || y !== ty) { if (x !== tx) x += Math.sign(tx - x); else y += Math.sign(ty - y); for (let o = -1; o <= 1; o++) { if (x === tx && y !== ty) floor(x + o, y); else floor(x, y + o); } } };
+    if (horizFirst) { stepTo(b.cx, y); stepTo(b.cx, b.cy); } else { stepTo(x, b.cy); stepTo(b.cx, b.cy); }
+  };
+  for (const [a, b] of edges) corridor(rooms[a], rooms[b]);
+  // graph distance from the entrance picks the boss room (the deepest)
+  const adj = rooms.map(() => []); for (const [a, b] of edges) { adj[a].push(b); adj[b].push(a); }
+  const entrance = 0, dist = rooms.map(() => 1e9); dist[entrance] = 0; const q = [entrance];
+  while (q.length) { const a = q.shift(); for (const b of adj[a]) if (dist[b] > dist[a] + 1) { dist[b] = dist[a] + 1; q.push(b); } }
+  let bossRoom = 1; for (let k = 1; k < rooms.length; k++) if (dist[k] > dist[bossRoom] || (dist[k] === dist[bossRoom] && d2(rooms[k], rooms[0]) > d2(rooms[bossRoom], rooms[0]))) bossRoom = k;
+  const wc = (tx, ty) => ({ x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE });
+  // props: braziers in room corners, themed clutter inside rooms
+  const torches = [], decor = DECOR[den.type] || DECOR.lair;
+  rooms.forEach((r, k) => {
+    for (const [tx, ty] of [[r.x, r.y], [r.x + r.w - 1, r.y], [r.x, r.y + r.h - 1], [r.x + r.w - 1, r.y + r.h - 1]]) {
+      if (R() < (k === bossRoom || k === entrance ? 1 : 0.6)) { prop[idx(tx, ty)] = P.BRAZIER; torches.push(wc(tx, ty)); }
+    }
+    for (let yy = r.y + 1; yy < r.y + r.h - 1; yy++) for (let xx = r.x + 1; xx < r.x + r.w - 1; xx++) {
+      if (Math.abs(xx - r.cx) < 2 && Math.abs(yy - r.cy) < 2) continue;
+      const v = R(); if (v < 0.07) prop[idx(xx, yy)] = decor[R() < 0.7 ? 0 : 1];
+    }
+  });
+  // traps on corridor tiles (floor that belongs to no room)
+  const traps = [];
+  for (let tries = 0; tries < 4000 && traps.length < 7; tries++) {
+    const x = DOX + Math.floor(R() * DW), y = DOY + Math.floor(R() * DH), i = idx(x, y);
+    if (biome[i] !== B.CAVE || room[i] >= 0 || prop[i]) continue;
+    if (traps.some((t) => Math.abs(t.tx - x) + Math.abs(t.ty - y) < 6)) continue;
+    traps.push({ tx: x, ty: y, ...wc(x, y), t: R() * 2.6 });
+  }
+  // foes: a pack in every room except the entrance and the lair
+  const spawn = (DEN_TYPES[den.type] || DEN_TYPES.lair).spawn, foes = [];
+  rooms.forEach((r, k) => {
+    if (k === entrance || k === bossRoom) return;
+    const n = 1 + Math.floor(R() * 3);
+    for (let j = 0; j < n; j++) {
+      const tx = r.x + 1 + Math.floor(R() * (r.w - 2)), ty = r.y + 1 + Math.floor(R() * (r.h - 2));
+      prop[idx(tx, ty)] = 0;
+      foes.push({ key: spawn[Math.floor(R() * spawn.length)], ...wc(tx, ty), hx: (r.cx + 0.5) * TILE, hy: (r.cy + 0.5) * TILE, elite: R() < 0.1, room: k });
+    }
+  });
+  const br = rooms[bossRoom], e0 = rooms[entrance];
+  for (let yy = br.cy - 2; yy <= br.cy + 2; yy++) for (let xx = br.cx - 2; xx <= br.cx + 2; xx++) prop[idx(xx, yy)] = prop[idx(xx, yy)] === P.BRAZIER ? P.BRAZIER : 0;
+  for (let yy = e0.cy - 2; yy <= e0.cy + 2; yy++) for (let xx = e0.cx - 2; xx <= e0.cx + 2; xx++) prop[idx(xx, yy)] = prop[idx(xx, yy)] === P.BRAZIER ? P.BRAZIER : 0;
+  const lord = DEN_LORDS[den.type] || DEN_LORDS.lair;
+  return {
+    seed, isDungeon: true, denId: den.id, denType: den.type, name: DUNGEON_NAMES[den.type] || 'The Depths', lvl,
+    biome, level, prop, road, zone, villages: [], buildings: [], dens: [], shrines: [], nodes: [], wardens: [], chests: [],
+    rooms, bossRoom, traps, torches, foes, rect: { x: DOX, y: DOY, w: DW, h: DH },
+    entry: { x: (e0.cx + 0.5) * TILE, y: (e0.cy + 2) * TILE }, exits: [{ x: (e0.cx + 0.5) * TILE, y: (e0.cy - 0.5) * TILE, kind: 'up' }],
+    lord: { def: lord, x: (br.cx + 0.5) * TILE, y: (br.cy + 0.5) * TILE },
+    start: { x: (e0.cx + 0.5) * TILE, y: (e0.cy + 2) * TILE }, reach: new Uint8Array(N).fill(1),
+  };
 }

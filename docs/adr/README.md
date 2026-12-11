@@ -20,6 +20,7 @@ ADRs capture *why* the code is the way it is: the context at the time, the optio
 | [0012](0012-procedural-webaudio.md) | Generate placeholder sound and music with WebAudio | Accepted (placeholder) | 0.1.0 / 0.3.0 |
 | [0013](0013-rename-to-sigilward.md) | Rename the game from Kinbound to Sigilward | Accepted | 0.3.1 |
 | [0014](0014-branch-pr-and-pages-from-main.md) | Work in branches and PRs; deploy GitHub Pages from `main` | Accepted | 0.3.1 |
+| [0015](0015-dungeon-scene-swap.md) | Run dungeons as a swapped-in world, not a second engine | Accepted | 0.4.0 |
 
 ## How the decisions connect
 
@@ -37,6 +38,8 @@ flowchart TD
   A10[0010 Ride alongside] --> A8
   A1 --> A14[0014 PRs + Pages]
   A1 --> A12[0012 WebAudio]
+  A3 --> A15[0015 Dungeon scene swap]
+  A6 --> A15
 ```
 
 ## Proposed
@@ -45,10 +48,10 @@ Decisions we expect to need soon:
 
 | Topic | Trigger |
 | --- | --- |
-| Scene system for dungeons | 0.4: how the overworld freezes and resumes, and what gets saved |
 | Story data format | 0.6: dialogue trees and quest chains outside `game.js` |
 | Generator versioning | If a world-shape change is ever unavoidable ([ADR-0006](0006-separate-rng-streams.md)) |
 | Automated tests in CI | Before content lock |
+| A formal `Scene` interface | When a third scene type (interiors, sky) arrives ([ADR-0015](0015-dungeon-scene-swap.md)) |
 
 ## Writing a new ADR
 

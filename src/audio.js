@@ -68,6 +68,7 @@ const MOODS = {
   highland: { root: 55, scale: [0, 2, 5, 7, 9], bpm: 78, prog: [0, 4, 5, 3], mel: 0.34 },
   sea:      { root: 59, scale: [0, 2, 4, 7, 9], bpm: 70, prog: [0, 4, 5, 3], mel: 0.3 },
   night:    { root: 57, scale: [0, 3, 5, 7, 10], bpm: 60, prog: [0, 5, 3, 4], mel: 0.22, minor: true },
+  dungeon:  { root: 45, scale: [0, 1, 3, 5, 6, 8, 10], bpm: 58, prog: [0, 1, 0, 5], mel: 0.2, minor: true },
   boss:     { root: 52, scale: [0, 1, 3, 5, 7, 8, 10], bpm: 136, prog: [0, 5, 6, 4], mel: 0.62, minor: true, drums: true },
 };
 let musicGain = null, musicOn = true, mood = 'meadow', nextMood = 'meadow', step = 0, nextT = 0, timer = null, lastNote = 7;

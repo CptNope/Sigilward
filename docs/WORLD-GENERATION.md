@@ -167,6 +167,39 @@ Solid props (trees, pines, palms, cacti, rocks, dead trees) block an 11-unit cir
 | Warden arenas | `rng(seed·13 + 7)` | Preferred biome, more than 55 tiles from the start, more than 26 from villages, more than 12 from dens, more than 45 from other Wardens, reachable (except Kharros, who sits on the peaks). Falls back to any land, and props are cleared in a radius of 6.5 |
 | Gathering nodes | `rng(seed·17 + 3)` | 300 on empty land, one per 4×4 area, not within 7 tiles of a Warden; material chosen from those that grow in the biome |
 
+## Dungeons (0.4)
+
+Every den has a dungeon underneath, generated on entry by `genDungeon(seed, den, level)` from its own stream, `rng(seed·31 + den.id·101 + 5)`. The overworld is never touched. The dungeon lives in a world-sized grid so every system works unchanged; only a 56×56 corner at tile (6, 6) is carved ([ADR-0015](adr/0015-dungeon-scene-swap.md)).
+
+```mermaid
+flowchart TD
+  A[Fill the 320×320 grid with cave wall, level 3] --> B[Place up to 11 rooms<br/>7–11 × 6–9 tiles, 3-tile gaps]
+  B --> C[Minimum spanning tree over room centres<br/>+ 2 random loop edges]
+  C --> D[Carve L-shaped corridors, 3 wide]
+  D --> E[BFS from room 0 = entrance<br/>deepest room = Den Lord's lair]
+  E --> F[Braziers in room corners<br/>themed clutter inside rooms]
+  F --> G[Up to 7 spike traps on corridor tiles<br/>at least 6 apart]
+  G --> H[Brood: 1–3 foes in every room<br/>except the entrance and the lair; 10% elite]
+  H --> I[Clear the centres of the entrance and lair<br/>for the way up and the Den Lord]
+```
+
+| Property | Value |
+| --- | --- |
+| Floor and wall | `CAVE` (level 0) and `CAVEWALL` (level 3, solid for everyone) |
+| Rooms | 9–11 per dungeon (measured over 30 dens); every floor tile reachable from the entrance |
+| Brood | 11–22 foes (average 17.8) from the den type's spawn list, at dungeon level |
+| Dungeon level | den's area level + 1; the Den Lord is one level higher |
+| Spike traps | 7 |
+| Generation time | under 15 ms |
+
+| Den type | Clutter |
+| --- | --- |
+| Bandit Camp | crates, bones |
+| Wolf Den | bones |
+| Fen Hollow, Slime Pit | glowing mushrooms, bones |
+| Sunken Tomb | bones, crates |
+| Rime Grotto, Golem Cairn | crystals, crates or bones |
+
 ## Collision
 
 `blockedAt(world, x, y, caps)` answers "can this actor stand here?":
@@ -175,7 +208,9 @@ Solid props (trees, pines, palms, cacti, rocks, dead trees) block an 11-unit cir
 flowchart TD
   Q[point x,y + caps] --> O{outside map?}
   O -- yes --> X[blocked]
-  O -- no --> F{caps.fly?}
+  O -- no --> CW{cave wall?}
+  CW -- yes --> X
+  CW -- no --> F{caps.fly?}
   F -- yes --> OK[free]
   F -- no --> D{deep water, no bridge,<br/>and not swim?}
   D -- yes --> X
