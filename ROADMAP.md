@@ -6,16 +6,16 @@ This is the plan, not a promise. Milestones are themed content updates, as the [
 
 ## Where things stand
 
-After 0.8.0 "First Light: the slice":
+After 0.9.0 "Under Stone":
 
 | Area | State | Notes |
 | --- | --- | --- |
 | World generation | ✅ Solid | Seeded, about 110 ms; layout stable across versions ([ADR-0006](docs/adr/0006-separate-rng-streams.md)) |
 | Combat core | ✅ Solid | Balance tested by a bot, not yet by people |
-| Party (allies, pets, mounts) | ✅ Deep | Loyalty, gear, stances, second skills and a personal quest per ally; 7 pets; mount upgrades. Pathing is still simple steering |
+| Party (allies, pets, mounts) | ✅ Deep | Loyalty, gear, stances, second skills and a personal quest per ally; 7 pets; mount upgrades. Companions fall back to A* when steering fails |
 | Story | ✅ Real | The Elder, 12 named villagers, 15 side quests (4 of them your allies'), choices and perks, Warden echoes, travel banter, a post-game boss and an epilogue ([STORY](docs/STORY.md)) |
 | Bosses | ✅ 5 Wardens, 7 Den Lords, Hollowmaw | No unique arenas or per-boss music yet |
-| Dungeons | ✅ One per den (34 per world) | Generated rooms, traps and a rune ward; no lever puzzles, one floor |
+| Dungeons | ✅ One per den (34 per world) | Rooms, traps and a rune ward; vaults behind levers or pressure plates, secret rooms, a hazard for 4 den types, two floors for 3; can be revisited |
 | Art | 🟡 Slice half-built | **Polished vector (D) is in the game** (press V); the AI-assisted half (B) waits on Jeremy's images, with prompts, a Sprite Studio and a sheet linter ready ([SLICE](docs/art/SLICE.md)) |
 | Audio | 🟡 Placeholder | Synth SFX and generated music |
 | Multiplayer | ✅ Local, 2 players | A second controller plays an ally or the pet; shared camera with a leash. Online is a later horizon |
@@ -27,15 +27,15 @@ After 0.8.0 "First Light: the slice":
 
 ```mermaid
 pie showData
-  title Where the 0.7 code lives (lines)
-  "game.js: rules, AI, quests, party" : 2116
-  "art.js: vector art" : 904
-  "ui.js: HUD, panels, Journal" : 549
-  "world.js: generation" : 438
+  title Where the 0.9 code lives (lines)
+  "game.js: rules, AI, quests, party, dungeons" : 2266
+  "art.js: vector art, styles, caches" : 1181
+  "world.js: generation, pathing" : 623
+  "ui.js: HUD, panels, Journal" : 563
+  "render.js" : 366
   "story.js: all story text" : 356
-  "render.js" : 348
   "data.js: tunables" : 313
-  "pilot.js: switching and co-op" : 212
+  "pilot.js: switching and co-op" : 213
   "other modules" : 461
 ```
 
@@ -55,10 +55,10 @@ gantt
   0.6 Kinship                     :done, m6, 2026-12-11, 1d
   0.7 Together (co-op, switching) :done, m7, 2026-12-11, 1d
   0.8 First Light I (the slice)   :done, m8, 2026-12-11, 1d
+  0.9 Under Stone (dungeons II)   :done, m9, 2026-12-12, 1d
   section Next
   B images + scorecard            :crit, d1, 2026-12-14, 7d
-  0.9 First Light II (full pass)  :m9, after d1, 28d
-  0.10 Under Stone (dungeons II)  :m10, after m9, 14d
+  0.10 First Light II (full pass) :m10, after d1, 28d
   section Release
   0.11 Steady Hands (polish, a11y):m10x, after m10, 14d
   Human playtest and balance      :crit, pt, after m10x, 14d
@@ -79,8 +79,8 @@ gantt
 | 0.6 | Kinship | Party | Companions you invest in, not just hire | ✅ |
 | 0.7 | Together | Play | Switch who you control; a second player on a controller | ✅ |
 | 0.8 | First Light I | Art | The slice: polished vector in-game, tools and prompts for the AI-assisted half | ✅ |
-| **0.9** | **First Light II** | **Art** | **The full sprite pass in the winning style** | ⏳ waits on the B images and the scorecard |
-| 0.10 | Under Stone | Dungeons II | Puzzles, depth, secrets | Planned |
+| 0.9 | Under Stone | Dungeons II | Puzzles, depth, secrets | ✅ |
+| **0.10** | **First Light II** | **Art** | **The full sprite pass in the winning style** | ⏳ waits on the B images and the scorecard |
 | 0.11 | Steady Hands | Polish | Settings, accessibility, offline, CI | Planned |
 | 1.0 | Sigilward | Release | Content lock, human balance, release criteria met | Planned |
 
@@ -97,7 +97,7 @@ flowchart LR
   ST --> A11y[Colour-blind telegraphs,<br/>text scale, reduced motion]
   CI[Smoke tests in CI] --> CL[Content lock]
   PWA[PWA + self-hosted fonts] --> OFF[Offline play]
-  LV[Lever doors] --> MF[Multi-floor dungeons]
+  LV[Lever doors ✅] --> MF[Multi-floor dungeons ✅]
   PT --> CL
   A11y --> R10((1.0))
   CL --> R10
@@ -161,7 +161,7 @@ A full set was about **100 keys and 950 frames** at 0.5 ([ADR-0017](docs/adr/001
 | Mount upgrades | ✅ Saddles (+8/16/25% speed) and barding (+25/50/80% health), three tiers each. Gallop stamina already existed |
 | Tactics | ✅ Per-ally stances: Balanced, Focus, Guard (Mira heals sooner on Guard) |
 | Party banter | ✅ 14 exchanges as speech bubbles when the party is calm |
-| Better pathing | ⏭ Moved to Under Stone (now 0.10), alongside the dungeon work that needs it most |
+| Better pathing | ✅ Shipped in Under Stone (0.9) as an A* fallback |
 
 ### ✅ 0.7 Together: switching and local co-op (shipped)
 
@@ -185,7 +185,23 @@ A full set was about **100 keys and 950 frames** at 0.5 ([ADR-0017](docs/adr/001
 | B kit | ✅ [docs/art/SLICE.md](docs/art/SLICE.md): what to make, exact prompts in the hero's real colours, Studio settings, a weighted scorecard |
 | B · AI-assisted images | ⏳ Jeremy generates them with his own tool |
 
-### 0.9 First Light II: the full pass
+### ✅ 0.9 Under Stone: dungeons II (shipped)
+
+Pulled ahead of First Light II, which waits on the slice images ([ADR-0022](docs/adr/0022-floors-puzzles-and-fallback-pathing.md)).
+
+| Item | Shipped as |
+| --- | --- |
+| Puzzles | ✅ A sealed vault on 91% of floors, opened by a far-off lever or a timed pressure plate (Hold your companions on it, switch, co-op, or run) |
+| Depth | ✅ Two floors under tombs, slime pits and golem cairns; stairs both ways; a Deep Shrine beside the stairs |
+| Secrets | ✅ A cracked-wall room with an Epic chest on 98% of floors; roll or strike to break it; pets sense it |
+| Identity | ✅ A tint per den type; poison pools (fens), ice (grottoes), crumbling floors (pits, cairns) |
+| Pathing | ✅ A* when steering stops making progress; bounded and memoised; companions shut in a vault rejoin you |
+| Revisits | ✅ Cleared dungeons can be entered again for missed vaults and secrets |
+| Music | ⏭ Per-Warden and per-Den-Lord moods moved to the backlog |
+| Hazards for camps, lairs, tombs | ⏭ Backlog (tombs got the second floor instead) |
+| Scene interface | ⏭ Still not needed: a floor is a dungeon world, not a new scene |
+
+### 0.10 First Light II: the full pass
 
 Starts when the scorecard picks a winner and a new ADR records the sheet conventions.
 
@@ -197,18 +213,6 @@ Starts when the scorecard picks a winner and a new ADR records the sheet convent
 | World | 12 tile sets × 4 variants, 15 props, 6 buildings, dungeon pieces | No unstyled ground left |
 | Fallback | Polished vector for any key without a sprite | A missing file never breaks the game |
 | Budget | Sprite atlas under 4 MB; first load under 3 s on 4G; polished under 8 ms per frame on a laptop | Measured |
-
-### 0.10 Under Stone: dungeons II
-
-| Item | Detail |
-| --- | --- |
-| Puzzles | Lever doors and pressure plates (deferred from 0.4) |
-| Depth | Two-floor dungeons for the tougher den types, with a midpoint shrine |
-| Secrets | A cracked-wall secret room per dungeon, found by rolling into it or by a pet's sense |
-| Identity | Tile palettes per den type, and a unique hazard each (ice floors, poison pools, collapsing tiles) |
-| Music | Per-Warden and per-Den-Lord music moods |
-| Scene interface | Formalise `Scene` (`enter`, `tick`, `exit`) before adding a third scene type ([ADR-0015](docs/adr/0015-dungeon-scene-swap.md)) |
-| Pathing | A* for companions when steering fails (moved from 0.6) |
 
 ### 0.11 Steady Hands: polish, accessibility, reliability
 
@@ -290,10 +294,10 @@ mindmap
 | --- | --- | --- |
 | World generation | under 300 ms on a laptop | about 110 ms (median of 8 seeds, max 157) |
 | Frame time | under 8 ms laptop, under 16 ms budget phone | laptop fine; phone not yet measured |
-| JavaScript | under 500 KB unminified | 384 KB |
+| JavaScript | under 500 KB unminified | 411 KB |
 | Save size | under 64 KB | about 18 KB mid-game |
 | Frame time, polished (0.8) | under 8 ms laptop | 4.0 ms (headless, software rendering); 6.3 ms phone viewport |
-| Sprites (from 0.9) | under 4 MB total | none yet |
+| Sprites (from 0.10) | under 4 MB total | none yet |
 | First load on 4G | under 3 s | not measured |
 
 ## Value vs effort
@@ -330,14 +334,13 @@ quadrantChart
 | Automated smoke tests in CI | High | Low-med | 0.11, sooner if possible | Port the headless playtests into `tools/`; GitHub Actions with headless Chrome |
 | PWA install and offline play | High | Low | 0.11 | Pages only; needs self-hosted fonts |
 | Seed links | Med | Low | 1.x | `?seed=42` in the URL starts that world |
-| Lever doors and pressure plates | Med | Med | 0.10 | Deferred from 0.4; rooms are ready for them |
-| Multi-floor dungeons, secret rooms | Med | Med | 0.10 | Needs the `Scene` interface first |
 | Branching quest steps | Med | Med | When a quest needs it | `next` on choice options ([ADR-0016](docs/adr/0016-data-driven-side-quests.md)) |
 | Chunked ground rendering | Med | Med | 0.11 | 16×16-tile chunks in offscreen canvases; redraw on zoom |
-| Better companion pathing | Med | Med | 0.10 | A* over the tile grid with cliff rules, only when steering fails; matters most in multi-floor dungeons |
 | Pet gear or collars | Low–Med | Low | After 1.0 | Same pattern as ally gear ([ADR-0018](docs/adr/0018-companion-progression-on-the-party.md)) |
 | More banter | Low | Low | Fill-in | Lines for three-way parties and for specific places (Warden lairs, dungeons) |
-| Per-boss music themes | Med | Low | 0.10 | New moods in `audio.js` |
+| Per-boss music themes | Med | Low | Fill-in | New moods in `audio.js`; moved out of Under Stone |
+| Hazards for camps, lairs and tombs | Low | Low | Fill-in | E.g. tripwires, collapsing bones; one `DEN_HAZARD` entry and a tick rule each |
+| Foes path round corners | Low | Med | 0.11 if playtests ask | Reuse `followTo()` for chasing foes |
 | Real music and SFX | Med | Med–High | Before 1.0 | Same decision shape as the art; can follow the art choice |
 | Localisation | Low–Med | Med | After 1.0 | All text is already in `story.js` and `data.js`, which makes this feasible |
 | Fishing | Low | Low-med | Fill-in | A coast activity; ties into alchemy |
@@ -355,7 +358,7 @@ quadrantChart
 | Online co-op swallows the schedule | Medium | High | Kept after 1.0 and scoped to a spike first |
 | Content outgrows any art budget | High | Medium | Freeze the key list when 0.7 starts; new content after that reuses keys. 0.6 added 3 pet keys |
 | Balance never meets real players | Medium | High | Human playtest is a hard 1.0 gate, not a nice-to-have |
-| `game.js` keeps growing (2,117 lines) | High | Medium | Split quests, bosses and dungeons into modules during 0.11, guarded by smoke tests (0.7 already moved control into `pilot.js`) |
+| `game.js` keeps growing (2,266 lines) | High | Medium | Split quests, bosses and dungeons into modules during 0.11, guarded by smoke tests (0.7 already moved control into `pilot.js`) |
 | A world-generation change breaks saves | Low | High | The fingerprint check on every PR; ADR-0006 rules |
 | localStorage is cleared | Medium | Medium | Save codes now; save slots and an auto-backup in 0.11 |
 | Licences for packs or tools block an open repo | Medium | Medium | Read licences before buying; keep paid assets out of the public repo if needed |
@@ -364,7 +367,7 @@ quadrantChart
 
 | Issue | Impact | Workaround or plan |
 | --- | --- | --- |
-| Companions can get stuck behind long cliff walls | Low | They teleport to you beyond 640 units; A* pathing in 0.10 |
+| A plate puzzle can need a quick run when you play alone | Low | By design: the hold time is set from the walk back; rolling helps |
 | Keyboard-only auto-aim ignores unprovoked wild beasts | By design | Face the beast or aim with the mouse to start taming ([ADR-0011](docs/adr/0011-subdue-before-tame.md)) |
 | Hollowmaw and every boss balanced by bot only | Medium | Human playtest before 1.0 |
 | Named villagers have two idle lines each | Low | Allies now have 3–5 lines and banter; villagers next |

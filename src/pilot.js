@@ -9,6 +9,7 @@ import { Input, P2Input } from './input.js';
 import { sfx } from './audio.js';
 import * as UI from './ui.js';
 import {
+  followTo,
   companions, valid, hostileTo, moveActor, terrainMult, moveTo, placeNear, meleeArc, fire, float, ring, burst,
   slashFx, fight, companionSkill, companionSkill2, companionPassives, usePotion, doInteract, mountSpd, damage,
 } from './game.js';
@@ -192,7 +193,7 @@ export function heroAI(p, dt) {
   if (t && Math.hypot(lead.x - p.x, lead.y - p.y) < 420) { fight(p, t, dt, sp * 0.95); return; }
   const d = Math.hypot(lead.x - p.x, lead.y - p.y);
   if (d > 700) { placeNear(p, lead.x, lead.y, 50); burst(p.x, p.y, p.lvv, 6, '#cfe8ff', 30); return; }
-  if (d > 56) { moveTo(p, lead.x - Math.cos(lead.mvFace || 0) * 40, lead.y - Math.sin(lead.mvFace || 0) * 30, d > 200 ? sp * 1.3 : sp, dt, 12); p.mvFace = p.face; }
+  if (d > 56) { followTo(p, lead.x - Math.cos(lead.mvFace || 0) * 40, lead.y - Math.sin(lead.mvFace || 0) * 30, d > 200 ? sp * 1.3 : sp, dt, 12); p.mvFace = p.face; }
   else { p.moving = false; }
 }
 

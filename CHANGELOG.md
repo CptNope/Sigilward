@@ -31,9 +31,44 @@ timeline
                    : Art direction decided
     0.8.0 First Light I : Polished vector style, V to switch
                         : Sprite Studio, sheet linter, slice kit
+  section 2026-12-12
+    0.9.0 Under Stone : Vaults with levers and pressure plates
+                      : Secret rooms, hazards, two-floor dungeons, A* companions
 ```
 
 ## [Unreleased]
+
+## [0.9.0] — 2026-12-12 · Under Stone
+
+Dungeons II. Pulled forward from 0.10 because it doesn't depend on the art slice ([ADR-0022](docs/adr/0022-floors-puzzles-and-fallback-pathing.md)).
+
+### Added
+- **Sealed vaults.** Most dungeon floors (91%) wall off a dead-end room behind iron bars, with a chest inside (Rare or better, two Healing Draughts, extra gold). Two ways in:
+  - **Lever**: somewhere far from the vault; press **E** to pull it and the bars stay up.
+  - **Pressure plate**: in the next room. The bars rise while someone stands on it and fall a few seconds after they step off (3.5–7 s, from the walk back). Stand on it and order your companions to **Hold (3)**, switch to someone else with **C**, bring a second player, or run for it.
+- **Secret rooms.** Almost every floor (98%) hides a chamber behind a cracked north wall, holding an **Epic** chest, a Treat and gold. **Roll or strike into the crack** to break it. A **pet** sniffs it out from a distance, and the crack glows once it has.
+- **Two-floor dungeons** under Sunken Tombs, Slime Pits and Golem Cairns. Floor 1's deepest room holds the **stairs down** and a **Deep Shrine** (rest to fully heal and revive the party); the Den Lord waits on floor 2, one level higher. Stairs work both ways, and each floor keeps its state for the visit.
+- **Hazards by den type:**
+  - **Fen Hollow: poison pools.** 3 + 1.1 × level damage every half second while you stand in one (rolling through is safe).
+  - **Rime Grotto: ice.** You keep your momentum and steer instead of stopping.
+  - **Slime Pit and Golem Cairn: crumbling floor.** Cracked tiles shake when stepped on and fall 0.8 s later, hitting anyone on them for 12% of their health and leaving a hole.
+- **Each den type tints its dungeon** (pale bone tombs, blue ice, purple slime pits, green fens…).
+- **Companions find their way.** When steering stops getting them closer, companions (and the hero while you play someone else) work out a route with A* and walk it, instead of waiting for the 640-unit teleport. If they're truly shut in, they rejoin you.
+- **Return to cleared dungeons.** A den whose lord has fallen can be entered again for vaults and secrets you missed; the lord's room has a way out.
+- Sprite keys `stairs_down`, `gate`, `lever` and `plate`.
+
+### Changed
+- Milestones renumbered: Under Stone ships as 0.9; First Light II (the full art pass) is 0.10, waiting on the slice images; Steady Hands stays 0.11.
+- The location line reads "*Dungeon* · Depth *n*" in two-floor dungeons.
+- A cleared den's entrance stays open instead of collapsing.
+
+### Not in this release (moved)
+- Per-Warden and per-Den-Lord music moods, and hazards for Bandit Camps, Wolf Dens and Sunken Tombs (tombs got the second floor instead): backlog.
+- The `Scene` interface: still not needed; floors are dungeon worlds ([ADR-0022](docs/adr/0022-floors-puzzles-and-fallback-pathing.md)).
+
+### Compatibility
+- No save changes. Vault and secret chests are remembered by id in `opened`; nothing else below ground is saved, as before. Saves from 0.8.0 load (tested).
+- No world-generation changes (fingerprint identical). Every dungeon's first floor keeps its 0.8 rooms, traps and entrance (102 of 102 checked); new features use their own random stream.
 
 ## [0.8.0] — 2026-12-11 · First Light: the slice
 
@@ -302,6 +337,7 @@ The first half of the art slice. The polished vector style (D) is in the game; t
 - Sprite override layer with `assets/sprites/manifest.json` and a written spec.
 
 [Unreleased]: https://github.com/CptNope/Sigilward/compare/main...HEAD
+[0.9.0]: https://github.com/CptNope/Sigilward/pull/8
 [0.8.0]: https://github.com/CptNope/Sigilward/pull/7
 [0.7.0]: https://github.com/CptNope/Sigilward/pull/6
 [0.6.0]: https://github.com/CptNope/Sigilward/pull/5

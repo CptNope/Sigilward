@@ -280,6 +280,18 @@ Every action maps to a list of codes, so supporting a new device means adding co
 
 `G.scene` is `world` or `dungeon`. A dungeon is a world-shaped object swapped into `G.world`, with its own fog, while the surface world, fog and loot are stashed in `G.dungeon.surface` ([ADR-0015](adr/0015-dungeon-scene-swap.md)).
 
+From 0.9 a dungeon can have two floors. Each floor is another dungeon world; `goFloor(n, arrive)` stores the current floor (world, fog, remaining foes, loot) in `G.dungeon.cache` and swaps in the next, generating it the first time ([ADR-0022](adr/0022-floors-puzzles-and-fallback-pathing.md)). `G.dungeon.D` and `G.dungeon.floor` point at the floor you're on.
+
+| Dungeon world field (0.9) | Holds |
+| --- | --- |
+| `floor`, `floors`, `downAt` | Depth, total floors, where you arrive when you climb back up |
+| `door`, `doorShut`, `doors`, `vault` | Bar tiles, whether they block, their positions, and the vault (`kind`, `open`, `t`, `hold`, `anim`) |
+| `levers`, `plates` | `{ x, y, pulled }`, `{ x, y, down }` |
+| `cracks`, `rests` | Cracked walls (`broken`, `sensed`), Deep Shrines |
+| `haz`, `crumble`, `tint` | Hazard per tile (1 poison, 2 ice, 3 crumbling, 4 hole), tiles about to fall (index → time), the floor tint |
+
+`underStoneTick()` runs inside `dungeonTick()`: plates and bars, cracks and pet sense, hazards.
+
 | System | Overworld | Dungeon |
 | --- | --- | --- |
 | Spawner, weather, travel, mounts | on | off |

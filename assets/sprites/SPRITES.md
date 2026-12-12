@@ -73,6 +73,15 @@ Animation names the game asks for: `idle`, `walk`, `attack`, `hurt`, `roll` (pla
 "tile_grass": { "src": "tiles/grass.png", "frameW": 32, "frameH": 24, "variants": 4, "pixel": true }
 ```
 
+## Dungeon pieces (0.9)
+
+| Key | Drawn as | Animations used |
+| --- | --- | --- |
+| `stairs_down` | The way to a dungeon's lower floor | `idle` |
+| `gate` | One tile of vault bars | `idle` (shut), `attack` (open) |
+| `lever` | A wall lever | `idle`, `attack` (pulled) |
+| `plate` | A pressure plate | `idle`, `attack` (pressed) |
+
 ## Art styles and tools (0.8)
 
 Sheets show only in the **Sprites** art style. Press **V** to cycle Classic, Polished and Sprites; the game picks Sprites by itself when the manifest lists sheets and no style was saved. Any key without a sheet draws in Polished vector, so a half-finished set still looks consistent.

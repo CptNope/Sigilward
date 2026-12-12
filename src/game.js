@@ -4,7 +4,7 @@ import { TILE, WW, WH, LVL, YSQ, DAY_LEN, SAVE_KEY, OLD_SAVE_KEYS, TAU } from '.
 import { B, BIOME, ENEMIES, SPAWN, BEASTS, MOUNTS, ALLIES, DEN_TYPES, QUESTS, PROJ, PET_NAMES, TIPS, RAR, makeItem, bumpItemId, WARDENS, TALENTS, CAP_COST, ALLY_SKILLS, PET_SKILLS, bondLevel, MATS, NODE_REGROW_DAYS, ELIXIRS, RECIPES, REFORGE_MAX, reforgeCost, MARK_NAMES, BOUNTY_MAX, WEATHER, WEATHER_BY_BIOME, DEN_LORDS, DUNGEON_NAMES, HUNGER, LOYALTY_XP, loyaltyLevel, LOYALTY_GAIN, ALLY_SKILLS2, STANCES, MOUNT_UPGRADES } from './data.js';
 import { ELDER, STORY, ECHOES, NPCS, SIDE, RUMOURS, ALLY_TALK, BANTER } from './story.js';
 import { addLooks } from './art.js';
-import { genWorld, genDungeon, blockedAt, tileIndex } from './world.js';
+import { genWorld, genDungeon, blockedAt, tileIndex, findPath, DEEP_DENS, HAZ } from './world.js';
 import { clamp, lerp, dist, angDiff, rng, pick } from './util.js';
 import { Input } from './input.js';
 import { sfx, setMood, setRain, thunder } from './audio.js';
@@ -479,11 +479,20 @@ function updatePlayer(p, dt) {
     p.gallop = !!m && Input.down('roll') && p.st > 2 && mv.mag > 0.1;
     if (p.gallop) p.st -= 22 * (1 - 0.25 * T('rider')) * dt;
     const sp = p.spd * (m ? mountSpd(p.riding) * (1 + 0.08 * T('rider')) : 1) * terrainMult(p) * (p.gallop ? 1.45 : 1) * (p.atkT > 0 && !m ? 0.55 : 1) * (p.slowT > 0 ? 0.6 : 1) * (G.buffs.swift > 0 ? 1.2 : 1);
-    if (mv.mag > 0.05) {
+    const W0 = G.world, onIce = !m && W0.haz && W0.haz[tileIndex(p.x, p.y)] === HAZ.ICE;
+    if (onIce) { // v0.9: ice keeps your momentum; you steer, you don't stop
+      const k = Math.min(1, dt * 1.7), wx = mv.mag > 0.05 ? mv.x * sp * 1.15 * mv.mag : 0, wy = mv.mag > 0.05 ? mv.y * sp * 1.15 * mv.mag : 0;
+      p.ivx = (p.ivx || 0) + (wx - (p.ivx || 0)) * k; p.ivy = (p.ivy || 0) + (wy - (p.ivy || 0)) * k;
+      if (!moveActor(p, p.ivx * dt, p.ivy * dt)) { p.ivx *= 0.3; p.ivy *= 0.3; }
+      p.moving = Math.hypot(p.ivx, p.ivy) > 14;
+      if (mv.mag > 0.05) { p.mvFace = Math.atan2(mv.y, mv.x); if (aim == null && !(p.spin > 0)) p.face = p.mvFace; }
+    } else if (mv.mag > 0.05) {
+      if (p.ivx || p.ivy) { moveActor(p, p.ivx * dt * 0.5, p.ivy * dt * 0.5); p.ivx *= 0.8; p.ivy *= 0.8; if (Math.hypot(p.ivx, p.ivy) < 10) p.ivx = p.ivy = 0; }
       moveActor(p, mv.x * sp * dt * mv.mag, mv.y * sp * dt * mv.mag); p.moving = true; p.mvFace = Math.atan2(mv.y, mv.x);
       if (aim == null && !(p.spin > 0)) p.face = p.mvFace;
       if (p.gallop && R() < 0.6) G.parts.push({ x: p.x - Math.cos(p.mvFace) * 14, y: p.y - Math.sin(p.mvFace) * 10, z: 2, lv: p.lvv, col: 'rgba(200,180,140,.6)', size: 5, life: 0.4, max: 0.4, grow: 1.4 });
-    } else p.moving = false;
+    } else if (p.ivx || p.ivy) { moveActor(p, p.ivx * dt, p.ivy * dt); p.ivx *= 0.85; p.ivy *= 0.85; if (Math.hypot(p.ivx, p.ivy) < 10) p.ivx = p.ivy = 0; p.moving = !!p.ivx; }
+    else p.moving = false;
     if (aim != null && !(p.spin > 0)) p.face = aim;
     if (!m && Input.pressed('roll') && p.st >= 22) {
       p.st -= 22; p.rollT = 0.3; p.rollA = mv.mag > 0.1 ? Math.atan2(mv.y, mv.x) : p.face; p.iframes = 0.34; sfx('roll');
@@ -761,8 +770,35 @@ function updateCompanion(c, dt) {
     if (l) { moveTo(c, l.x, l.y, sp * 1.2, dt, 4); return; }
   }
   const s = slotPos(c), ds = Math.hypot(s.x - c.x, s.y - c.y);
-  if (ds > 14) moveTo(c, s.x, s.y, ds > 140 ? sp * 1.45 : ds > 40 ? sp : sp * 0.6, dt, 10);
-  else { c.moving = false; if (!p.moving) c.face = p.face; }
+  if (ds > 14) followTo(c, s.x, s.y, ds > 140 ? sp * 1.45 : ds > 40 ? sp : sp * 0.6, dt, 10);
+  else { c.moving = false; c.path = null; if (!p.moving) c.face = p.face; }
+}
+// v0.9: steer straight at the goal; if that stops getting closer, find a way round with A* and walk it
+export function followTo(e, x, y, sp, dt, stop) {
+  if (e.path && e.path.length) {
+    const end = e.path[e.path.length - 1];
+    if (Math.hypot(end.x - x, end.y - y) > 3 * TILE || G.t > e.pathUntil) e.path = null; // the goal moved on, or the path is old
+    else {
+      const wp = e.path[0];
+      if (moveTo(e, wp.x, wp.y, sp, dt, 8)) e.path.shift();
+      if (!e.path.length) e.path = null;
+      return;
+    }
+  }
+  moveTo(e, x, y, sp, dt, stop);
+  // every 0.7 s: if the goal held still but we got no closer, steering is stuck behind something
+  e.chkT = (e.chkT || 0) - dt;
+  if (e.chkT > 0) return;
+  e.chkT = 0.7; e.noPath = e.noPath || 0;
+  const now = Math.hypot(x - e.x, y - e.y), goalMoved = e.chkGX == null ? 0 : Math.hypot(x - e.chkGX, y - e.chkGY);
+  if (now > 60 && e.chkD != null && e.chkD - now < 12 && goalMoved < 40 && G.t > (e.pathRetry || 0)) {
+    e.pathRetry = G.t + 1.2;
+    const t0 = performance.now(), path = findPath(G.world, e.x, e.y, x, y, caps(e), G.world.isDungeon ? 2500 : 1200);
+    G.pathMs = (G.pathMs || 0) + performance.now() - t0; G.pathMax = Math.max(G.pathMax || 0, performance.now() - t0);
+    if (path) { e.path = path; e.pathUntil = G.t + 6; e.noPath = 0; G.pathCount = (G.pathCount || 0) + 1; }
+    else if (++e.noPath >= 3) { e.noPath = 0; placeNear(e, x, y, 30); burst(e.x, e.y, e.lvv, 6, '#cfe8ff', 30); } // truly cut off (shut in a vault): rejoin
+  }
+  e.chkD = now; e.chkGX = x; e.chkGY = y;
 }
 function updateVillager(e, dt) {
   const p = G.player, d = Math.hypot(p.x - e.x, p.y - e.y);
@@ -897,10 +933,12 @@ export function findInteract() {
     }
   }
   if (G.scene === 'world') for (const dn of W.dens) {
-    if (!G.cleared.has(dn.id) || G.delved.has(dn.id)) continue;
-    const d = Math.hypot(dn.x - p.x, dn.y - p.y); if (d < 56) consider(d, { type: 'descend', den: dn, label: `Descend into the ${DUNGEON_NAMES[dn.type]}` });
+    if (!G.cleared.has(dn.id)) continue;
+    const d = Math.hypot(dn.x - p.x, dn.y - p.y); if (d < 56) consider(d, { type: 'descend', den: dn, label: G.delved.has(dn.id) ? `Return to the ${DUNGEON_NAMES[dn.type]}` : `Descend into the ${DUNGEON_NAMES[dn.type]}` });
   }
-  for (const ex of W.exits || []) { const d = Math.hypot(ex.x - p.x, ex.y - p.y); if (d < 50) consider(d - 5, { type: 'ascend', label: 'Climb back to the surface' }); }
+  for (const ex of W.exits || []) { const d = Math.hypot(ex.x - p.x, ex.y - p.y); if (d < 50) consider(d - 5, { type: 'ascend', kind: ex.kind, label: ex.kind === 'down' ? 'Descend to the lower floor' : ex.kind === 'rise' ? 'Climb back up the stairs' : 'Climb back to the surface' }); }
+  for (const lv of W.levers || []) { const d = Math.hypot(lv.x - p.x, lv.y + 10 - p.y); if (d < 50 && !lv.pulled) consider(d - 4, { type: 'lever', lv, label: 'Pull the lever' }); }
+  for (const rs of W.rests || []) { const d = Math.hypot(rs.x - p.x, rs.y - p.y); if (d < 54) consider(d, { type: 'rest', s: rs, label: 'Rest at the Deep Shrine' }); }
   for (const n of W.nodes || []) { if (Math.abs(n.x - p.x) > 60 || Math.abs(n.y - p.y) > 60 || !nodeReady(n)) continue; const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < 42) consider(d, { type: 'gather', n, label: `Gather ${MATS[n.kind].name}` }); }
   for (const c of W.chests) if (!G.opened.has(c.id)) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < 46) consider(d, { type: 'chest', c, label: 'Open the chest' }); }
   for (const s of W.shrines) { const d = Math.hypot(s.x - p.x, s.y - p.y); if (d < 54) consider(d, { type: 'shrine', s, label: G.shrines.has(s.id) ? `Rest at the ${s.name}` : `Awaken the ${s.name}` }); }
@@ -921,7 +959,9 @@ export function doInteract(it) {
     case 'inn': case 'stable': case 'shop': case 'board': UI.openPanel(it.type, it.v); sfx('ui'); break;
     case 'gather': gather(it.n); break;
     case 'descend': enterDungeon(it.den); break;
-    case 'ascend': exitDungeon(false); break;
+    case 'ascend': if (it.kind === 'down' || it.kind === 'rise') changeFloor(it.kind); else exitDungeon(false); break;
+    case 'lever': pullLever(it.lv); break;
+    case 'rest': restAtDeepShrine(it.s); break;
     case 'well': heal(p, Math.round(p.maxHp * 0.25)); for (const c of companions()) heal(c, Math.round(c.maxHp * 0.25)); sfx('heal'); break;
     case 'chest': openChest(it.c); break;
     case 'shrine': {
@@ -960,10 +1000,12 @@ function openChest(c) {
   G.opened.add(c.id); sfx('open');
   const lvl = c.lvl ?? levelFor(c.x, c.y) + (c.cat === 'wild' ? 0 : 2);
   dropGold(c.x, c.y + 10, c.cat === 'wild' ? 20 + lvl * 8 : 120 + lvl * 20);
-  dropItem(c.x, c.y + 10, makeItem(R, lvl, null, c.cat === 'wild' ? 0 : 2));
+  dropItem(c.x, c.y + 10, makeItem(R, lvl, null, c.minRar ?? (c.cat === 'wild' ? 0 : 2)));
+  if (c.cat === 'vault') { dropLoot(c.x, c.y + 10, 'potion', 2); dropGold(c.x + 12, c.y + 6, 60 + lvl * 15); }
+  if (c.cat === 'secret') { dropLoot(c.x, c.y + 10, 'treat', 1); dropGold(c.x - 12, c.y + 6, 80 + lvl * 20); G.stats.secretChests = (G.stats.secretChests || 0) + 1; }
   if (R() < 0.5) dropLoot(c.x, c.y + 10, 'potion', 1);
   if (R() < 0.4) dropLoot(c.x, c.y + 10, 'treat', 1);
-  ring(c.x, c.y, levelAtXY(c.x, c.y), 4, 40, '#f2d45a');
+  ring(c.x, c.y, levelAtXY(c.x, c.y), 4, 40, c.cat === 'secret' ? '#c792ff' : '#f2d45a');
   if (c.cat === 'peak') questEvent('peak'); if (c.cat === 'island') questEvent('island');
   saveGame();
 }
@@ -1163,7 +1205,7 @@ export function update(dt) {
 }
 export const regionName = () => {
   const p = G.player, W = G.world;
-  if (W.isDungeon) return W.name;
+  if (W.isDungeon) return W.floors > 1 ? `${W.name} · Depth ${W.floor}` : W.name;
   const v = W.villages.find((v) => Math.hypot(v.x - p.x, v.y - p.y) < 11 * TILE);
   if (v) return v.name;
   const i = tileIndex(p.x, p.y); return i < 0 ? 'Open Sea' : BIOME[W.biome[i]].name;
@@ -1631,40 +1673,68 @@ const trapOwner = { team: 'foe', kind: 'trap', x: 0, y: 0, atk: 0 };
 export function enterDungeon(den) {
   const p = G.player;
   if (G.scene !== 'world') return;
-  const lvl = levelFor(den.x, den.y) + 1, D = genDungeon(G.seed, den, lvl);
+  const lvl = levelFor(den.x, den.y) + 1, floors = DEEP_DENS.has(den.type) ? 2 : 1;
   if (G.mountEnt) { removeEnt(G.mountEnt); G.mountEnt = null; }
   if (p.riding) p.riding = null;
   for (const c of companions()) c.riding = null;
-  G.dungeon = { den, D, returnX: den.x, returnY: den.y + 70, surface: { world: G.world, fog: G.fog, loot: G.loot }, fog: new Uint8Array(WW * WH), brood: 0 };
-  G.scene = 'dungeon'; G.world = D; G.fog = G.dungeon.fog;
-  G.ents = G.ents.filter((e) => e.kind === 'player' || e.kind === 'ally' || e.kind === 'pet');
-  G.loot = []; G.projs = []; G.marks = []; G.boss = null; G.holdAt = null; if (G.cmd === 'hold') G.cmd = 'follow';
-  p.x = D.entry.x; p.y = D.entry.y; p.lvv = 0; p.kbx = p.kby = 0;
-  for (const c of companions()) { placeNear(c, p.x, p.y, 30); c.target = null; c.downed = false; }
+  G.dungeon = { den, lvl, floors, floor: 0, cache: {}, D: null, returnX: den.x, returnY: den.y + 70, surface: { world: G.world, fog: G.fog, loot: G.loot }, fog: null, brood: 0 };
+  G.scene = 'dungeon';
+  G.ents = G.ents.filter(isPartyBody);
+  G.holdAt = null; if (G.cmd === 'hold') G.cmd = 'follow';
+  goFloor(1, 'entry');
+  const D = G.world;
+  UI.banner(D.name, G.delved.has(den.id) ? 'Cleared · The Depths' : floors > 1 ? 'The Depths · two floors' : 'The Depths'); sfx('den');
+  if (!G.delved.has(den.id)) UI.toast(floors > 1 ? 'The Den Lord waits on the lower floor. Find the way down.' : 'A rune ward shields the Den Lord. Clear every room of its brood to break it.', '#c99aff');
+  setRain(0, 0); setMood('dungeon');
+}
+const isPartyBody = (e) => e.kind === 'player' || e.kind === 'ally' || e.kind === 'pet';
+// Floors are generated once per visit and cached, so going back up finds the same foes, bars and loot (v0.9)
+export function goFloor(n, arrive) {
+  const dg = G.dungeon, p = G.player;
+  if (dg.floor) dg.cache[dg.floor] = { D: G.world, fog: G.fog, foes: G.ents.filter((e) => !isPartyBody(e) && !e.removed), loot: G.loot };
+  let c = dg.cache[n];
+  if (!c) { const D = genDungeon(G.seed, dg.den, dg.lvl + n - 1, n, dg.floors); c = { D, fog: new Uint8Array(WW * WH), foes: spawnFloor(D), loot: [] }; }
+  const D = c.D;
+  G.world = D; G.fog = c.fog; G.loot = c.loot; dg.D = D; dg.fog = c.fog; dg.floor = n;
+  G.ents = G.ents.filter(isPartyBody).concat(c.foes);
+  G.projs = []; G.marks = []; G.boss = null;
+  const at = arrive === 'up' && D.downAt ? D.downAt : D.entry;
+  p.x = at.x; p.y = at.y; p.lvv = 0; p.kbx = p.kby = 0; p.ivx = p.ivy = 0;
+  for (const e of companions()) { placeNear(e, p.x, p.y, 30); e.target = null; e.path = null; }
+  for (const e of G.ents) if (isPartyBody(e) && e !== p && !companions().includes(e)) placeNear(e, p.x, p.y, 30);
+  G.cam.x = p.x; G.cam.y = p.y;
+  UI.buildWorldImage();
+}
+function spawnFloor(D) {
+  const out = [], lvl = D.lvl;
   for (const f of D.foes) {
     const e = makeEnemy(f.key, f.x, f.y, lvl, { elite: f.elite }); e.hx = f.hx; e.hy = f.hy; e.dng = true; e.aggro = Math.min(e.aggro, 200); e.lvv = 0;
-    G.ents.push(e);
+    out.push(e);
   }
-  const L = D.lord, ld = L.def, hm = 2 * (1 + 0.26 * (lvl - 1));
-  const lord = actor({
-    kind: 'boss', mini: true, team: 'foe', wid: 'lord-' + den.type, wd: ld, art: ld.art, col: ld.col0 || ld.col, name: ld.name, x: L.x, y: L.y, hx: L.x, hy: L.y, r: ld.r, size: ld.size, lvl: lvl + 1,
+  const L = D.lord, dn = G.dungeon.den;
+  if (!L) return out;
+  if (G.delved.has(dn.id)) { D.exits.push({ x: L.x, y: L.y + 2.5 * TILE, kind: 'up' }); return out; } // cleared before: no lord, a way out where it fell
+  const ld = L.def, hm = 2 * (1 + 0.26 * (lvl - 1));
+  out.push(actor({
+    kind: 'boss', mini: true, team: 'foe', wid: 'lord-' + dn.type, wd: ld, art: ld.art, col: ld.col0 || ld.col, name: ld.name, x: L.x, y: L.y, hx: L.x, hy: L.y, r: ld.r, size: ld.size, lvl: lvl + 1,
     maxHp: Math.round(ld.hp * hm), hp: Math.round(ld.hp * hm), atk: ld.atk * 1.1 * (1 + 0.13 * lvl), def: ld.def + lvl * 0.5, spd: ld.spd, fly: !!ld.fly,
     aggro: 280, engaged: false, phase: 0, qi: 0, cd: 1.5, busy: 0, range: 50, xp: 160 + lvl * 40, elite: true, warded: true,
-  });
-  G.ents.push(lord);
-  G.cam.x = p.x; G.cam.y = p.y;
-  UI.buildWorldImage(); UI.banner(D.name, 'The Depths'); sfx('den');
-  UI.toast('A rune ward shields the Den Lord. Clear every room of its brood to break it.', '#c99aff');
-  setRain(0, 0); setMood('dungeon');
+  }));
+  return out;
+}
+function changeFloor(kind) {
+  const dg = G.dungeon;
+  if (kind === 'down') { goFloor(dg.floor + 1, 'entry'); UI.banner(G.world.name, `Depth ${dg.floor}`); sfx('den'); if (!G.delved.has(dg.den.id) && G.world.lord) UI.toast('The Den Lord’s lair. A rune ward shields it until this floor’s brood is dead.', '#c99aff'); }
+  else { goFloor(dg.floor - 1, 'up'); UI.toast('You climb back up the stairs'); sfx('whistle'); }
 }
 export function exitDungeon(silent) {
   const dg = G.dungeon; if (!dg) return;
   const p = G.player;
   G.world = dg.surface.world; G.fog = dg.surface.fog; G.loot = dg.surface.loot;
   G.scene = 'world'; G.dungeon = null; G.boss = null; G.marks = []; G.projs = [];
-  G.ents = G.ents.filter((e) => e.kind === 'player' || e.kind === 'ally' || e.kind === 'pet');
-  p.x = dg.returnX; p.y = dg.returnY; p.lvv = levelAtXY(p.x, p.y); p.kbx = p.kby = 0;
-  for (const c of companions()) { placeNear(c, p.x, p.y, 40); c.target = null; }
+  G.ents = G.ents.filter(isPartyBody);
+  p.x = dg.returnX; p.y = dg.returnY; p.lvv = levelAtXY(p.x, p.y); p.kbx = p.kby = 0; p.ivx = p.ivy = 0;
+  for (const c of companions()) { placeNear(c, p.x, p.y, 40); c.target = null; c.path = null; }
   G.cam.x = p.x; G.cam.y = p.y; G.spawnT = 2;
   UI.buildWorldImage();
   if (!silent) { UI.toast('You climb back into the daylight'); sfx('whistle'); saveGame(); }
@@ -1687,7 +1757,87 @@ function dungeonTick(dt) {
     const near = G.ents.some((e) => e.team === 'hero' && Math.hypot(e.x - t.x, e.y - t.y) < 300);
     if (near) { trapOwner.x = t.x; trapOwner.y = t.y; mark(t.x, t.y, 0, 24, 0.85, 10 + D.lvl * 3.5, trapOwner, { kb: 160 }); t.fired = G.t + 1.0; }
   }
+  underStoneTick(D, dt);
   setMood(G.boss && G.boss.engaged ? 'boss' : 'dungeon');
+}
+// ---- v0.9 Under Stone: vault bars, pressure plates, cracked walls, hazards ----
+const hazOwner = { team: 'foe', kind: 'trap', x: 0, y: 0, atk: 0 };
+const partyBodies = () => G.ents.filter((e) => isPartyBody(e) && !e.removed && !e.downed && !e.dead);
+function underStoneTick(D, dt) {
+  const v = D.vault, bodies = partyBodies();
+  if (v) {
+    for (const pl of D.plates) {
+      const on = bodies.some((e) => Math.hypot(e.x - pl.x, e.y - pl.y) < 30)
+        || (G.cmd === 'hold' && G.holdAt && Math.hypot(G.holdAt.x - pl.x, G.holdAt.y - pl.y) < 40 && companions().some((c) => !c.downed && Math.hypot(c.x - pl.x, c.y - pl.y) < 80));
+      if (on && !pl.down) { sfx('open'); if (!v.open) { G.shake = 3; UI.toast('Iron bars grind upward…', '#cfd6dc'); } }
+      if (on && !pl.told && !v.open) { pl.told = true; UI.toast(`The bars rise only while someone stands here, then fall ${Math.round(v.hold)}s after. Tell your companions to Hold (3) on it, or run for it.`, '#f2d45a'); }
+      pl.down = on;
+      if (on) v.t = v.hold;
+    }
+    if (D.plates.length) {
+      v.t -= dt;
+      const want = v.t > 0;
+      if (!want && v.open) { // never drop the bars on someone standing under them
+        const under = G.ents.some((e) => !e.removed && !e.fly && D.door[tileIndex(e.x, e.y)]);
+        if (!under) { v.open = false; sfx('deny'); }
+      } else if (want) v.open = true;
+    }
+    D.doorShut = !v.open;
+    v.anim += ((v.open ? 1 : 0) - v.anim) * Math.min(1, dt * 6);
+  }
+  // cracked walls: a roll or a strike into the crack breaks it; a pet senses it from afar
+  for (const ck of D.cracks) {
+    if (ck.broken) continue;
+    const fx = ck.x, fy = (ck.ty + 1) * TILE + 6;
+    for (const e of bodies) {
+      const d = Math.hypot(e.x - fx, e.y - fy);
+      if (d < 34 && (e.rollT > 0 || e.atkT > 0 || e.dash > 0)) { breakCrack(D, ck); break; }
+      if (!ck.sensed && e.kind === 'pet' && d < 190) { ck.sensed = true; float(e, '!', '#f2d45a'); sfx('whistle'); UI.toast(`${e.name} sniffs at a crack in the wall…`, '#f2d45a'); }
+    }
+  }
+  // hazards, checked a few times a second
+  D.hazT = (D.hazT || 0) - dt;
+  if (D.hazT <= 0) {
+    D.hazT = 0.5;
+    for (const e of bodies) {
+      if (e.fly && !e.riding) continue;
+      const i = tileIndex(e.x, e.y), h = D.haz[i];
+      if (h === HAZ.POISON && !(e.rollT > 0)) { hazOwner.x = e.x; hazOwner.y = e.y; const hit = damage(e, 3 + D.lvl * 1.1, hazOwner, { kb: 0 }); if (hit) float(e, 'poison', '#8fe06a'); }
+      if (h === HAZ.CRUMBLE && !D.crumble.has(i)) { D.crumble.set(i, G.t + 0.8); G.shake = Math.max(G.shake, 2); sfx('roll'); }
+    }
+  }
+  for (const [i, at] of D.crumble) {
+    if (G.t < at) continue;
+    D.crumble.delete(i); D.haz[i] = HAZ.HOLE;
+    const cx = ((i % WW) + 0.5) * TILE, cy = (((i / WW) | 0) + 0.5) * TILE;
+    burst(cx, cy, 0, 14, '#5a4a40', 90, false); G.shake = Math.max(G.shake, 5); sfx('den');
+    for (const e of G.ents) {
+      if (e.removed || e.dead || (e.fly && !e.riding) || Math.abs(e.x - cx) > TILE * 0.6 || Math.abs(e.y - cy) > TILE * 0.6) continue;
+      hazOwner.x = cx; hazOwner.y = cy - 1; damage(e, Math.max(6, e.maxHp * 0.12), hazOwner, { kb: 220 });
+      const a = Math.atan2(e.y - cy, e.x - cx) || 0; e.x = cx + Math.cos(a) * TILE * 0.8; e.y = cy + Math.sin(a) * TILE * 0.8;
+    }
+  }
+}
+function breakCrack(D, ck) {
+  ck.broken = true;
+  const i = ck.ty * WW + ck.tx; D.biome[i] = B.CAVE; D.level[i] = 0;
+  burst(ck.x, ck.y + TILE / 2, 0, 28, '#8a7a6a', 140, false); G.shake = 9; sfx('den');
+  UI.toast('The wall gives way. A hidden chamber!', '#f2d45a');
+  G.stats.secrets = (G.stats.secrets || 0) + 1;
+  UI.buildWorldImage();
+}
+function pullLever(lv) {
+  const D = G.world;
+  if (lv.pulled) return;
+  lv.pulled = true; if (D.vault) { D.vault.open = true; D.doorShut = false; }
+  G.shake = 6; sfx('open'); setTimeout(() => sfx('den'), 250);
+  UI.toast('Clunk. Somewhere in the dark, iron bars grind open.', '#cfd6dc');
+}
+function restAtDeepShrine(s) {
+  const p = G.player;
+  p.hp = p.maxHp; p.mp = p.maxMp; for (const c of companions()) { c.downed = false; c.hp = c.maxHp; }
+  ring(s.x, s.y, 0, 10, 120, '#7fe8ff'); sfx('heal');
+  UI.toast('You rest at the Deep Shrine. Your party is restored.', '#7fe8ff');
 }
 function denLordDefeated(b) {
   const p = G.player, D = G.world, dg = G.dungeon;

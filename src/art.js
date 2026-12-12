@@ -1062,15 +1062,14 @@ export function drawEntrance(ctx, x, y, s, t, delved) {
   if (sp) { drawSprite(ctx, sp, { face: 0, animClock: t }, x, y, s); return; }
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s * YSQ);
   ell(ctx, 0, 0, 30, 22, '#5a5048'); ell(ctx, 0, 0, 24, 17, '#1a1418');
-  if (!delved) {
-    for (let k = 0; k < 4; k++) { ctx.fillStyle = shade('#7a6a5a', -k * 0.18); ctx.fillRect(-12 + k * 2, -12 + k * 6, 24 - k * 4, 4); }
-    const g = (Math.sin(t * 2) + 1) / 2; ell(ctx, 0, 8, 10, 6, `rgba(200,150,255,${0.15 + g * 0.2})`);
-  } else {
-    for (let k = 0; k < 6; k++) { const a = k * 1.1; ell(ctx, Math.cos(a) * 11, Math.sin(a) * 8, 7, 5, k % 2 ? '#6a6058' : '#7a7068'); }
-  }
+  // v0.9: cleared dungeons stay open (you can go back for vaults and secrets); only the glow goes
+  for (let k = 0; k < 4; k++) { ctx.fillStyle = shade('#7a6a5a', -k * 0.18); ctx.fillRect(-12 + k * 2, -12 + k * 6, 24 - k * 4, 4); }
+  if (!delved) { const g = (Math.sin(t * 2) + 1) / 2; ell(ctx, 0, 8, 10, 6, `rgba(200,150,255,${0.15 + g * 0.2})`); }
+  else for (let k = 0; k < 3; k++) { const a = k * 2.1 + 0.4; ell(ctx, Math.cos(a) * 15, Math.sin(a) * 11, 5, 3.5, '#6a6058'); }
   ctx.restore();
 }
-export function drawExit(ctx, x, y, s, t) {
+export function drawExit(ctx, x, y, s, t, kind) {
+  if (kind === 'down') { drawStairsDown(ctx, x, y, s, t); return; }
   const sp = SP('exit');
   if (sp) { drawSprite(ctx, sp, { face: 0, animClock: t }, x, y, s); return; }
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
@@ -1078,6 +1077,96 @@ export function drawExit(ctx, x, y, s, t) {
   for (let k = 0; k < 6; k++) { const ph = (t * 0.6 + k / 6) % 1; ctx.globalAlpha = 1 - ph; ell(ctx, Math.sin(k * 2.1) * 9, -ph * 60, 1.6, 1.6, '#fff3c0'); }
   ctx.globalAlpha = 0.35; ctx.fillStyle = '#fff3c0'; ctx.fillRect(-9, -70, 18, 70); ctx.globalAlpha = 1;
   ctx.restore();
+}
+// ---------- Under Stone pieces (v0.9) ----------
+export function drawStairsDown(ctx, x, y, s, t) {
+  const sp = SP('stairs_down');
+  if (sp) { drawSprite(ctx, sp, { face: 0, animClock: t }, x, y, s); return; }
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s * YSQ);
+  ctx.fillStyle = '#4a4248'; ctx.fillRect(-17, -15, 34, 30);
+  for (let k = 0; k < 5; k++) { ctx.fillStyle = shade('#6a6068', -k * 0.17); ctx.fillRect(-14 + k, -13 + k * 5.6, 28 - 2 * k, 5); }
+  ctx.fillStyle = '#0c0a0e'; ctx.fillRect(-9, 12, 18, 3);
+  const g = (Math.sin(t * 2.2) + 1) / 2; ctx.fillStyle = `rgba(200,150,255,${0.08 + g * 0.12})`; ctx.fillRect(-14, -13, 28, 28);
+  ctx.strokeStyle = '#2a2428'; ctx.lineWidth = 2; ctx.strokeRect(-17, -15, 34, 30);
+  ctx.restore();
+}
+export function drawGate(ctx, x, y, s, open, t) {
+  const sp = SP('gate');
+  if (sp) { drawSprite(ctx, sp, { face: 0, animClock: t, anim: open > 0.5 ? 'attack' : 'idle' }, x, y, s); return; }
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  const top = -46, bottom = -open * 38;
+  ctx.fillStyle = '#2b2a30'; ctx.fillRect(-16, top - 4, 32, 5);
+  for (let k = -3; k <= 3; k += 2) {
+    ctx.fillStyle = '#4a4c55'; ctx.fillRect(k * 4.5 - 1.6, top, 3.2, bottom - top);
+    ctx.fillStyle = '#8a8e99'; ctx.fillRect(k * 4.5 - 1.6, top, 1.1, bottom - top);
+    if (open < 0.5) poly(ctx, [k * 4.5 - 2, bottom, k * 4.5 + 2, bottom, k * 4.5, bottom + 4], '#5a5c66');
+  }
+  ctx.fillStyle = '#3a3b42'; ctx.fillRect(-16, top + 12, 32, 2.5); if (bottom - top > 30) ctx.fillRect(-16, top + 30, 32, 2.5);
+  ctx.restore();
+}
+export function drawLever(ctx, x, y, s, pulled, t) {
+  const sp = SP('lever');
+  if (sp) { drawSprite(ctx, sp, { face: 0, animClock: t, anim: pulled ? 'attack' : 'idle' }, x, y, s); return; }
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  groundShadow(ctx, 0, 0, 10, 1, 0.25);
+  ctx.fillStyle = '#6a6470'; ctx.fillRect(-8, -14, 16, 14); ctx.fillStyle = '#857e8a'; ctx.fillRect(-8, -14, 16, 3);
+  const a = pulled ? 0.75 : -0.75;
+  ctx.save(); ctx.translate(0, -10); ctx.rotate(a);
+  ctx.fillStyle = '#3a3430'; ctx.fillRect(-1.6, -20, 3.2, 20);
+  ell(ctx, 0, -21, 3.6, 3.6, pulled ? '#7a5a40' : '#d04a3a');
+  ctx.restore();
+  if (!pulled) { const g = (Math.sin(t * 3) + 1) / 2; ctx.globalAlpha = 0.25 + g * 0.35; ell(ctx, 0, -18, 14, 14, 'rgba(242,212,90,.35)'); ctx.globalAlpha = 1; }
+  ctx.restore();
+}
+export function drawPlate(ctx, x, y, s, down, t) {
+  const sp = SP('plate');
+  if (sp) { drawSprite(ctx, sp, { face: 0, animClock: t, anim: down ? 'attack' : 'idle' }, x, y, s); return; }
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s * YSQ);
+  ctx.fillStyle = down ? '#3e3a40' : '#5d5862'; ctx.fillRect(-15, -15, 30, 30);
+  ctx.strokeStyle = '#2c282e'; ctx.lineWidth = 2; ctx.strokeRect(-15, -15, 30, 30);
+  ctx.fillStyle = down ? '#2c282e' : '#77707c'; ctx.fillRect(-15, -15, 30, 3);
+  const g = down ? 1 : 0.25 + 0.25 * Math.sin(t * 2.5);
+  ctx.strokeStyle = `rgba(242,212,90,${g})`; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(0, 0, 9, 0, TAU); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(0, 9); ctx.moveTo(-9, 0); ctx.lineTo(9, 0); ctx.stroke();
+  ctx.restore();
+}
+// cracks on the face of a wall tile: (x0, top) is the face's top-left corner on screen, w × h its size
+export function drawCrackFace(ctx, x0, top, w, h, s, sensed, t) {
+  ctx.save();
+  if (sensed) { const g = (Math.sin(t * 3) + 1) / 2; ctx.fillStyle = `rgba(242,212,90,${0.08 + g * 0.12})`; ctx.fillRect(x0, top, w, h); }
+  ctx.strokeStyle = 'rgba(20,14,12,.85)'; ctx.lineWidth = Math.max(1, 1.3 * s); ctx.lineJoin = 'round';
+  const P = (fx, fy) => [x0 + fx * w, top + fy * h];
+  ctx.beginPath();
+  ctx.moveTo(...P(0.5, 0.05)); ctx.lineTo(...P(0.42, 0.3)); ctx.lineTo(...P(0.56, 0.5)); ctx.lineTo(...P(0.44, 0.75)); ctx.lineTo(...P(0.52, 0.98));
+  ctx.moveTo(...P(0.42, 0.3)); ctx.lineTo(...P(0.2, 0.42)); ctx.moveTo(...P(0.56, 0.5)); ctx.lineTo(...P(0.82, 0.58)); ctx.moveTo(...P(0.44, 0.75)); ctx.lineTo(...P(0.25, 0.9));
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(20,14,12,.5)';
+  for (const [fx, fy] of [[0.6, 0.22], [0.3, 0.62], [0.7, 0.82]]) ctx.fillRect(x0 + fx * w, top + fy * h, 2 * s, 1.4 * s);
+  ctx.restore();
+}
+// floor hazards, drawn over a ground tile at (x, y) of size w × h
+export function drawHazardTile(ctx, kind, x, y, w, h, s, t, seed, shaking) {
+  if (kind === 1) { // poison
+    ctx.fillStyle = 'rgba(92,168,56,.55)'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(40,90,30,.35)'; ctx.fillRect(x, y, w, Math.max(1, 1.5 * s));
+    const ph = (t * 0.7 + seed) % 1; ctx.globalAlpha = 1 - ph;
+    ctx.beginPath(); ctx.ellipse(x + w * (0.25 + seed * 0.5), y + h * 0.55 - ph * 4 * s, 2.2 * s, 1.6 * s, 0, 0, TAU); ctx.fillStyle = '#c8f59a'; ctx.fill();
+    ctx.globalAlpha = 1;
+  } else if (kind === 2) { // ice
+    ctx.fillStyle = 'rgba(205,236,255,.55)'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(x + w * (0.15 + seed * 0.4), y + h * 0.3, w * 0.35, Math.max(1, s));
+  } else if (kind === 3) { // crumbling floor
+    const j = shaking ? Math.sin(t * 70) * 1.2 * s : 0;
+    if (shaking) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x, y, w, h); }
+    ctx.strokeStyle = 'rgba(25,18,14,.7)'; ctx.lineWidth = Math.max(1, s);
+    ctx.beginPath(); ctx.moveTo(x + w * 0.1 + j, y + h * 0.2); ctx.lineTo(x + w * 0.45 + j, y + h * 0.5); ctx.lineTo(x + w * 0.9 + j, y + h * 0.35);
+    ctx.moveTo(x + w * 0.45 + j, y + h * 0.5); ctx.lineTo(x + w * 0.35 + j, y + h * 0.9); ctx.stroke();
+  } else if (kind === 4) { // hole
+    ctx.fillStyle = '#07060a'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(120,96,80,.6)'; ctx.fillRect(x, y, w, Math.max(1, 2 * s));
+    ctx.fillStyle = 'rgba(40,30,30,.8)'; ctx.fillRect(x, y + Math.max(1, 2 * s), w, Math.max(1, 3 * s));
+  }
 }
 export function drawTrap(ctx, x, y, s, t, firing, until) {
   const sp = SP('trap');

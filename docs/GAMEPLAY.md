@@ -167,10 +167,22 @@ Rewards sit around 1.5× a bounty of the same effort, with permanent perks where
 | Chest | wild: 20 + 8·L; summit and far-shore: 120 + 20·L, plus rare-or-better gear |
 | Warden | 220 + 35·L gold, an epic and a rare item |
 | Den Lord | 120 + 25·L gold, a rare item, a draught, and a hoard chest (120 + 20·L gold, rare or better) |
+| Vault chest (0.9) | 120 + 20·L gold plus 60 + 15·L more, rare-or-better gear, two draughts (L = floor level + 1) |
+| Secret chest (0.9) | 120 + 20·L gold plus 80 + 20·L more, **epic** gear, a Treat; chance of a draught |
 | Bounties | see [data tables](DATA-TABLES.md#bounties) |
 | Guide quests | 40–220g each |
 | Story ending | 500g and 800 XP |
 | Selling | item value |
+
+## Dungeon hazards (0.9)
+
+| Hazard | Effect | Avoid it by |
+| --- | --- | --- |
+| Poison pool | 3 + 1.1·level damage every 0.5 s on foot | Rolling through (no damage mid-roll), flying pets |
+| Ice | Your speed eases toward where you steer (rate 1.7/s), up to 1.15× normal; bumping a wall sheds 70% of it | Short taps; walls stop you |
+| Crumbling floor | Falls 0.8 s after a party member steps on it: 12% of max health (at least 6) to anyone on it, a shove, then a hole nobody on foot can cross | Keep moving; the cracks show which tiles |
+| Spike trap | 10 + 3.5·level, 0.85 s warning (0.4) | Watch the red flash |
+| Plate bars | Fall 3.5–7 s after the plate is released | Hold (3), switch (C), a second player, or a quick run |
 
 ## Time and weather
 

@@ -10,7 +10,7 @@ There is no build step and there are no runtime dependencies: plain ES modules, 
 
 | | |
 | --- | --- |
-| **Version** | 0.8.0 "First Light: the slice" ([changelog](CHANGELOG.md)) |
+| **Version** | 0.9.0 "Under Stone" ([changelog](CHANGELOG.md)) |
 | **Status** | Playable prototype, vector placeholder art |
 | **Platforms** | Desktop and mobile browsers; keyboard and mouse, gamepad, touch |
 | **Engine** | Hand-written Canvas 2D renderer, no framework |
@@ -105,6 +105,7 @@ mindmap
 | **Bounties** | Every village posts four new jobs each morning: hunt, den, wanted elite, gather. Carry up to three | 0.3 |
 | **Crafting** | 300 herb and ore nodes, alchemy (potions, Treats, three elixirs) and reforging gear up to +5 | 0.3 |
 | **Dungeons** | Every den you break opens a generated dungeon: themed rooms, brood packs, spike traps and a Den Lord sealed behind a rune ward until its brood is dead. Its hoard is rare or better | 0.4 |
+| **Under Stone** | Vaults behind iron bars, opened by a lever or a pressure plate your companions can Hold; a secret room behind a cracked wall (roll into it, or let your pet find it); poison pools, ice and crumbling floors; two floors under tombs, slime pits and golem cairns, with a Deep Shrine between; companions route round walls with A* | 0.9 |
 | **Save backup** | Copy a save code from the menu and load it in another browser or device | 0.4 |
 | **Switching and co-op** | Press C to take control of an ally or your pet; whoever you leave runs on AI, the hero included. A second controller joins as Player 2 and plays an ally or the pet, with a shared camera, a P2 ring and their own HUD panel | 0.7 |
 | **Art styles** | Press V to switch between Classic vector, Polished vector (outlines, cel shading, painted ground, detailed buildings) and Sprites (your own sheets, Polished for anything without one). Saved per browser | 0.8 |
@@ -156,7 +157,7 @@ journey
 | Roll / gallop when mounted | Space | B | Roll |
 | Healing Draught | F | LT | Draught |
 | Mount, dismount, whistle | R | RB | Mount |
-| Interact, tame, revive, gather | E | Y | Use |
+| Interact, tame, revive, gather, pull a lever, take the stairs | E | Y | Use |
 | Party: follow / engage / hold | 1 / 2 / 3 | D-pad up / right / down (left cycles) | Orders (cycles) |
 | Skills · Party · Pack · Journal · Map | T · P · I · O · M | Start opens Pack, Back opens Map | Top bar |
 | Menu / pause | Esc | | Menu |
@@ -239,7 +240,7 @@ Sigilward/
 │   ├── state.js            the shared G object
 │   ├── data.js             every tunable: biomes, foes, Wardens, allies, pets, mounts, items, talents, recipes
 │   ├── story.js            all story text: the Elder, villagers, side quests, echoes, rumours
-│   ├── world.js            seeded overworld and dungeon generation, collision (blockedAt)
+│   ├── world.js            seeded overworld and dungeon generation, collision (blockedAt), A* (findPath)
 │   ├── game.js             actors, combat, AI, party, bosses, quests, bounties, crafting, weather, saves
 │   ├── render.js           camera, row renderer, markers, night lighting, weather overlay
 │   ├── art.js              vector drawings, art styles (classic, polished, sprites), render caches, sprite override
@@ -256,13 +257,13 @@ Sigilward/
 
 | File | Lines | Owns |
 | --- | ---: | --- |
-| `src/game.js` | 2,116 | Rules, AI, party and loyalty, bosses, dungeons, quests, bounties, crafting, weather, saves |
-| `src/art.js` | 1,092 | Every vector drawing, the three art styles and their caches, sprite overrides |
+| `src/game.js` | 2,266 | Rules, AI, party and loyalty, bosses, dungeons and their floors, puzzles and hazards, quests, bounties, crafting, weather, saves |
+| `src/art.js` | 1,181 | Every vector drawing, the three art styles and their caches, sprite overrides |
 | `src/ui.js` | 563 | HUD, panels, map, Journal, dialogue choices, save backup |
-| `src/render.js` | 350 | 2.5D drawing, night, weather |
-| `src/world.js` | 438 | Overworld and dungeon generation, collision |
+| `src/render.js` | 366 | 2.5D drawing, night, weather |
+| `src/world.js` | 623 | Overworld and dungeon generation (floors, vaults, secrets, hazards), collision, A* |
 | `src/data.js` | 313 | All tunables |
-| `src/pilot.js` | 212 | Switching, local co-op, hero AI, shared camera |
+| `src/pilot.js` | 213 | Switching, local co-op, hero AI, shared camera |
 | `src/story.js` | 356 | All story text: villagers, side and ally quests, banter |
 | `src/audio.js` | 139 | Sound and music |
 | `src/input.js` | 141 | All input devices |
@@ -315,7 +316,7 @@ The full spec, the key list and tips for AI-generated sheets are in [assets/spri
 
 ## Roadmap
 
-0.8 "First Light: the slice" has shipped: the polished vector style is in the game (press V), and the AI-assisted half of the slice has its tools and prompts, waiting on images. When the scorecard picks a winner, **0.9 "First Light II"** is the full art pass in that style. After that: 0.10 Under Stone (dungeons II), 0.11 Steady Hands (settings, accessibility, offline, CI), then 1.0. Online co-op is on the horizon after 1.0. [ROADMAP.md](ROADMAP.md) has the plan, the 1.0 release criteria, ideas past 1.0, budgets and risks.
+0.9 "Under Stone" (dungeons II) has shipped, pulled ahead of the art pass. 0.8 put the polished vector style in the game (press V) and readied the tools and prompts for the AI-assisted half of the art slice, which waits on images. When the scorecard picks a winner, **0.10 "First Light II"** is the full art pass in that style. After that: 0.11 Steady Hands (settings, accessibility, offline, CI), then 1.0. Online co-op is on the horizon after 1.0. [ROADMAP.md](ROADMAP.md) has the plan, the 1.0 release criteria, ideas past 1.0, budgets and risks.
 
 ## Contributing
 
