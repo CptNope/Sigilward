@@ -1,6 +1,7 @@
 {
   "name": "sigilward",
   "private": true,
+  "type": "module",
   "description": "Sigilward: a 2.5D open-world action RPG for the browser. No build step; this file only exists for the checks CI runs.",
   "license": "MIT",
   "scripts": {
