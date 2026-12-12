@@ -26,6 +26,7 @@ ADRs capture *why* the code is the way it is: the context at the time, the optio
 | [0018](0018-companion-progression-on-the-party.md) | Store companion progression on the party record; derive stats at spawn | Accepted | 0.6.0 |
 | [0019](0019-any-player-drives-any-body.md) | Let any player drive any party member, tracked by key | Accepted | 0.7.0 |
 | [0020](0020-art-direction-slice.md) | Slice AI-assisted sprites against polished vector, with no paid art | Accepted | 0.7.0 |
+| [0021](0021-art-styles-as-a-setting.md) | Make the art style a per-browser setting; render polished vector through caches | Accepted | 0.8.0 |
 
 ## How the decisions connect
 
@@ -56,6 +57,8 @@ flowchart TD
   A18 --> A19
   A17 --> A20[0020 Art slice]
   A4 --> A20
+  A20 --> A21[0021 Art styles setting]
+  A2 --> A21
 ```
 
 ## Proposed
@@ -66,9 +69,9 @@ Decisions we expect to need soon:
 | --- | --- |
 | Generator versioning | If a world-shape change is ever unavoidable ([ADR-0006](0006-separate-rng-streams.md)) |
 | Automated tests in CI | Before content lock |
-| Sprite sheet conventions | 0.8: after the slice, record the winning style, frame size, anchor and palette ([ADR-0020](0020-art-direction-slice.md)) |
+| Sprite sheet conventions | 0.9: once the [slice scorecard](../art/SLICE.md#scorecard) is filled in, record the winning style, frame size, anchor and palette ([ADR-0020](0020-art-direction-slice.md)) |
 | Online sync model | Before any online co-op work ([ADR-0019](0019-any-player-drives-any-body.md)) |
-| Settings storage | 0.9: key remapping and accessibility options need a second localStorage key |
+| Settings panel | 0.11: key remapping and accessibility options join the art style in `sigilward.settings.v1` ([ADR-0021](0021-art-styles-as-a-setting.md)) |
 | A formal `Scene` interface | When a third scene type (interiors, sky) arrives ([ADR-0015](0015-dungeon-scene-swap.md)) |
 
 ## Writing a new ADR

@@ -5,7 +5,7 @@ import { render, screenToWorld } from './render.js';
 import * as Game from './game.js';
 import * as UI from './ui.js';
 import { initAudio } from './audio.js';
-import { loadSprites, spriteCount } from './art.js';
+import { loadSprites, spriteCount, ART } from './art.js';
 
 const cv = document.getElementById('game');
 const ctx = cv.getContext('2d', { alpha: false });
@@ -34,7 +34,7 @@ UI.buildWorldImage();
 G.mode = 'title';
 const drift = { a: Math.random() * Math.PI * 2 };
 
-loadSprites().then(() => { const n = spriteCount(); if (n) console.info(`[sprites] ${n} sprite sheets loaded`); });
+loadSprites().then(() => { const n = spriteCount(); if (n) { console.info(`[sprites] ${n} sprite sheets loaded`); if (!ART.saved) ART.mode = 'sprites'; } }); // sprites win until you pick a style
 
 UI.showTitle(Game.hasSave(), (how, seedText) => {
   initAudio();
@@ -66,7 +66,7 @@ function frame(now) {
     try { Game.update(d); } catch (err) { if (!frame.warnedU) { console.error(err); frame.warnedU = true; } }
   }
   try {
-    render(ctx);
+    const rt0 = performance.now(); render(ctx); const rt = performance.now() - rt0; G.renderMs = (G.renderMs || rt) * 0.95 + rt * 0.05; // smoothed, for profiling
     if (G.mode !== 'title') UI.updateHUD(dt);
   } catch (err) { if (!frame.warned) { console.error(err); frame.warned = true; } }
   Input.endFrame(); P2Input.endFrame();

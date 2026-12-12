@@ -1,12 +1,28 @@
 // All placeholder art is vector, drawn in code. Every drawable has a string key.
 // If assets/sprites/manifest.json provides a sprite for that key, the sprite is drawn instead.
 import { YSQ, TAU } from './config.js';
-import { shade } from './util.js';
+import { shade, rng } from './util.js';
+import { BIOME } from './data.js';
+
+// ---------------- Art style (v0.8) ----------------
+// classic: the original vector art. polished: vector with outlines, cel shading, painted tiles and detailed
+// buildings (the "D" candidate). sprites: sheets from the manifest wherever they exist, polished elsewhere.
+const SETTINGS_KEY = 'sigilward.settings.v1';
+export const ART = { mode: 'classic', saved: false, noOutline: false, noTiles: false, noBld: false }; // no* flags: profiling only
+export const ART_MODES = ['classic', 'polished', 'sprites'];
+try { const st = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); if (ART_MODES.includes(st.art)) { ART.mode = st.art; ART.saved = true; } } catch (e) { /* no storage */ }
+export function setArtMode(m) {
+  if (!ART_MODES.includes(m)) return;
+  ART.mode = m; ART.saved = true;
+  try { const st = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); st.art = m; localStorage.setItem(SETTINGS_KEY, JSON.stringify(st)); } catch (e) { /* no storage */ }
+}
 
 // ---------------- Sprite override layer ----------------
 const SPR = {};
+const SP = (k) => (ART.mode === 'sprites' ? SPR[k] : undefined);
 export const spriteCount = () => Object.keys(SPR).length;
-export const tileSprite = (key) => SPR[key] || null;
+export const spriteKeys = () => Object.keys(SPR);
+export const tileSprite = (key) => (ART.mode === 'sprites' && SPR[key]) || (ART.mode !== 'classic' && !ART.noTiles ? paintedTile(key) : null);
 export async function loadSprites(base = 'assets/sprites/') {
   try {
     const r = await fetch(base + 'manifest.json', { cache: 'no-cache' });
@@ -36,13 +52,14 @@ function drawSprite(ctx, sp, e, x, y, s) {
 
 // ---------------- helpers ----------------
 let FL = false; // hit flash
+let NOSHADOW = false; // polished prop cache draws shadows live, not into the cache
 const C = (c) => (FL ? '#ffffff' : c);
 function ell(ctx, x, y, rx, ry, fill) { ctx.beginPath(); ctx.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), 0, 0, TAU); ctx.fillStyle = fill; ctx.fill(); }
 function circ(ctx, x, y, r, fill) { ell(ctx, x, y, r, r, fill); }
 function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
 function poly(ctx, pts, fill) { ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); }
 function line(ctx, x1, y1, x2, y2, w, col) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.stroke(); }
-export function groundShadow(ctx, x, y, r, s, a = 0.26) { ell(ctx, x, y, r * s, r * s * YSQ * 0.55, `rgba(10,14,20,${a})`); }
+export function groundShadow(ctx, x, y, r, s, a = 0.26) { if (NOSHADOW) return; ell(ctx, x, y, r * s, r * s * YSQ * 0.55, `rgba(10,14,20,${a})`); }
 
 // ---------------- Humanoids ----------------
 const HUM = {
@@ -457,8 +474,8 @@ export function drawMountBody(ctx, e, key, col, mane) {
 }
 const SEAT = { horse: 22, goat: 19, turtle: 16, gryphon: 21 };
 
-export function drawEntity(ctx, e, x, y, s) {
-  const sp = SPR[e.art];
+function drawEntityRaw(ctx, e, x, y, s) {
+  const sp = SP(e.art);
   if (sp && !e.riding) { drawSprite(ctx, sp, e, x, y, s); return; }
   FL = e.hitT > 0 && Math.floor(e.hitT * 30) % 2 === 0;
   ctx.save(); ctx.translate(x, y);
@@ -468,11 +485,11 @@ export function drawEntity(ctx, e, x, y, s) {
   else ctx.scale(left ? -sz : sz, sz);
   if (e.riding) {
     const mk = e.riding, look = e.kind === 'ally' && mk === 'horse' ? ALLY_HORSE[e.art] || MOUNT_LOOK[mk] : MOUNT_LOOK[mk];
-    const msp = SPR[mk];
+    const msp = SP(mk);
     if (msp) { ctx.restore(); drawSprite(ctx, msp, e, x, y, s); ctx.save(); ctx.translate(x, y); ctx.scale(left ? -sz : sz, sz); }
     else drawMountBody(ctx, e, mk, look[0], look[1]);
     ctx.translate(-1, -SEAT[mk]);
-    const rsp = SPR[e.art];
+    const rsp = SP(e.art);
     if (rsp) { ctx.restore(); drawSprite(ctx, rsp, { ...e, anim: 'ride' in (rsp.meta.anims || {}) ? 'ride' : 'idle' }, x, y - SEAT[mk] * s, s); FL = false; return; }
     humanoid(ctx, { ...e, moving: false }, { ...HUM[e.art], seated: true });
   } else if (HUM[e.art]) humanoid(ctx, e, HUM[e.art]);
@@ -501,6 +518,96 @@ export function drawEntity(ctx, e, x, y, s) {
   }
   ctx.restore();
   FL = false;
+}
+
+// Polished style: draw the vector art to a scratch canvas, shade it, then stamp a dark outline around it.
+let scr = null, scrC = null, sil = null, silC = null, budget = 4;
+export function artFrame() { budget = 4; } // render() calls this once per frame
+function scratch(w, h) {
+  if (!scr || scr.width < w || scr.height < h) {
+    const W = Math.max(w, scr ? scr.width : 0, 64), H = Math.max(h, scr ? scr.height : 0, 64);
+    scr = document.createElement('canvas'); scr.width = W; scr.height = H; scrC = scr.getContext('2d');
+    sil = document.createElement('canvas'); sil.width = W; sil.height = H; silC = sil.getContext('2d');
+  }
+}
+export function drawEntity(ctx, e, x, y, s) {
+  if (ART.mode === 'classic' || ART.noOutline || typeof document === 'undefined' || (SP(e.art) && !e.riding)) { drawEntityRaw(ctx, e, x, y, s); return; }
+  // Each actor keeps its outlined image and redraws it at most 20 times a second (sprite-like timing);
+  // the position still updates every frame. Throwaway objects (portraits) just render once.
+  const now = performance.now(), oc = e._oc;
+  const fresh = oc && Math.abs(oc.s - s) < s * 0.02 && oc.hit === (e.hitT > 0);
+  if (fresh && (now - oc.t < 66 || (budget <= 0 && e.kind !== 'player'))) { ctx.drawImage(oc.cv, 0, 0, oc.W, oc.H, x - oc.W / 2, y - (oc.H - oc.foot), oc.W, oc.H); return; }
+  if (e.kind !== 'player') budget--;
+  const h = entityHeight(e) * s, foot = Math.ceil(10 * s), wide = e.riding || e.kind === 'boss' || e.art === 'gryphon' || e.art === 'hollowmaw';
+  const W = Math.ceil(Math.max((wide ? 110 : 60) * s, h * (wide ? 1.7 : 1.25))), H = Math.ceil(h + (wide ? 34 : 20) * s + foot);
+  scratch(W, H);
+  scrC.clearRect(0, 0, W, H);
+  drawEntityRaw(scrC, e, W / 2, H - foot, s);
+  // cel shading: warm light from above, cool shade at the feet
+  scrC.save(); scrC.globalCompositeOperation = 'source-atop';
+  const g = scrC.createLinearGradient(0, H - foot - h, 0, H - foot);
+  g.addColorStop(0, 'rgba(255,240,205,.20)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(24,18,44,.26)');
+  scrC.fillStyle = g; scrC.fillRect(0, 0, W, H); scrC.restore();
+  // silhouette for the outline
+  silC.clearRect(0, 0, W, H); silC.globalCompositeOperation = 'source-over'; silC.drawImage(scr, 0, 0, W, H, 0, 0, W, H);
+  silC.globalCompositeOperation = 'source-in'; silC.fillStyle = '#150f0b'; silC.fillRect(0, 0, W, H); silC.globalCompositeOperation = 'source-over';
+  // compose into the actor's own cache
+  let c = oc;
+  if (!c || c.cv.width < W || c.cv.height < H) { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; c = e._oc = { cv, cx: cv.getContext('2d') }; }
+  const o = Math.max(1.5, 0.75 * s), X = c.cx;
+  X.clearRect(0, 0, c.cv.width, c.cv.height);
+  for (const [dx, dy] of [[o, 0], [-o, 0], [0, o], [0, -o]]) X.drawImage(sil, 0, 0, W, H, dx, dy, W, H);
+  X.drawImage(scr, 0, 0, W, H, 0, 0, W, H);
+  Object.assign(c, { s, t: now, W, H, foot, hit: e.hitT > 0 });
+  ctx.drawImage(c.cv, 0, 0, W, H, x - W / 2, y - (H - foot), W, H);
+}
+
+// Painted ground textures for the polished style: 4 variants per biome, generated once
+const PAINTED = {};
+function paintedTile(key) {
+  if (key in PAINTED) return PAINTED[key];
+  const b = { tile_sand: 2, tile_grass: 3, tile_forest: 4, tile_swamp: 5, tile_desert: 6, tile_snow: 7, tile_rock: 8, tile_peak: 9, tile_cave: 10, tile_cavewall: 11 }[key];
+  if (b == null || typeof document === 'undefined') return (PAINTED[key] = null); // water stays animated in code
+  const FW = 64, FH = 48, N = 4, cv = document.createElement('canvas'); cv.width = FW * N; cv.height = FH;
+  const c = cv.getContext('2d'), base = BIOME[b].c, alt = BIOME[b].c2, R = rng(9000 + b * 31);
+  for (let v = 0; v < N; v++) {
+    const ox = v * FW;
+    c.save(); c.beginPath(); c.rect(ox, 0, FW, FH); c.clip();
+    c.fillStyle = base; c.fillRect(ox, 0, FW, FH);
+    // soft colour blobs
+    for (let k = 0; k < 9; k++) { c.globalAlpha = 0.22 + R() * 0.18; c.fillStyle = R() < 0.5 ? alt : shade(base, (R() - 0.5) * 0.12); c.beginPath(); c.ellipse(ox + R() * FW, R() * FH, 8 + R() * 14, 5 + R() * 9, 0, 0, TAU); c.fill(); }
+    c.globalAlpha = 1;
+    const dk = shade(base, -0.22), lt = shade(base, 0.16), px = () => ox + 3 + R() * (FW - 6), py = () => 3 + R() * (FH - 6);
+    if (b === 3 || b === 4 || b === 5) { // grass, forest, fen: blades and tufts
+      for (let k = 0; k < (b === 4 ? 10 : 16); k++) { const x = px(), y = py(), hgt = 3 + R() * 4; c.strokeStyle = R() < 0.6 ? dk : lt; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 1 + R() * 2, y - hgt); c.moveTo(x + 2, y); c.lineTo(x + 2.5 + R() * 2, y - hgt * 0.8); c.stroke(); }
+      if (b === 3 && R() < 0.7) for (let k = 0; k < 3; k++) { c.fillStyle = ['#f6f0dc', '#f2d24a', '#e88aa0'][Math.floor(R() * 3)]; c.beginPath(); c.arc(px(), py(), 1.3, 0, TAU); c.fill(); }
+      if (b === 4) for (let k = 0; k < 6; k++) { c.fillStyle = R() < 0.5 ? '#6b5a32' : shade(base, -0.3); c.beginPath(); c.ellipse(px(), py(), 2 + R() * 2, 1 + R(), R() * 3, 0, TAU); c.fill(); }
+      if (b === 5) for (let k = 0; k < 2; k++) { const x = px(), y = py(); c.fillStyle = shade(base, -0.35); c.beginPath(); c.ellipse(x, y, 6 + R() * 5, 2.5 + R() * 2, 0, 0, TAU); c.fill(); c.fillStyle = 'rgba(200,230,255,.25)'; c.fillRect(x - 3, y - 1, 4, 1); }
+    } else if (b === 2 || b === 6) { // sand, desert: speckles and wind ripples
+      for (let k = 0; k < 28; k++) { c.fillStyle = R() < 0.5 ? dk : lt; c.fillRect(px(), py(), 1.2, 1.2); }
+      c.strokeStyle = shade(base, -0.12); c.lineWidth = 1.1;
+      for (let k = 0; k < (b === 6 ? 4 : 2); k++) { const y = py(), x = ox + R() * 20; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 14, y - 3, x + 30 + R() * 10, y); c.stroke(); }
+    } else if (b === 7) { // snow: blue shadows and glints
+      for (let k = 0; k < 5; k++) { c.fillStyle = 'rgba(120,150,200,.16)'; c.beginPath(); c.ellipse(px(), py(), 6 + R() * 8, 2 + R() * 3, 0, 0, TAU); c.fill(); }
+      for (let k = 0; k < 7; k++) { c.fillStyle = '#ffffff'; c.fillRect(px(), py(), 1.4, 1.4); }
+    } else { // rock, peak, cave: cracks and pebbles
+      c.strokeStyle = shade(base, -0.3); c.lineWidth = 1;
+      for (let k = 0; k < 3; k++) { let x = px(), y = py(); c.beginPath(); c.moveTo(x, y); for (let j = 0; j < 3; j++) { x += (R() - 0.5) * 14; y += (R() - 0.3) * 8; c.lineTo(x, y); } c.stroke(); }
+      for (let k = 0; k < 8; k++) { const x = px(), y = py(), r = 1 + R() * 2.2; c.fillStyle = dk; c.beginPath(); c.ellipse(x, y + 0.6, r, r * 0.7, 0, 0, TAU); c.fill(); c.fillStyle = lt; c.beginPath(); c.ellipse(x - 0.4, y, r * 0.8, r * 0.55, 0, 0, TAU); c.fill(); }
+      if (b === 9) for (let k = 0; k < 3; k++) { c.fillStyle = 'rgba(240,246,255,.75)'; c.beginPath(); c.ellipse(px(), py(), 5 + R() * 6, 2 + R() * 2, 0, 0, TAU); c.fill(); }
+    }
+    c.restore();
+  }
+  return (PAINTED[key] = { img: cv, meta: { frameW: FW, frameH: FH, variants: N, pixel: false, painted: true } });
+}
+// The painted atlas pre-scaled to the on-screen tile size, so each tile is a plain copy (rebuilt when zoom settles elsewhere)
+export function scaledTile(tex, w, h) {
+  const m = tex.meta, sc = tex.scaled;
+  if (sc && sc.w === w && sc.h === h) return sc;
+  const cv = document.createElement('canvas'); cv.width = w * m.variants; cv.height = h;
+  const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high';
+  for (let v = 0; v < m.variants; v++) c.drawImage(tex.img, v * m.frameW, 0, m.frameW, m.frameH, v * w, 0, w, h);
+  return (tex.scaled = { w, h, cv });
 }
 
 // Companion banter (v0.6): a word-wrapped bubble that fades in and out
@@ -581,11 +688,33 @@ export function drawTelegraph(ctx, e, x, y, s) {
 }
 
 // ---------------- Props ----------------
+// Polished props come from a small cache: 4 variant buckets × 3 sway poses × day/night, per zoom level
+const PROPC = new Map(); let propScale = 0;
 export function drawProp(ctx, id, x, y, s, v, t, night) {
-  const sp = SPR['prop_' + id];
+  const sp = SP('prop_' + id);
   if (sp) { drawSprite(ctx, sp, { face: 0, animClock: t }, x, y, s); return; }
+  if (ART.mode === 'classic' || typeof document === 'undefined') { drawPropRaw(ctx, id, x, y, s, v, t, night); return; }
+  if (Math.abs(propScale - s) > s * 0.03) { PROPC.clear(); propScale = s; }
+  const vb = Math.min(3, Math.floor(v * 4)), sb = Math.round(Math.sin(t * 1.3 + v * 20) + 1), key = id * 100 + vb * 10 + sb * 2 + (night ? 1 : 0);
+  let c = PROPC.get(key);
+  if (!c) {
+    const W = Math.ceil(64 * propScale), H = Math.ceil(74 * propScale), foot = Math.ceil(10 * propScale);
+    scratch(W, H); scrC.clearRect(0, 0, W, H);
+    NOSHADOW = true; drawPropRaw(scrC, id, W / 2, H - foot, propScale, (vb + 0.5) / 4, 0, night, (sb - 1) * 0.8); NOSHADOW = false;
+    silC.clearRect(0, 0, W, H); silC.globalCompositeOperation = 'source-over'; silC.drawImage(scr, 0, 0, W, H, 0, 0, W, H);
+    silC.globalCompositeOperation = 'source-in'; silC.fillStyle = '#150f0b'; silC.fillRect(0, 0, W, H); silC.globalCompositeOperation = 'source-over';
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const X = cv.getContext('2d'), o = Math.max(1.2, 0.6 * propScale);
+    for (const [dx, dy] of [[o, 0], [-o, 0], [0, o], [0, -o]]) X.drawImage(sil, 0, 0, W, H, dx, dy, W, H);
+    X.drawImage(scr, 0, 0, W, H, 0, 0, W, H);
+    c = { cv, W, H, foot }; PROPC.set(key, c);
+  }
+  // shadow drawn live (never outlined), then the cached prop
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); groundShadow(ctx, 0, 0, id <= 3 || id === 8 || id === 9 ? 13 : 8, 1, 0.2); ctx.restore();
+  ctx.drawImage(c.cv, 0, 0, c.W, c.H, x - c.W / 2, y - (c.H - c.foot), c.W, c.H);
+}
+function drawPropRaw(ctx, id, x, y, s, v, t, night, swayOverride) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  const sway = Math.sin(t * 1.3 + v * 20) * 0.8;
+  const sway = swayOverride ?? Math.sin(t * 1.3 + v * 20) * 0.8;
   switch (id) {
     case 1: { // tree
       groundShadow(ctx, 0, 0, 13, 1, 0.22);
@@ -686,8 +815,64 @@ export function drawProp(ctx, id, x, y, s, v, t, night) {
 }
 
 // ---------------- Structures ----------------
+// Polished style: texture and detail laid over the same building geometry
+function polishWall(ctx, b, x, y, w, h, s, wall) {
+  const L = x - w / 2, R = x + w / 2, rs = rng(b.v * 97 + Math.round(b.x));
+  // plaster or plank texture
+  ctx.save(); ctx.beginPath(); ctx.rect(L, y - h, w, h); ctx.clip();
+  if (b.type === 'stable') { ctx.fillStyle = shade(wall, -0.18); for (let yy = y - h + 6 * s; yy < y; yy += 6 * s) ctx.fillRect(L, yy, w, 0.9 * s); }
+  else for (let k = 0; k < 14; k++) { ctx.fillStyle = `rgba(90,70,40,${0.05 + rs() * 0.06})`; ctx.beginPath(); ctx.ellipse(L + rs() * w, y - rs() * h, 3 * s + rs() * 6 * s, 1.5 * s + rs() * 3 * s, 0, 0, TAU); ctx.fill(); }
+  // stone foundation
+  const fh = 7 * s; ctx.fillStyle = '#8c877c'; ctx.fillRect(L, y - fh, w, fh);
+  for (let xx = L, row = 0; xx < R; row++) { const sw = (7 + rs() * 6) * s; ctx.fillStyle = shade('#8c877c', (rs() - 0.5) * 0.25); ctx.fillRect(xx + 0.6 * s, y - fh + 0.6 * s, sw - 1.2 * s, fh / 2 - 0.9 * s); ctx.fillRect(xx + sw / 2 + 0.6 * s, y - fh / 2 + 0.3 * s, sw - 1.2 * s, fh / 2 - 0.9 * s); xx += sw; }
+  // the eave throws a shadow down the wall
+  const g = ctx.createLinearGradient(0, y - h, 0, y - h + 16 * s); g.addColorStop(0, 'rgba(20,14,10,.38)'); g.addColorStop(1, 'rgba(20,14,10,0)');
+  ctx.fillStyle = g; ctx.fillRect(L, y - h, w, 16 * s);
+  ctx.restore();
+  // outline
+  ctx.strokeStyle = 'rgba(28,20,14,.85)'; ctx.lineWidth = Math.max(1, 1.2 * s); ctx.strokeRect(L, y - h, w, h);
+}
+function polishRoof(ctx, b, x, y, w, h, s, L, R, eave, ridge, back, roof, night) {
+  const rs = rng(b.v * 131 + Math.round(b.x)), front = [L - 6 * s, eave + 4 * s, R + 6 * s, eave + 4 * s, R + 4 * s, ridge, L - 4 * s, ridge];
+  ctx.save(); ctx.beginPath(); ctx.moveTo(front[0], front[1]); for (let i = 2; i < 8; i += 2) ctx.lineTo(front[i], front[i + 1]); ctx.closePath(); ctx.clip();
+  // staggered shingles, lighter toward the ridge
+  const rows = 6, rh = (eave + 4 * s - ridge) / rows;
+  for (let r = 0; r < rows; r++) {
+    const yy = ridge + r * rh, sw = 9 * s, off = (r % 2) * sw / 2;
+    ctx.fillStyle = shade(roof, 0.1 - r * 0.04); ctx.fillRect(L - 8 * s, yy, w + 16 * s, rh);
+    ctx.fillStyle = shade(roof, -0.32);
+    ctx.fillRect(L - 8 * s, yy + rh - 1 * s, w + 16 * s, 1 * s);
+    for (let xx = L - 8 * s + off; xx < R + 8 * s; xx += sw) { ctx.fillRect(xx, yy, 0.9 * s, rh); if (rs() < 0.08) { ctx.fillStyle = shade(roof, -0.15); ctx.fillRect(xx + 1 * s, yy + 1 * s, sw - 2 * s, rh - 2 * s); ctx.fillStyle = shade(roof, -0.32); } }
+  }
+  ctx.restore();
+  // ridge cap and outlines
+  ctx.fillStyle = shade(roof, -0.4); ctx.fillRect(L - 4 * s, ridge - 1.5 * s, w + 8 * s, 3 * s);
+  ctx.strokeStyle = 'rgba(28,20,14,.9)'; ctx.lineWidth = Math.max(1, 1.2 * s);
+  ctx.beginPath(); ctx.moveTo(front[0], front[1]); for (let i = 2; i < 8; i += 2) ctx.lineTo(front[i], front[i + 1]); ctx.closePath(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(L - 2 * s, back); ctx.lineTo(R + 2 * s, back); ctx.lineTo(R + 4 * s, ridge); ctx.lineTo(L - 4 * s, ridge); ctx.closePath(); ctx.stroke();
+  if (b.type === 'stable') return;
+  // window shutters, sills and boxes; a framed plank door
+  for (const k of [-1, 1]) {
+    const wx = x + k * w * 0.3, wy = y - h * 0.68;
+    ctx.fillStyle = shade(roof, -0.1); ctx.fillRect(wx - 12 * s, wy - 1 * s, 4.5 * s, 13 * s); ctx.fillRect(wx + 7.5 * s, wy - 1 * s, 4.5 * s, 13 * s);
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(wx - 12 * s, wy + 5 * s, 4.5 * s, 0.8 * s); ctx.fillRect(wx + 7.5 * s, wy + 5 * s, 4.5 * s, 0.8 * s);
+    ctx.fillStyle = '#6b4a2e'; ctx.fillRect(wx - 8 * s, wy + 12 * s, 16 * s, 2 * s);
+    if (b.type === 'inn' || b.type === 'house') { ctx.fillStyle = '#5a3a22'; ctx.fillRect(wx - 7 * s, wy + 14 * s, 14 * s, 3 * s); for (let f = 0; f < 4; f++) { ctx.fillStyle = ['#e85a5a', '#f2d24a', '#f6f0dc', '#e88aa0'][f]; ctx.beginPath(); ctx.arc(wx - 5 * s + f * 3.4 * s, wy + 13.5 * s, 1.3 * s, 0, TAU); ctx.fill(); } }
+    if (night) { ctx.fillStyle = 'rgba(255,210,110,.18)'; ctx.beginPath(); ctx.ellipse(wx, wy + 5 * s, 14 * s, 10 * s, 0, 0, TAU); ctx.fill(); }
+  }
+  ctx.strokeStyle = 'rgba(30,18,10,.6)'; ctx.lineWidth = 0.8 * s;
+  for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(x + k * 4.5 * s, y - 22 * s); ctx.lineTo(x + k * 4.5 * s, y); ctx.stroke(); }
+  ctx.fillStyle = '#3a2614'; ctx.fillRect(x - 9 * s, y - 26 * s, 18 * s, 2.2 * s);
+  if (b.type === 'inn') { // a hanging lantern by the door and a barrel
+    ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x - 14 * s, y - 30 * s, 1.2 * s, 8 * s);
+    ctx.fillStyle = night ? '#ffd86a' : '#e8c070'; ctx.fillRect(x - 15.5 * s, y - 22 * s, 4.5 * s, 5.5 * s);
+    if (night) { ctx.fillStyle = 'rgba(255,210,110,.22)'; ctx.beginPath(); ctx.arc(x - 13 * s, y - 19 * s, 12 * s, 0, TAU); ctx.fill(); }
+    const bx = L + 10 * s; ctx.fillStyle = '#7a5230'; ctx.beginPath(); ctx.ellipse(bx, y - 6 * s, 5 * s, 7 * s, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#4a3220'; ctx.fillRect(bx - 5 * s, y - 9 * s, 10 * s, 1 * s); ctx.fillRect(bx - 5 * s, y - 4 * s, 10 * s, 1 * s);
+  }
+}
 export function drawBuilding(ctx, b, x, y, s, t, night) {
-  const sp = SPR['bld_' + b.type];
+  const sp = SP('bld_' + b.type);
   if (sp) { drawSprite(ctx, sp, { face: 0, animClock: t }, x, y, s); return; }
   const w = b.w * s, d = b.d * s * YSQ, h = b.h * s;
   const L = x - w / 2, R = x + w / 2;
@@ -709,9 +894,11 @@ export function drawBuilding(ctx, b, x, y, s, t, night) {
   const wall = { inn: '#d8c3a0', stable: '#9a6b42', shop: '#cfd6c8', house: '#e0cfae' }[b.type];
   const roof = { inn: '#a3403a', stable: '#6f4a2c', shop: '#2f6a8a', house: '#7a5a3a' }[b.type];
   ctx.fillStyle = 'rgba(10,14,20,.22)'; ctx.fillRect(L - 3 * s, y - 3 * s, w + 9 * s, 7 * s);
+  const pol = ART.mode !== 'classic' && !ART.noBld;
   // front wall
   ctx.fillStyle = wall; ctx.fillRect(L, y - h, w, h);
   ctx.fillStyle = shade(wall, -0.25); ctx.fillRect(L, y - 4 * s, w, 4 * s);
+  if (pol) polishWall(ctx, b, x, y, w, h, s, wall);
   // timber frame
   ctx.fillStyle = shade(wall, -0.45);
   ctx.fillRect(L, y - h, 3 * s, h); ctx.fillRect(R - 3 * s, y - h, 3 * s, h); ctx.fillRect(L, y - h, w, 3 * s);
@@ -734,6 +921,7 @@ export function drawBuilding(ctx, b, x, y, s, t, night) {
   ctx.strokeStyle = shade(roof, -0.3); ctx.lineWidth = 1 * s;
   for (let k = 1; k < 4; k++) { const yy = ridge + (eave + 4 * s - ridge) * (k / 4); ctx.beginPath(); ctx.moveTo(L - 4 * s - 2 * s * (k / 4), yy); ctx.lineTo(R + 4 * s + 2 * s * (k / 4), yy); ctx.stroke(); }
   if (b.type === 'inn' || b.type === 'house') { ctx.fillStyle = '#6a5a50'; ctx.fillRect(R - 18 * s, ridge - 12 * s, 7 * s, 14 * s); }
+  if (pol) polishRoof(ctx, b, x, y, w, h, s, L, R, eave, ridge, back, roof, night);
   // sign
   if (b.door) {
     const sx = x + w * 0.5 - 4 * s, sy = y - h - 2 * s;
@@ -748,7 +936,7 @@ export function drawBuilding(ctx, b, x, y, s, t, night) {
 }
 
 export function drawDen(ctx, e, x, y, s, t) {
-  const sp = SPR['den_' + e.denType];
+  const sp = SP('den_' + e.denType);
   if (sp) { drawSprite(ctx, sp, e, x, y, s); return; }
   FL = e.hitT > 0 && Math.floor(e.hitT * 30) % 2 === 0;
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
@@ -798,7 +986,7 @@ function fire(ctx, x, y, t) {
 }
 
 export function drawChest(ctx, c, x, y, s, open, t) {
-  const sp = SPR[open ? 'chest_open' : 'chest'];
+  const sp = SP(open ? 'chest_open' : 'chest');
   if (sp) { drawSprite(ctx, sp, { face: 0, animClock: t }, x, y, s); return; }
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   groundShadow(ctx, 0, 0, 11, 1, 0.25);
@@ -812,7 +1000,7 @@ export function drawChest(ctx, c, x, y, s, open, t) {
 }
 
 export function drawShrine(ctx, sh, x, y, s, active, t) {
-  const sp = SPR[active ? 'shrine_on' : 'shrine'];
+  const sp = SP(active ? 'shrine_on' : 'shrine');
   if (sp) { drawSprite(ctx, sp, { face: 0, animClock: t }, x, y, s); return; }
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   groundShadow(ctx, 0, 0, 16, 1, 0.25);
@@ -825,7 +1013,7 @@ export function drawShrine(ctx, sh, x, y, s, active, t) {
 }
 
 export function drawProjectile(ctx, p, x, y, s, t) {
-  const sp = SPR['proj_' + p.type];
+  const sp = SP('proj_' + p.type);
   if (sp) { drawSprite(ctx, sp, { face: p.ang, animClock: t }, x, y, s); return; }
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(p.ang);
   switch (p.type) {
@@ -842,7 +1030,7 @@ export function drawProjectile(ctx, p, x, y, s, t) {
 
 // ---------------- Gathering nodes (v0.3) ----------------
 export function drawNode(ctx, n, x, y, s, t, ready, col) {
-  const sp = SPR['node_' + n.kind];
+  const sp = SP('node_' + n.kind);
   if (sp) { ctx.globalAlpha = ready ? 1 : 0.35; drawSprite(ctx, sp, { face: 0, animClock: t }, x, y, s); ctx.globalAlpha = 1; return; }
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   if (!ready) ctx.globalAlpha = 0.4;
@@ -870,7 +1058,7 @@ export function drawNode(ctx, n, x, y, s, t, ready, col) {
 
 // ---------------- Dungeon pieces (v0.4) ----------------
 export function drawEntrance(ctx, x, y, s, t, delved) {
-  const sp = SPR[delved ? 'entrance_sealed' : 'entrance'];
+  const sp = SP(delved ? 'entrance_sealed' : 'entrance');
   if (sp) { drawSprite(ctx, sp, { face: 0, animClock: t }, x, y, s); return; }
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s * YSQ);
   ell(ctx, 0, 0, 30, 22, '#5a5048'); ell(ctx, 0, 0, 24, 17, '#1a1418');
@@ -883,7 +1071,7 @@ export function drawEntrance(ctx, x, y, s, t, delved) {
   ctx.restore();
 }
 export function drawExit(ctx, x, y, s, t) {
-  const sp = SPR.exit;
+  const sp = SP('exit');
   if (sp) { drawSprite(ctx, sp, { face: 0, animClock: t }, x, y, s); return; }
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   ctx.save(); ctx.scale(1, YSQ); ell(ctx, 0, 0, 20, 20, 'rgba(255,236,170,.25)'); ell(ctx, 0, 0, 13, 13, 'rgba(255,246,210,.45)'); ctx.restore();
@@ -892,7 +1080,7 @@ export function drawExit(ctx, x, y, s, t) {
   ctx.restore();
 }
 export function drawTrap(ctx, x, y, s, t, firing, until) {
-  const sp = SPR.trap;
+  const sp = SP('trap');
   if (sp) { drawSprite(ctx, sp, { face: 0, animClock: t, anim: firing ? 'attack' : 'idle' }, x, y, s); return; }
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   ctx.save(); ctx.scale(1, YSQ); ctx.fillStyle = '#3a3640'; ctx.fillRect(-13, -13, 26, 26); ctx.strokeStyle = '#5a5462'; ctx.lineWidth = 1.5; ctx.strokeRect(-13, -13, 26, 26);

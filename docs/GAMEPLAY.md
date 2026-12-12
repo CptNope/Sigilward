@@ -190,4 +190,4 @@ The 0.3 balance pass used a bot that plays a Warden fight at normal strength: it
 | Thornback (level 9) | dead in about 10 s, player untouched | about 55 s; no deaths, no potions needed |
 | Kharros (level 7, on peaks) | — | about 80 s at the observed rate; player took steady damage, wolf dropped to 18% |
 
-The bot dodges almost perfectly, so people will take more damage. Treat these as a lower bound on difficulty. A human playtest pass is scheduled for 0.9 ([roadmap](../ROADMAP.md)).
+The bot dodges almost perfectly, so people will take more damage. Treat these as a lower bound on difficulty. A human playtest pass is scheduled before 1.0 ([roadmap](../ROADMAP.md)).

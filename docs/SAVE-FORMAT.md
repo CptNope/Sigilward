@@ -20,6 +20,8 @@ sequenceDiagram
   G->>G: syncParty() rebuilds companion entities
 ```
 
+**Not in the save:** display settings. From 0.8 the art style is stored under its own key, `sigilward.settings.v1` (`{ "art": "classic" | "polished" | "sprites" }`), so loading a save or a save code never changes how the game looks, and clearing a save keeps your settings.
+
 **Saved on:** autosave every 40 s; buying a mount; recruiting; taming; opening a chest; destroying a den; resting at an inn or shrine; finishing a bounty or breaking a Warden; finishing the story; accepting a bounty; tab hidden or page closed; "Save now" in the menu.
 
 ## Schema (v1)

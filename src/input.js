@@ -14,7 +14,7 @@ const KEYMAP = {
   map: ['KeyM', 'T_map', 'Pad8'], bag: ['KeyI', 'Tab', 'T_bag', 'Pad9'], party: ['KeyP', 'T_party'], talents: ['KeyT', 'T_talents'], journal: ['KeyO', 'T_journal'],
   pause: ['Escape', 'T_pause'], help: ['KeyH'], mute: ['KeyN'], music: ['KeyB'],
   zoomIn: ['Equal', 'NumpadAdd'], zoomOut: ['Minus', 'NumpadSubtract'],
-  swap: ['KeyC', 'Pad11', 'T_swap'],
+  swap: ['KeyC', 'Pad11', 'T_swap'], art: ['KeyV'],
 };
 const held = new Set();
 const edge = new Set();

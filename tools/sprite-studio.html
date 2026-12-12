@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sigilward Sprite Studio</title>
+<style>
+  :root { --bg: #10161e; --panel: #18222c; --edge: #2c3a48; --ink: #f2ecdc; --mute: #9aa7b4; --gold: #f2c14e; --blue: #7fe8ff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding: 14px 20px; border-bottom: 1px solid var(--edge); display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 20px; color: var(--gold); }
+  header p { margin: 0; color: var(--mute); }
+  main { display: grid; grid-template-columns: minmax(320px, 420px) minmax(0, 1fr); gap: 16px; padding: 16px 20px; }
+  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
+  section { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; }
+  h2 { font-size: 15px; margin: 0 0 8px; color: var(--gold); }
+  label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0; color: var(--mute); }
+  label > span { flex: 1; }
+  input[type=number], input[type=text], select { width: 130px; background: #0d1319; color: var(--ink); border: 1px solid var(--edge); border-radius: 6px; padding: 4px 6px; font: inherit; }
+  input[type=range] { width: 130px; }
+  input[type=color] { width: 44px; height: 26px; border: 0; background: none; }
+  button { background: #22303d; color: var(--ink); border: 1px solid var(--edge); border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--gold); }
+  button.primary { background: var(--gold); color: #1a1408; border-color: var(--gold); font-weight: 600; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .strip { border: 1px dashed var(--edge); border-radius: 10px; padding: 8px; margin: 8px 0; }
+  .strip canvas { max-width: 100%; image-rendering: pixelated; background: repeating-conic-gradient(#2a333c 0 25%, #1f272f 0 50%) 0 0 / 16px 16px; border-radius: 6px; }
+  .muted { color: var(--mute); font-size: 13px; }
+  .drop { border: 2px dashed var(--edge); border-radius: 10px; padding: 14px; text-align: center; color: var(--mute); }
+  .drop.over { border-color: var(--blue); color: var(--blue); }
+  #preview { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .pv { background: #3d6b34; border-radius: 10px; padding: 6px; text-align: center; font-size: 12px; color: #f2ecdc; }
+  .pv canvas { image-rendering: pixelated; display: block; margin: 0 auto; }
+  #sheet { max-width: 100%; image-rendering: pixelated; background: repeating-conic-gradient(#2a333c 0 25%, #1f272f 0 50%) 0 0 / 16px 16px; border-radius: 6px; }
+  textarea { width: 100%; min-height: 160px; background: #0d1319; color: #cfe8ff; border: 1px solid var(--edge); border-radius: 8px; font: 12px/1.4 ui-monospace, monospace; padding: 8px; }
+  .x { float: right; padding: 2px 8px; }
+  .warn { color: #ffb070; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sigilward Sprite Studio</h1>
+  <p>Turn AI-generated or hand-drawn images into a sheet and manifest entry the game reads. Everything runs in this page; nothing is uploaded.</p>
+</header>
+<main>
+  <div>
+    <section>
+      <h2>1 · What are you making?</h2>
+      <label><span>Sprite key</span><input id="key" type="text" value="hero" list="keys"></label>
+      <datalist id="keys"></datalist>
+      <label><span>Kind</span><select id="kind">
+        <option value="char">Character or creature, 4 directions</option>
+        <option value="side">Creature, one side view (mirrored)</option>
+        <option value="tile">Ground tile (variants)</option>
+        <option value="single">Single image (building, prop, object)</option>
+      </select></label>
+      <label><span>Frame width × height (px)</span><span class="row"><input id="fw" type="number" value="48" min="8" max="512" style="width:62px"><input id="fh" type="number" value="48" min="8" max="512" style="width:62px"></span></label>
+      <label><span>Pixel art (crisp scaling)</span><input id="pixel" type="checkbox" checked></label>
+      <label><span>In-game height (world units)</span><input id="units" type="number" value="36" min="4" max="400"></label>
+      <p class="muted" id="kindhelp"></p>
+    </section>
+
+    <section>
+      <h2>2 · Add images</h2>
+      <div class="drop" id="drop">Drop an image here, or <button id="pick">choose files</button><input id="file" type="file" accept="image/*" multiple hidden></div>
+      <p class="muted">One sheet per animation works best: columns are frames, and for 4-direction characters the 4 rows are <b>down, left, right, up</b>. Several separate images become the frames of one strip, in file-name order.</p>
+      <div id="strips"></div>
+    </section>
+
+    <section>
+      <h2>3 · Clean up</h2>
+      <label><span>Background</span><select id="bgmode"><option value="auto">Auto (corner colour)</option><option value="pick">This colour</option><option value="none">Keep (already transparent)</option></select></label>
+      <label><span>Background colour</span><input id="bgcol" type="color" value="#ff00ff"></label>
+      <label><span>Tolerance</span><input id="tol" type="range" min="0" max="160" value="60"></label>
+      <label><span>Soft edge</span><input id="feather" type="range" min="0" max="80" value="18"></label>
+      <label><span>Snap to a palette of</span><select id="pal"><option value="0">no palette</option><option value="12">12 colours</option><option value="16">16 colours</option><option value="24" selected>24 colours</option><option value="32">32 colours</option></select></label>
+      <label><span>1 px dark outline</span><input id="outline" type="checkbox" checked></label>
+      <label><span>Padding (px, top / bottom)</span><span class="row"><input id="padt" type="number" value="2" min="0" style="width:62px"><input id="padb" type="number" value="2" min="0" style="width:62px"></span></label>
+    </section>
+  </div>
+
+  <div>
+    <section>
+      <h2>Preview <span class="muted">(game scale ×<select id="zoom"><option>2</option><option selected>3</option><option>4</option></select>)</span></h2>
+      <div id="preview"><p class="muted">Add images to see the animation.</p></div>
+      <p class="muted" id="report"></p>
+    </section>
+    <section>
+      <h2>4 · Export</h2>
+      <div class="row"><button class="primary" id="build">Build sheet</button><button id="dl">Download PNG</button><button id="copy">Copy manifest entry</button></div>
+      <p class="muted">Save the PNG to <code id="pathhint">assets/sprites/slice-b/hero.png</code>, paste the entry into <code>assets/sprites/manifest.json</code> under <code>"sprites"</code>, run <code>node tools/lint-sprites.mjs</code>, then press <b>V</b> in the game until it says <b>Sprites</b>.</p>
+      <canvas id="sheet" width="1" height="1"></canvas>
+      <textarea id="manifest" spellcheck="false"></textarea>
+    </section>
+  </div>
+</main>
+
+<script>
+// Keys the game draws (assets/sprites/SPRITES.md)
+const KEYS = ['hero', 'knight', 'ranger', 'cleric', 'rogue', 'bandit', 'banditArcher', 'skeleton', 'elder', 'villager0', 'villager1', 'villager2', 'villager3',
+  'treant', 'wyrm', 'matriarch', 'hydra', 'titan', 'hollowmaw', 'slime', 'wolf', 'boar', 'owl', 'lynx', 'toad', 'ram', 'crab', 'scorpion', 'lurker', 'imp', 'golem',
+  'horse', 'goat', 'turtle', 'gryphon', 'bld_inn', 'bld_stable', 'bld_shop', 'bld_house', 'bld_well', 'bld_board',
+  'tile_grass', 'tile_forest', 'tile_sand', 'tile_desert', 'tile_snow', 'tile_rock', 'tile_peak', 'tile_swamp', 'tile_cave', 'tile_cavewall'];
+for (let i = 1; i <= 15; i++) KEYS.push('prop_' + i);
+for (const n of ['tamsin', 'oswin', 'wren', 'hollis', 'corwin', 'sela', 'edda', 'ilse', 'gideon', 'nell', 'rook', 'aldric']) KEYS.push('npc_' + n);
+const $ = (s) => document.querySelector(s);
+$('#keys').innerHTML = KEYS.map((k) => `<option value="${k}">`).join('');
+const DIRS = ['down', 'left', 'right', 'up'];
+const ANIMS = ['idle', 'walk', 'attack', 'hurt', 'roll', 'ride', 'down'];
+const FPS = { idle: 6, walk: 10, attack: 14, hurt: 10, roll: 14, ride: 4, down: 1 };
+const NOLOOP = new Set(['attack', 'hurt', 'roll']);
+const KIND_DEFAULTS = { char: [48, 48, 36, true], side: [64, 48, 28, true], tile: [32, 24, 0, true], single: [128, 128, 70, false] };
+const HELP = {
+  char: 'Characters read best at 32–48 px tall. Make one strip per animation: idle (4 frames), walk (6), attack (4), hurt (2).',
+  side: 'One row per animation, facing right. The game mirrors it for left.',
+  tile: 'One strip with the variants side by side. Each is cropped and stretched to one tile (32 × 24 on screen at zoom 1).',
+  single: 'One image. It is anchored at the bottom centre: for buildings, the bottom of the front wall.',
+};
+let strips = []; // { name, img, cols, rows, dirMode: 'grid4' | 'down' | ..., frames: [canvas] (multi-file) }
+let built = null;
+
+function setKind() {
+  const k = $('#kind').value, [w, h, u, px] = KIND_DEFAULTS[k];
+  $('#fw').value = w; $('#fh').value = h; $('#units').value = u; $('#pixel').checked = px;
+  $('#units').parentElement.parentElement.style.display = k === 'tile' ? 'none' : '';
+  $('#kindhelp').textContent = HELP[k];
+  if (k === 'tile') { $('#bgmode').value = 'none'; $('#outline').checked = false; $('#pal').value = '0'; }
+  renderStrips(); rebuild();
+}
+$('#kind').onchange = setKind;
+$('#key').oninput = () => { const k = $('#key').value; if (k.startsWith('tile_')) $('#kind').value = 'tile'; else if (k.startsWith('bld_') || k.startsWith('prop_')) $('#kind').value = 'single'; $('#pathhint').textContent = `assets/sprites/slice-b/${k}.png`; };
+
+// ---- loading images ----
+const loadImg = (file) => new Promise((res, rej) => { const img = new Image(); img.onload = () => res(img); img.onerror = rej; img.src = URL.createObjectURL(file); });
+async function addFiles(files) {
+  files = [...files].filter((f) => f.type.startsWith('image/')).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  if (!files.length) return;
+  const kind = $('#kind').value, used = new Set(strips.map((s) => s.name)), name = ANIMS.find((a) => !used.has(a)) || 'idle';
+  if (files.length === 1) {
+    const img = await loadImg(files[0]);
+    const guessCols = kind === 'single' ? 1 : kind === 'tile' ? 4 : Math.max(1, Math.round(img.width / (img.height / (kind === 'char' ? 4 : 1))));
+    strips.push({ name, img, cols: guessCols, rows: kind === 'char' ? 4 : 1, dirMode: kind === 'char' ? 'grid4' : 'down', file: files[0].name });
+  } else {
+    const imgs = await Promise.all(files.map(loadImg));
+    strips.push({ name, imgs, cols: imgs.length, rows: 1, dirMode: kind === 'char' ? 'down' : 'down', file: `${files.length} files` });
+  }
+  renderStrips(); rebuild();
+}
+$('#pick').onclick = () => $('#file').click();
+$('#file').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
+const drop = $('#drop');
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); addFiles(e.dataTransfer.files); };
+
+function renderStrips() {
+  const kind = $('#kind').value;
+  $('#strips').innerHTML = '';
+  strips.forEach((s, i) => {
+    const d = document.createElement('div'); d.className = 'strip';
+    const animSel = kind === 'tile' || kind === 'single' ? '' : `<label><span>Animation</span><select data-f="name">${ANIMS.map((a) => `<option ${a === s.name ? 'selected' : ''}>${a}</option>`).join('')}</select></label>`;
+    const dirSel = kind === 'char' ? `<label><span>Rows are</span><select data-f="dirMode"><option value="grid4" ${s.dirMode === 'grid4' ? 'selected' : ''}>4 directions (down, left, right, up)</option>${DIRS.map((dd) => `<option value="${dd}" ${s.dirMode === dd ? 'selected' : ''}>only ${dd}</option>`).join('')}</select></label>` : '';
+    const grid = s.img ? `<label><span>Columns × rows in this image</span><span class="row"><input data-f="cols" type="number" min="1" value="${s.cols}" style="width:62px"><input data-f="rows" type="number" min="1" value="${s.rows}" style="width:62px"></span></label>` : `<p class="muted">${s.cols} frames from ${s.file}</p>`;
+    d.innerHTML = `<button class="x" data-del="${i}">Remove</button><b>${s.file}</b>${animSel}${dirSel}${grid}<canvas></canvas>`;
+    const cv = d.querySelector('canvas');
+    if (s.img) { cv.width = s.img.width; cv.height = s.img.height; const c = cv.getContext('2d'); c.drawImage(s.img, 0, 0); c.strokeStyle = 'rgba(127,232,255,.8)'; c.lineWidth = Math.max(1, s.img.width / 300); for (let x = 1; x < s.cols; x++) { c.beginPath(); c.moveTo((x * s.img.width) / s.cols, 0); c.lineTo((x * s.img.width) / s.cols, s.img.height); c.stroke(); } for (let y = 1; y < s.rows; y++) { c.beginPath(); c.moveTo(0, (y * s.img.height) / s.rows); c.lineTo(s.img.width, (y * s.img.height) / s.rows); c.stroke(); } }
+    else { const w = s.imgs[0].width, h = s.imgs[0].height; cv.width = w * s.imgs.length; cv.height = h; const c = cv.getContext('2d'); s.imgs.forEach((im, k) => c.drawImage(im, k * w, 0, w, h)); }
+    d.querySelectorAll('[data-f]').forEach((el) => { el.onchange = () => { const f = el.dataset.f; s[f] = el.type === 'number' ? Math.max(1, +el.value) : el.value; if (f === 'dirMode') s.rows = s.dirMode === 'grid4' ? 4 : s.rows; renderStrips(); rebuild(); }; });
+    d.querySelector('[data-del]').onclick = () => { strips.splice(i, 1); renderStrips(); rebuild(); };
+    $('#strips').appendChild(d);
+  });
+}
+
+// ---- image processing ----
+const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+function cellCanvas(src, sx, sy, sw, sh) { const c = document.createElement('canvas'); c.width = Math.round(sw); c.height = Math.round(sh); c.getContext('2d').drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height); return c; }
+function cornerColour(c) {
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, w = c.width, h = c.height, pts = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1], [w >> 1, 0], [0, h >> 1]];
+  const acc = [0, 0, 0]; for (const [x, y] of pts) { const i = (y * w + x) * 4; acc[0] += d[i]; acc[1] += d[i + 1]; acc[2] += d[i + 2]; }
+  return acc.map((v) => v / pts.length);
+}
+function keyOut(c, bg, tol, feather) {
+  const ctx = c.getContext('2d'), im = ctx.getImageData(0, 0, c.width, c.height), d = im.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const dist = Math.hypot(d[i] - bg[0], d[i + 1] - bg[1], d[i + 2] - bg[2]);
+    if (dist <= tol) d[i + 3] = 0; else if (dist < tol + feather) d[i + 3] = Math.round(d[i + 3] * ((dist - tol) / feather));
+  }
+  ctx.putImageData(im, 0, 0);
+}
+function bbox(c) {
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return x1 < 0 ? null : { x0, y0, x1, y1, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+function kmeans(samples, k) {
+  if (samples.length <= k) return samples.slice();
+  let cents = []; for (let i = 0; i < k; i++) cents.push(samples[Math.floor((i + 0.5) * samples.length / k)].slice());
+  for (let it = 0; it < 8; it++) {
+    const sum = cents.map(() => [0, 0, 0, 0]);
+    for (const p of samples) { let b = 0, bd = 1e9; for (let j = 0; j < k; j++) { const c = cents[j], dd = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2; if (dd < bd) { bd = dd; b = j; } } const s = sum[b]; s[0] += p[0]; s[1] += p[1]; s[2] += p[2]; s[3]++; }
+    cents = cents.map((c, j) => (sum[j][3] ? [sum[j][0] / sum[j][3], sum[j][1] / sum[j][3], sum[j][2] / sum[j][3]] : c));
+  }
+  return cents.map((c) => c.map(Math.round));
+}
+function applyPalette(c, pal) {
+  const ctx = c.getContext('2d'), im = ctx.getImageData(0, 0, c.width, c.height), d = im.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 24) { d[i + 3] = 0; continue; }
+    let b = pal[0], bd = 1e9; for (const p of pal) { const dd = (d[i] - p[0]) ** 2 + (d[i + 1] - p[1]) ** 2 + (d[i + 2] - p[2]) ** 2; if (dd < bd) { bd = dd; b = p; } }
+    d[i] = b[0]; d[i + 1] = b[1]; d[i + 2] = b[2]; d[i + 3] = 255;
+  }
+  ctx.putImageData(im, 0, 0);
+}
+function addOutline(c) {
+  const ctx = c.getContext('2d'), im = ctx.getImageData(0, 0, c.width, c.height), d = im.data, w = c.width, h = c.height, out = new Uint8ClampedArray(d);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4; if (d[i + 3] > 24) continue;
+    const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const X = x + dx, Y = y + dy; return X >= 0 && Y >= 0 && X < w && Y < h && d[(Y * w + X) * 4 + 3] > 24; });
+    if (nb) { out[i] = 21; out[i + 1] = 15; out[i + 2] = 11; out[i + 3] = 255; }
+  }
+  ctx.putImageData(new ImageData(out, w, h), 0, 0);
+}
+
+// ---- building the sheet ----
+function rebuild() {
+  const kind = $('#kind').value, FW = +$('#fw').value, FH = +$('#fh').value, pixel = $('#pixel').checked;
+  if (!strips.length) { built = null; $('#preview').innerHTML = '<p class="muted">Add images to see the animation.</p>'; $('#report').textContent = ''; return; }
+  const bgmode = $('#bgmode').value, tol = +$('#tol').value, feather = +$('#feather').value, bgPick = hex($('#bgcol').value);
+  // 1. cut every cell; group into rows (anim, dir) -> [cells]
+  const rows = []; // { anim, dir, cells: [canvas] }
+  for (const s of strips) {
+    const cells = [];
+    if (s.img) { const cw = s.img.width / s.cols, ch = s.img.height / s.rows; for (let r = 0; r < s.rows; r++) { const row = []; for (let c = 0; c < s.cols; c++) row.push(cellCanvas(s.img, c * cw, r * ch, cw, ch)); cells.push(row); } }
+    else cells.push(s.imgs.map((im) => cellCanvas(im, 0, 0, im.width, im.height)));
+    cells.forEach((row, r) => {
+      const dir = kind === 'char' ? (s.dirMode === 'grid4' ? DIRS[r] || 'down' : s.dirMode) : 'side';
+      if (kind === 'char' && s.dirMode === 'grid4' && r > 3) return;
+      rows.push({ anim: kind === 'tile' ? 'tile' : kind === 'single' ? 'idle' : s.name, dir, cells: row });
+    });
+  }
+  // 2. key out the background
+  if (kind !== 'tile' && bgmode !== 'none') for (const row of rows) for (const c of row.cells) keyOut(c, bgmode === 'auto' ? cornerColour(c) : bgPick, tol, feather);
+  // 3. place: tiles stretch to the frame; everything else keeps relative size and shares a baseline per row
+  const frames = []; // { anim, dir, idx, canvas }
+  if (kind === 'tile') {
+    for (const row of rows) row.cells.forEach((c, i) => { const f = document.createElement('canvas'); f.width = FW; f.height = FH; const x = f.getContext('2d'); x.imageSmoothingEnabled = !pixel; const ar = FW / FH, cw = Math.min(c.width, c.height * ar), ch = cw / ar; x.drawImage(c, (c.width - cw) / 2, (c.height - ch) / 2, cw, ch, 0, 0, FW, FH); frames.push({ anim: 'tile', dir: 'side', idx: i, canvas: f }); });
+  } else {
+    const padT = +$('#padt').value, padB = +$('#padb').value;
+    const unions = rows.map((row) => { let u = null; for (const c of row.cells) { const b = bbox(c); if (!b) continue; u = u ? { x0: Math.min(u.x0, b.x0), y0: Math.min(u.y0, b.y0), x1: Math.max(u.x1, b.x1), y1: Math.max(u.y1, b.y1) } : { ...b }; } if (u) { u.w = u.x1 - u.x0 + 1; u.h = u.y1 - u.y0 + 1; } return u; });
+    const tallest = Math.max(1, ...unions.filter(Boolean).map((u) => u.h)), widest = Math.max(1, ...unions.filter(Boolean).map((u) => u.w));
+    const scale = Math.min((FH - padT - padB) / tallest, (FW - 2) / widest);
+    rows.forEach((row, ri) => {
+      const u = unions[ri];
+      row.cells.forEach((c, i) => {
+        const f = document.createElement('canvas'); f.width = FW; f.height = FH; const x = f.getContext('2d'); x.imageSmoothingEnabled = !pixel;
+        if (u) { const cx = (u.x0 + u.x1 + 1) / 2; x.drawImage(c, 0, 0, c.width, c.height, Math.round(FW / 2 - cx * scale), Math.round(FH - padB - (u.y1 + 1) * scale), Math.round(c.width * scale), Math.round(c.height * scale)); }
+        frames.push({ anim: row.anim, dir: row.dir, idx: i, canvas: f });
+      });
+    });
+    built = { scale };
+  }
+  // 4. one palette for the whole sheet, then the outline
+  const k = +$('#pal').value;
+  if (k) {
+    const samples = []; for (const fr of frames) { const d = fr.canvas.getContext('2d').getImageData(0, 0, FW, FH).data; for (let i = 0; i < d.length; i += 4 * 3) if (d[i + 3] > 128) samples.push([d[i], d[i + 1], d[i + 2]]); }
+    const pal = kmeans(samples.length > 6000 ? samples.filter((_, i) => i % Math.ceil(samples.length / 6000) === 0) : samples, k);
+    if (pal.length) for (const fr of frames) applyPalette(fr.canvas, pal);
+  }
+  if ($('#outline').checked && kind !== 'tile') for (const fr of frames) addOutline(fr.canvas);
+  // 5. lay out the sheet
+  const animOrder = [...new Set(frames.map((f) => f.anim))];
+  const rowOf = (anim, dir) => (kind === 'char' ? animOrder.indexOf(anim) * 4 + DIRS.indexOf(dir) : animOrder.indexOf(anim));
+  const nRows = kind === 'char' ? animOrder.length * 4 : animOrder.length, nCols = Math.max(...frames.map((f) => f.idx + 1));
+  const sheet = $('#sheet'); sheet.width = nCols * FW; sheet.height = nRows * FH; const sx = sheet.getContext('2d'); sx.clearRect(0, 0, sheet.width, sheet.height);
+  for (const fr of frames) sx.drawImage(fr.canvas, fr.idx * FW, rowOf(fr.anim, fr.dir) * FH);
+  // 6. manifest entry and a report
+  const key = $('#key').value.trim() || 'hero', count = (a) => Math.max(...frames.filter((f) => f.anim === a).map((f) => f.idx + 1));
+  let entry;
+  if (kind === 'tile') entry = { src: `slice-b/${key}.png`, frameW: FW, frameH: FH, variants: nCols, pixel };
+  else {
+    const units = +$('#units').value, contentPx = Math.max(1, (FH - +$('#padt').value - +$('#padb').value));
+    entry = { src: `slice-b/${key}.png`, frameW: FW, frameH: FH, anchorX: Math.round(FW / 2), anchorY: FH - +$('#padb').value, scale: +(units / contentPx).toFixed(3), pixel, dirs: kind === 'char' ? 4 : 1, anims: {} };
+    for (const a of animOrder) entry.anims[a] = { row: rowOf(a, kind === 'char' ? 'down' : 'side'), frames: count(a), fps: FPS[a] || 8, ...(NOLOOP.has(a) ? { loop: false } : {}) };
+  }
+  $('#manifest').value = JSON.stringify({ [key]: entry }, null, 2).replace(/^\{\n|\n\}$/g, '');
+  const missing = kind === 'char' ? animOrder.flatMap((a) => DIRS.filter((d) => !frames.some((f) => f.anim === a && f.dir === d)).map((d) => `${a}/${d}`)) : [];
+  $('#report').innerHTML = `${frames.length} frames · sheet ${sheet.width} × ${sheet.height} px${missing.length ? ` · <span class="warn">missing: ${missing.join(', ')}</span>` : ''}${kind === 'char' && !animOrder.includes('idle') ? ' · <span class="warn">no idle animation: the game falls back to it</span>' : ''}`;
+  renderPreview(frames, kind, FW, FH);
+}
+let pvTimer = null;
+function renderPreview(frames, kind, FW, FH) {
+  clearInterval(pvTimer);
+  const z = +$('#zoom').value, box = $('#preview'); box.innerHTML = '';
+  const groups = {}; for (const f of frames) (groups[`${f.anim} · ${f.dir}`] = groups[`${f.anim} · ${f.dir}`] || []).push(f);
+  const cards = Object.entries(groups).map(([label, fs]) => {
+    fs.sort((a, b) => a.idx - b.idx);
+    const d = document.createElement('div'); d.className = 'pv'; const cv = document.createElement('canvas'); cv.width = FW * z; cv.height = FH * z;
+    d.appendChild(cv); d.appendChild(document.createTextNode(kind === 'tile' ? 'variants' : label)); box.appendChild(d);
+    const anim = fs[0].anim, fps = kind === 'tile' ? 1 : FPS[anim] || 8;
+    return { cv, fs, fps, t: 0 };
+  });
+  let last = performance.now();
+  pvTimer = setInterval(() => {
+    const now = performance.now(), dt = (now - last) / 1000; last = now;
+    for (const c of cards) {
+      c.t += dt; const fr = c.fs[Math.floor(c.t * c.fps) % c.fs.length], x = c.cv.getContext('2d');
+      x.imageSmoothingEnabled = false; x.clearRect(0, 0, c.cv.width, c.cv.height);
+      if (kind !== 'tile') { x.fillStyle = 'rgba(10,14,20,.25)'; x.beginPath(); x.ellipse(c.cv.width / 2, (FH - +$('#padb').value) * z, FW * z * 0.28, FW * z * 0.08, 0, 0, Math.PI * 2); x.fill(); }
+      x.drawImage(fr.canvas, 0, 0, FW * z, FH * z);
+    }
+  }, 50);
+}
+for (const id of ['fw', 'fh', 'pixel', 'units', 'bgmode', 'bgcol', 'tol', 'feather', 'pal', 'outline', 'padt', 'padb', 'zoom', 'key']) $('#' + id).addEventListener('change', rebuild);
+$('#build').onclick = rebuild;
+$('#dl').onclick = () => { rebuild(); $('#sheet').toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = ($('#key').value.trim() || 'sprite') + '.png'; a.click(); }); };
+$('#copy').onclick = async () => { rebuild(); try { await navigator.clipboard.writeText($('#manifest').value); $('#copy').textContent = 'Copied'; setTimeout(() => ($('#copy').textContent = 'Copy manifest entry'), 1500); } catch (e) { $('#manifest').select(); } };
+setKind();
+// expose for tests
+window.__studio = { addFiles, rebuild, get strips() { return strips; } };
+</script>
+</body>
+</html>

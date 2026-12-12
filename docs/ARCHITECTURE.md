@@ -231,6 +231,35 @@ Details that matter:
 - Night is an offscreen canvas filled with blue-black, with `destination-out` radial gradients for the player, doors, shrines, camps, bolts and glowing particles.
 - HUD and panels are DOM, not canvas, so text stays crisp and accessible.
 
+### Art styles and render caches (0.8)
+
+`ART.mode` in `art.js` picks how everything is drawn ([ADR-0021](adr/0021-art-styles-as-a-setting.md)). Draw calls stay the same; the art layer decides what each one draws.
+
+```mermaid
+flowchart TD
+  K[Draw call for key] --> M{ART.mode}
+  M -- sprites --> S{Sheet in manifest?}
+  S -- yes --> SH[Sprite frame]
+  S -- no --> P
+  M -- polished --> P[Polished vector]
+  M -- classic --> C[Classic vector]
+  P --> PA[Actor: cached outlined canvas e._oc<br/>≤ 4 refreshes a frame, each ≤ every 66 ms]
+  P --> PP[Prop: PROPC cache<br/>variant × sway pose × day/night, per zoom]
+  P --> PT[Tile: painted atlas, pre-scaled by scaledTile]
+  P --> PB[Building: polishWall + polishRoof drawn live]
+```
+
+| Function | Does |
+| --- | --- |
+| `SP(key)` | The sprite sheet for a key, only in `sprites` mode |
+| `tileSprite(key)` | Sheet (sprites mode), else a painted atlas (not classic), else `null` (flat colour) |
+| `drawEntity` / `drawEntityRaw` | Cached outline wrapper / the original vector body |
+| `drawProp` / `drawPropRaw` | Cached prop / the original vector prop |
+| `artFrame()` | Called once per frame by `render()`; resets the outline refresh budget |
+| `setArtMode(m)` | Changes the style and writes it to `sigilward.settings.v1` |
+
+Shadows are always drawn live (`NOSHADOW` keeps them out of caches), so caching never outlines a shadow. Caches key on zoom with a 2% tolerance, because the camera eases continuously and an exact match would never hit.
+
 ## Input
 
 ```mermaid
@@ -290,7 +319,7 @@ The camera follows `camFocus()`: player 1's body, or the midpoint of both player
 
 ## Persistence
 
-Saves hold only what differs from the seeded world ([ADR-0007](adr/0007-localstorage-saves-and-migration.md)). The full schema is in [SAVE-FORMAT.md](SAVE-FORMAT.md).
+Saves hold only what differs from the seeded world ([ADR-0007](adr/0007-localstorage-saves-and-migration.md)). The full schema is in [SAVE-FORMAT.md](SAVE-FORMAT.md). Display settings (the art style, from 0.8) live under a separate key, `sigilward.settings.v1`, and are never part of a save.
 
 ## Performance notes
 
@@ -301,3 +330,4 @@ Saves hold only what differs from the seeded world ([ADR-0007](adr/0007-localsto
 | Night mask | one full-screen offscreen pass | reused canvas | lower-resolution mask |
 | World generation | about 160 ms at load | runs once | a Web Worker if it ever blocks the title |
 | Minimap | redraws at the HUD rate | image and fog canvases reused | — |
+| Polished outlines (0.8) | an off-screen draw and composite per actor | per-actor cache, 4 refreshes a frame; props cached; tiles pre-scaled. 4.0 ms against Classic's 1.7–2.2 | profile on real phones in 0.11 |

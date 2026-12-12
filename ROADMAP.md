@@ -6,7 +6,7 @@ This is the plan, not a promise. Milestones are themed content updates, as the [
 
 ## Where things stand
 
-After 0.7.0 "Together":
+After 0.8.0 "First Light: the slice":
 
 | Area | State | Notes |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ After 0.7.0 "Together":
 | Story | ✅ Real | The Elder, 12 named villagers, 15 side quests (4 of them your allies'), choices and perks, Warden echoes, travel banter, a post-game boss and an epilogue ([STORY](docs/STORY.md)) |
 | Bosses | ✅ 5 Wardens, 7 Den Lords, Hollowmaw | No unique arenas or per-boss music yet |
 | Dungeons | ✅ One per den (34 per world) | Generated rooms, traps and a rune ward; no lever puzzles, one floor |
-| Art | 🟡 Placeholder | Every key can take a sprite; no sprites yet. **Direction decided:** slice AI-assisted against polished vector, no paid art ([ADR-0020](docs/adr/0020-art-direction-slice.md)) |
+| Art | 🟡 Slice half-built | **Polished vector (D) is in the game** (press V); the AI-assisted half (B) waits on Jeremy's images, with prompts, a Sprite Studio and a sheet linter ready ([SLICE](docs/art/SLICE.md)) |
 | Audio | 🟡 Placeholder | Synth SFX and generated music |
 | Multiplayer | ✅ Local, 2 players | A second controller plays an ally or the pet; shared camera with a leash. Online is a later horizon |
 | Control | ✅ Switch characters | One player can cycle through the hero, allies and pet; whoever isn't driven runs on AI |
@@ -54,12 +54,13 @@ gantt
   0.5 Voices                      :done, m5, 2026-12-11, 1d
   0.6 Kinship                     :done, m6, 2026-12-11, 1d
   0.7 Together (co-op, switching) :done, m7, 2026-12-11, 1d
+  0.8 First Light I (the slice)   :done, m8, 2026-12-11, 1d
   section Next
-  Art slice, B vs D               :crit, d1, 2026-12-14, 7d
-  0.8 First Light (sprite pass)   :m8, after d1, 28d
-  0.9 Under Stone (dungeons II)   :m9, after m8, 14d
+  B images + scorecard            :crit, d1, 2026-12-14, 7d
+  0.9 First Light II (full pass)  :m9, after d1, 28d
+  0.10 Under Stone (dungeons II)  :m10, after m9, 14d
   section Release
-  0.10 Steady Hands (polish, a11y):m10x, after m9, 14d
+  0.11 Steady Hands (polish, a11y):m10x, after m10, 14d
   Human playtest and balance      :crit, pt, after m10x, 14d
   1.0 Sigilward                   :milestone, m10, after pt, 0d
   section After 1.0
@@ -77,17 +78,18 @@ gantt
 | 0.5 | Voices | Story | People worth talking to, choices that stick, a post-game | ✅ |
 | 0.6 | Kinship | Party | Companions you invest in, not just hire | ✅ |
 | 0.7 | Together | Play | Switch who you control; a second player on a controller | ✅ |
-| **0.8** | **First Light** | **Art** | **Real sprites, starting with the B-vs-D slice** | ⏳ next, unblocked |
-| 0.9 | Under Stone | Dungeons II | Puzzles, depth, secrets | Planned |
-| 0.10 | Steady Hands | Polish | Settings, accessibility, offline, CI | Planned |
+| 0.8 | First Light I | Art | The slice: polished vector in-game, tools and prompts for the AI-assisted half | ✅ |
+| **0.9** | **First Light II** | **Art** | **The full sprite pass in the winning style** | ⏳ waits on the B images and the scorecard |
+| 0.10 | Under Stone | Dungeons II | Puzzles, depth, secrets | Planned |
+| 0.11 | Steady Hands | Polish | Settings, accessibility, offline, CI | Planned |
 | 1.0 | Sigilward | Release | Content lock, human balance, release criteria met | Planned |
 
 ### What depends on what
 
 ```mermaid
 flowchart LR
-  AD[Art direction ✅<br/>B vs D, no paid art] --> VS[Vertical slice<br/>hero, wolf, grass, inn]
-  VS --> SL[Sheet linter]
+  AD[Art direction ✅<br/>B vs D, no paid art] --> VS[Vertical slice<br/>D ✅ · B waiting on images]
+  VS --> SL[Sheet linter ✅]
   SL --> SP[Full sprite pass]
   SP --> AG[Ally gear visible<br/>on sprites]
   SP --> PT[Human playtest]
@@ -159,7 +161,7 @@ A full set was about **100 keys and 950 frames** at 0.5 ([ADR-0017](docs/adr/001
 | Mount upgrades | ✅ Saddles (+8/16/25% speed) and barding (+25/50/80% health), three tiers each. Gallop stamina already existed |
 | Tactics | ✅ Per-ally stances: Balanced, Focus, Guard (Mira heals sooner on Guard) |
 | Party banter | ✅ 14 exchanges as speech bubbles when the party is calm |
-| Better pathing | ⏭ Moved to Under Stone (now 0.9), alongside the dungeon work that needs it most |
+| Better pathing | ⏭ Moved to Under Stone (now 0.10), alongside the dungeon work that needs it most |
 
 ### ✅ 0.7 Together: switching and local co-op (shipped)
 
@@ -172,20 +174,31 @@ A full set was about **100 keys and 950 frames** at 0.5 ([ADR-0017](docs/adr/001
 | HUD | ✅ The ability bar and touch buttons relabel for whoever you drive; P1/P2 tags on party frames; a player 2 panel; rings and tags in the world |
 | Art direction | ✅ Decided (see above) |
 
-### 0.8 First Light: sprite pass
+### ✅ 0.8 First Light I: the slice (shipped)
+
+| Item | Shipped as |
+| --- | --- |
+| D · Polished vector | ✅ Outlines and cel shading on every character and prop, painted ground for 10 biomes, detailed buildings (the inn most of all). 4.0 ms per frame against Classic's 1.7–2.2 ([ADR-0021](docs/adr/0021-art-styles-as-a-setting.md)) |
+| Art style setting | ✅ Classic, Polished, Sprites; V cycles them; saved per browser under `sigilward.settings.v1` |
+| Sprite Studio | ✅ `tools/sprite-studio.html`: key out a background, align frames on a baseline, scale, palette, outline, 4-direction preview, export PNG plus manifest entry |
+| Sheet linter | ✅ `tools/lint-sprites.mjs`: files, PNG sizes against frames, rows, columns, anchors, known keys and animations |
+| B kit | ✅ [docs/art/SLICE.md](docs/art/SLICE.md): what to make, exact prompts in the hero's real colours, Studio settings, a weighted scorecard |
+| B · AI-assisted images | ⏳ Jeremy generates them with his own tool |
+
+### 0.9 First Light II: the full pass
+
+Starts when the scorecard picks a winner and a new ADR records the sheet conventions.
 
 | Item | Detail | Done when |
 | --- | --- | --- |
-| Art direction | ✅ Decided: slice B against D ([ADR-0020](docs/adr/0020-art-direction-slice.md)) | — |
-| Vertical slice | Hero, wolf, grass tiles, inn, in both B and D | Judged in-game on laptop and phone; a new ADR names the winner and the sheet conventions |
-| Sheet linter | `tools/lint-sprites.mjs`: frame sizes, anchors, directions, required animations per key | Fails CI on a bad sheet |
-| Characters | Hero, 4 allies, 12 villagers, 4 generic villagers, the Elder: 4 directions × idle, walk, attack, hurt, plus `ride` | Every humanoid key has a sheet |
-| Creatures and bosses | 9 foes, 7 beasts, 4 mounts, 5 Wardens, 7 Den Lords, Hollowmaw | Every creature key has a sheet |
-| World | 12 tile sets × 4 variants, 15 props, 6 buildings, dungeon pieces | No vector ground left |
-| Fallback | Vector stays for any key without a sprite | A missing file never breaks the game |
-| Budget | Sprite atlas under 4 MB; first load under 3 s on 4G | Measured |
+| Winning style | From the [scorecard](docs/art/SLICE.md#scorecard) | ADR written; linter enforces the conventions |
+| Characters | Hero, 4 allies, 12 villagers, 4 generic villagers, the Elder: 4 directions × idle, walk, attack, hurt, plus `ride` | Every humanoid key has a sheet (if B) or a polish pass (if D) |
+| Creatures and bosses | 9 foes, 7 beasts, 4 mounts, 5 Wardens, 7 Den Lords, Hollowmaw | Same |
+| World | 12 tile sets × 4 variants, 15 props, 6 buildings, dungeon pieces | No unstyled ground left |
+| Fallback | Polished vector for any key without a sprite | A missing file never breaks the game |
+| Budget | Sprite atlas under 4 MB; first load under 3 s on 4G; polished under 8 ms per frame on a laptop | Measured |
 
-### 0.9 Under Stone: dungeons II
+### 0.10 Under Stone: dungeons II
 
 | Item | Detail |
 | --- | --- |
@@ -197,11 +210,11 @@ A full set was about **100 keys and 950 frames** at 0.5 ([ADR-0017](docs/adr/001
 | Scene interface | Formalise `Scene` (`enter`, `tick`, `exit`) before adding a third scene type ([ADR-0015](docs/adr/0015-dungeon-scene-swap.md)) |
 | Pathing | A* for companions when steering fails (moved from 0.6) |
 
-### 0.10 Steady Hands: polish, accessibility, reliability
+### 0.11 Steady Hands: polish, accessibility, reliability
 
 | Item | Detail |
 | --- | --- |
-| Settings panel | Stored under its own localStorage key, separate from saves |
+| Settings panel | Builds on `sigilward.settings.v1` (0.8 already stores the art style there) |
 | Key remapping | Keyboard and gamepad, for both players |
 | Co-op polish | Player 2 on the keyboard's right side as an option; a join prompt on the title screen; player 2 able to pick up loot |
 | Accessibility | Colour-blind telegraph palette, text scaling, reduced shake and flash, a toggle for held attack, captions for important sounds |
@@ -277,9 +290,10 @@ mindmap
 | --- | --- | --- |
 | World generation | under 300 ms on a laptop | about 110 ms (median of 8 seeds, max 157) |
 | Frame time | under 8 ms laptop, under 16 ms budget phone | laptop fine; phone not yet measured |
-| JavaScript | under 500 KB unminified | 374 KB |
+| JavaScript | under 500 KB unminified | 384 KB |
 | Save size | under 64 KB | about 18 KB mid-game |
-| Sprites (from 0.8) | under 4 MB total | none yet |
+| Frame time, polished (0.8) | under 8 ms laptop | 4.0 ms (headless, software rendering); 6.3 ms phone viewport |
+| Sprites (from 0.9) | under 4 MB total | none yet |
 | First load on 4G | under 3 s | not measured |
 
 ## Value vs effort
@@ -313,17 +327,17 @@ quadrantChart
 
 | Idea | Value | Effort | Target | Notes |
 | --- | --- | --- | --- | --- |
-| Automated smoke tests in CI | High | Low-med | 0.10, sooner if possible | Port the headless playtests into `tools/`; GitHub Actions with headless Chrome |
-| PWA install and offline play | High | Low | 0.10 | Pages only; needs self-hosted fonts |
+| Automated smoke tests in CI | High | Low-med | 0.11, sooner if possible | Port the headless playtests into `tools/`; GitHub Actions with headless Chrome |
+| PWA install and offline play | High | Low | 0.11 | Pages only; needs self-hosted fonts |
 | Seed links | Med | Low | 1.x | `?seed=42` in the URL starts that world |
-| Lever doors and pressure plates | Med | Med | 0.9 | Deferred from 0.4; rooms are ready for them |
-| Multi-floor dungeons, secret rooms | Med | Med | 0.9 | Needs the `Scene` interface first |
+| Lever doors and pressure plates | Med | Med | 0.10 | Deferred from 0.4; rooms are ready for them |
+| Multi-floor dungeons, secret rooms | Med | Med | 0.10 | Needs the `Scene` interface first |
 | Branching quest steps | Med | Med | When a quest needs it | `next` on choice options ([ADR-0016](docs/adr/0016-data-driven-side-quests.md)) |
-| Chunked ground rendering | Med | Med | 0.10 | 16×16-tile chunks in offscreen canvases; redraw on zoom |
-| Better companion pathing | Med | Med | 0.9 | A* over the tile grid with cliff rules, only when steering fails; matters most in multi-floor dungeons |
+| Chunked ground rendering | Med | Med | 0.11 | 16×16-tile chunks in offscreen canvases; redraw on zoom |
+| Better companion pathing | Med | Med | 0.10 | A* over the tile grid with cliff rules, only when steering fails; matters most in multi-floor dungeons |
 | Pet gear or collars | Low–Med | Low | After 1.0 | Same pattern as ally gear ([ADR-0018](docs/adr/0018-companion-progression-on-the-party.md)) |
 | More banter | Low | Low | Fill-in | Lines for three-way parties and for specific places (Warden lairs, dungeons) |
-| Per-boss music themes | Med | Low | 0.9 | New moods in `audio.js` |
+| Per-boss music themes | Med | Low | 0.10 | New moods in `audio.js` |
 | Real music and SFX | Med | Med–High | Before 1.0 | Same decision shape as the art; can follow the art choice |
 | Localisation | Low–Med | Med | After 1.0 | All text is already in `story.js` and `data.js`, which makes this feasible |
 | Fishing | Low | Low-med | Fill-in | A coast activity; ties into alchemy |
@@ -336,30 +350,31 @@ quadrantChart
 
 | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- |
-| The slice doesn't settle the art | Low | High | Decided: no paid art, slice B vs D; D is the fallback |
+| The slice doesn't settle the art | Low | High | D is built and is the fallback; B waits only on images |
+| Polished costs too much on phones | Medium | Medium | Classic stays one key away; caches already cut the cost from 5.8 to 4.0 ms; phone profiling in 0.11 |
 | Online co-op swallows the schedule | Medium | High | Kept after 1.0 and scoped to a spike first |
 | Content outgrows any art budget | High | Medium | Freeze the key list when 0.7 starts; new content after that reuses keys. 0.6 added 3 pet keys |
 | Balance never meets real players | Medium | High | Human playtest is a hard 1.0 gate, not a nice-to-have |
-| `game.js` keeps growing (2,116 lines) | High | Medium | Split quests, bosses and dungeons into modules during 0.10, guarded by smoke tests (0.7 already moved control into `pilot.js`) |
+| `game.js` keeps growing (2,117 lines) | High | Medium | Split quests, bosses and dungeons into modules during 0.11, guarded by smoke tests (0.7 already moved control into `pilot.js`) |
 | A world-generation change breaks saves | Low | High | The fingerprint check on every PR; ADR-0006 rules |
-| localStorage is cleared | Medium | Medium | Save codes now; save slots and an auto-backup in 0.10 |
+| localStorage is cleared | Medium | Medium | Save codes now; save slots and an auto-backup in 0.11 |
 | Licences for packs or tools block an open repo | Medium | Medium | Read licences before buying; keep paid assets out of the public repo if needed |
 
 ## Known issues
 
 | Issue | Impact | Workaround or plan |
 | --- | --- | --- |
-| Companions can get stuck behind long cliff walls | Low | They teleport to you beyond 640 units; A* pathing in 0.9 |
+| Companions can get stuck behind long cliff walls | Low | They teleport to you beyond 640 units; A* pathing in 0.10 |
 | Keyboard-only auto-aim ignores unprovoked wild beasts | By design | Face the beast or aim with the mouse to start taming ([ADR-0011](docs/adr/0011-subdue-before-tame.md)) |
 | Hollowmaw and every boss balanced by bot only | Medium | Human playtest before 1.0 |
 | Named villagers have two idle lines each | Low | Allies now have 3–5 lines and banter; villagers next |
 | Items given to allies can't be reforged in place | Low | Take the item back, reforge, give it again |
-| Player 2 is leashed to 560 units and can't drive the hero, ride, or pick up loot | By design (for now) | Loot pickup for player 2 in 0.10 |
-| Player 2's buttons are fixed | Low | Remapping in 0.10 |
+| Player 2 is leashed to 560 units and can't drive the hero, ride, or pick up loot | By design (for now) | Loot pickup for player 2 in 0.11 |
+| Player 2's buttons are fixed | Low | Remapping in 0.11 |
 | Choices are one level deep | Low | Branching steps when a quest needs them |
 | Generated music is thin | Low | Real audio before 1.0 |
 | localStorage can be cleared by the browser | Medium | Use *Copy save code* in the menu |
-| Fonts come from Google Fonts | Low | Self-host in 0.10 for offline play |
+| Fonts come from Google Fonts | Low | Self-host in 0.11 for offline play |
 
 ## How milestones are chosen
 

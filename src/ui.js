@@ -4,6 +4,7 @@ import { TILE, WW, WH } from './config.js';
 import { B, BIOME, MOUNTS, ALLIES, BEASTS, QUESTS, RAR, itemStats, TALENTS, CAP_COST, ALLY_SKILLS, PET_SKILLS, BOND_XP, bondLevel, MATS, ELIXIRS, RECIPES, REFORGE_MAX, BOUNTY_MAX, WEATHER, ALLY_SKILLS2, STANCES, MOUNT_UPGRADES } from './data.js';
 import { ECHOES } from './story.js';
 import * as Pilot from './pilot.js';
+import { ART, ART_MODES, setArtMode, spriteCount } from './art.js';
 import { esc, fmtTime, shade } from './util.js';
 import * as Game from './game.js';
 import { isNight } from './render.js';
@@ -324,8 +325,10 @@ function renderPanel() {
     case 'help': {
       title = 'Paused'; sub = 'How to play';
       body = `<div class="cols"><section><h3>Controls</h3><dl class="keys">
-      <dt>WASD / arrows</dt><dd>Move</dd><dt>Mouse</dt><dd>Aim</dd><dt>J / left click</dt><dd>Slash (three-hit combo)</dd><dt>K / right click</dt><dd>Firebolt, 10 mana</dd><dt>Q</dt><dd>Whirlwind, 20 mana</dd><dt>Space</dt><dd>Roll (on a mount: gallop and trample)</dd><dt>F</dt><dd>Healing Draught</dd><dt>R</dt><dd>Mount, dismount, or whistle your mount</dd><dt>E</dt><dd>Interact, revive, tame</dd><dt>1 2 3</dt><dd>Party: follow, engage, hold</dd><dt>C</dt><dd>Switch who you control: you, your allies, your pet</dd><dt>I · P · T · O · M</dt><dd>Pack · Party · Skills · Journal · Map</dd><dt>Wheel / + −</dt><dd>Zoom</dd><dt>N · B</dt><dd>All sound · music on/off</dd><dt>Gamepad</dt><dd>Supported</dd></dl></section>
+      <dt>WASD / arrows</dt><dd>Move</dd><dt>Mouse</dt><dd>Aim</dd><dt>J / left click</dt><dd>Slash (three-hit combo)</dd><dt>K / right click</dt><dd>Firebolt, 10 mana</dd><dt>Q</dt><dd>Whirlwind, 20 mana</dd><dt>Space</dt><dd>Roll (on a mount: gallop and trample)</dd><dt>F</dt><dd>Healing Draught</dd><dt>R</dt><dd>Mount, dismount, or whistle your mount</dd><dt>E</dt><dd>Interact, revive, tame</dd><dt>1 2 3</dt><dd>Party: follow, engage, hold</dd><dt>C</dt><dd>Switch who you control: you, your allies, your pet</dd><dt>V</dt><dd>Art style: classic, polished, sprites</dd><dt>I · P · T · O · M</dt><dd>Pack · Party · Skills · Journal · Map</dd><dt>Wheel / + −</dt><dd>Zoom</dd><dt>N · B</dt><dd>All sound · music on/off</dd><dt>Gamepad</dt><dd>Supported</dd></dl></section>
       <section><h3>The journey</h3><p>Buy a horse at the stable, hire companions at the inn and tame a wild beast as a pet. They all fight beside you, and your companions ride with you whenever you are mounted.</p><p>Red flashes on the ground mean an attack is coming. Roll through it.</p><p>A Craghorn goat climbs the Skyspire Peaks. A Shellback swims the open sea. Both lead to rare chests.</p>
+      <h3>Art style <small>V</small></h3><div class="row artmodes">${ART_MODES.map((m) => `<button data-a="art" data-k="${m}" class="${ART.mode === m ? 'on' : ''}">${ART_NAMES[m]}</button>`).join('')}</div>
+      <p class="muted">Comparing styles for the sprite pass. Sprites uses any sheets in the manifest${spriteCount() ? ` (${spriteCount()} loaded)` : ' (none yet)'} and polished vector for everything else.</p>
       <h3>Local co-op</h3>${G.p2 ? `<p>Player 2 is playing as <b>${esc(Pilot.bodyOf(G.p2.key)?.name || 'no one yet')}</b> on controller ${G.p2.idx + 1}.</p><div class="row"><button data-a="p2leave">Remove Player 2</button></div>` : '<p class="muted">Plug in a second controller and press <b>Start</b> on it to join as Player 2. Player 2 plays one of your allies or your pet; you keep the hero.</p>'}
       <p class="muted">Player 2: left stick move · right stick aim · A attack · X skill · Y second skill · B roll · LB revive · LT draught · RB switch · Back leave.</p>
       <h3>Backup</h3><p class="muted">Your journey lives in this browser. Copy a save code to keep it safe or move it to another device.</p>
@@ -433,6 +436,7 @@ export function initPanels() {
       case 'reforge': Game.reforge(key); break;
       case 'echo': Game.replayEcho(key); return;
       case 'p2leave': Pilot.leave(); break;
+      case 'art': applyArt(key); break;
       case 'allypick': allyPick = key ? { key, slot: b.dataset.s } : null; break;
       case 'allygive': Game.giveAllyItem(key, +b.dataset.id); allyPick = null; break;
       case 'allytake': Game.takeAllyItem(key, b.dataset.s); break;
@@ -489,6 +493,16 @@ export function handleMenuKeys(Input) {
   else if (Input.pressed('talents')) toggle('talents');
   else if (Input.pressed('journal')) toggle('journal');
   if (Input.pressed('music')) toast(toggleMusic() ? 'Music on' : 'Music off');
+  if (Input.pressed('art')) cycleArt();
+}
+
+// ---------------- Art style (v0.8) ----------------
+const ART_NAMES = { classic: 'Classic vector', polished: 'Polished vector', sprites: 'Sprites' };
+export function cycleArt() { const i = ART_MODES.indexOf(ART.mode); applyArt(ART_MODES[(i + 1) % ART_MODES.length]); }
+function applyArt(m) {
+  setArtMode(m);
+  toast(`Art style: ${ART_NAMES[m]}${m === 'sprites' && !spriteCount() ? ' (no sprite sheets yet, so polished vector shows)' : m === 'sprites' ? ` (${spriteCount()} sheets, polished vector elsewhere)` : ''}`, '#c9e4ff');
+  if (G.panel === 'help') renderPanel();
 }
 
 // ---------------- Dialogue ----------------
