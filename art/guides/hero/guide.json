@@ -275,12 +275,13 @@
    "i": 0,
    "name": "walk_down_0",
    "box": [
-    23,
+    18,
     15,
-    24,
+    29,
     46
    ],
-   "file": "hi/walk_down_0.png"
+   "file": "hi/walk_down_0.png",
+   "pose": "a long stride: one leg reaching far forward, the other pushed far back, feet wide apart, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -288,12 +289,13 @@
    "i": 1,
    "name": "walk_down_1",
    "box": [
-    24,
+    22,
     14,
-    23,
+    25,
     47
    ],
-   "file": "hi/walk_down_1.png"
+   "file": "hi/walk_down_1.png",
+   "pose": "the passing pose: legs close together under the body, one knee lifted, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -301,12 +303,13 @@
    "i": 2,
    "name": "walk_down_2",
    "box": [
-    22,
+    21,
     14,
-    25,
+    26,
     47
    ],
-   "file": "hi/walk_down_2.png"
+   "file": "hi/walk_down_2.png",
+   "pose": "the passing pose: legs close together under the body, one knee lifted, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -314,12 +317,13 @@
    "i": 3,
    "name": "walk_down_3",
    "box": [
-    21,
+    19,
     15,
-    27,
+    29,
     46
    ],
-   "file": "hi/walk_down_3.png"
+   "file": "hi/walk_down_3.png",
+   "pose": "a long stride: one leg reaching far forward, the other pushed far back, feet wide apart, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -327,12 +331,13 @@
    "i": 4,
    "name": "walk_down_4",
    "box": [
-    22,
+    21,
     14,
-    26,
+    27,
     47
    ],
-   "same": "walk_down_2"
+   "same": "walk_down_2",
+   "pose": "the passing pose: legs close together under the body, one knee lifted, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -340,12 +345,13 @@
    "i": 5,
    "name": "walk_down_5",
    "box": [
-    24,
+    22,
     14,
-    24,
+    26,
     47
    ],
-   "file": "hi/walk_down_5.png"
+   "file": "hi/walk_down_5.png",
+   "pose": "the passing pose: legs close together under the body, one knee lifted, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -355,10 +361,11 @@
    "box": [
     17,
     15,
-    24,
+    29,
     46
    ],
-   "file": "hi/walk_left_0.png"
+   "file": "hi/walk_left_0.png",
+   "pose": "a long stride: one leg reaching far forward, the other pushed far back, feet wide apart, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -368,10 +375,11 @@
    "box": [
     17,
     14,
-    23,
+    25,
     47
    ],
-   "file": "hi/walk_left_1.png"
+   "file": "hi/walk_left_1.png",
+   "pose": "the passing pose: legs close together under the body, one knee lifted, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -381,10 +389,11 @@
    "box": [
     17,
     14,
-    25,
+    26,
     47
    ],
-   "file": "hi/walk_left_2.png"
+   "file": "hi/walk_left_2.png",
+   "pose": "the passing pose: legs close together under the body, one knee lifted, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -394,10 +403,11 @@
    "box": [
     16,
     15,
-    27,
+    29,
     46
    ],
-   "file": "hi/walk_left_3.png"
+   "file": "hi/walk_left_3.png",
+   "pose": "a long stride: one leg reaching far forward, the other pushed far back, feet wide apart, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -407,10 +417,11 @@
    "box": [
     16,
     14,
-    26,
+    27,
     47
    ],
-   "same": "walk_left_2"
+   "same": "walk_left_2",
+   "pose": "the passing pose: legs close together under the body, one knee lifted, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -420,10 +431,11 @@
    "box": [
     16,
     14,
-    24,
+    26,
     47
    ],
-   "file": "hi/walk_left_5.png"
+   "file": "hi/walk_left_5.png",
+   "pose": "the passing pose: legs close together under the body, one knee lifted, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -431,12 +443,13 @@
    "i": 0,
    "name": "walk_right_0",
    "box": [
-    23,
+    18,
     15,
-    24,
+    29,
     46
    ],
-   "mirrorOf": "walk_left_0"
+   "mirrorOf": "walk_left_0",
+   "pose": "a long stride: one leg reaching far forward, the other pushed far back, feet wide apart, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -444,12 +457,13 @@
    "i": 1,
    "name": "walk_right_1",
    "box": [
-    24,
+    22,
     14,
-    23,
+    25,
     47
    ],
-   "mirrorOf": "walk_left_1"
+   "mirrorOf": "walk_left_1",
+   "pose": "the passing pose: legs close together under the body, one knee lifted, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -457,12 +471,13 @@
    "i": 2,
    "name": "walk_right_2",
    "box": [
-    22,
+    21,
     14,
-    25,
+    26,
     47
    ],
-   "mirrorOf": "walk_left_2"
+   "mirrorOf": "walk_left_2",
+   "pose": "the passing pose: legs close together under the body, one knee lifted, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -470,12 +485,13 @@
    "i": 3,
    "name": "walk_right_3",
    "box": [
-    21,
+    19,
     15,
-    27,
+    29,
     46
    ],
-   "mirrorOf": "walk_left_3"
+   "mirrorOf": "walk_left_3",
+   "pose": "a long stride: one leg reaching far forward, the other pushed far back, feet wide apart, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -483,13 +499,14 @@
    "i": 4,
    "name": "walk_right_4",
    "box": [
-    22,
+    21,
     14,
-    26,
+    27,
     47
    ],
    "same": "walk_right_2",
-   "mirrorOf": "walk_left_4"
+   "mirrorOf": "walk_left_4",
+   "pose": "the passing pose: legs close together under the body, one knee lifted, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -497,12 +514,13 @@
    "i": 5,
    "name": "walk_right_5",
    "box": [
-    24,
+    22,
     14,
-    24,
+    26,
     47
    ],
-   "mirrorOf": "walk_left_5"
+   "mirrorOf": "walk_left_5",
+   "pose": "the passing pose: legs close together under the body, one knee lifted, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -510,12 +528,13 @@
    "i": 0,
    "name": "walk_up_0",
    "box": [
-    23,
+    18,
     15,
-    24,
+    29,
     46
    ],
-   "file": "hi/walk_up_0.png"
+   "file": "hi/walk_up_0.png",
+   "pose": "a long stride: one leg reaching far forward, the other pushed far back, feet wide apart, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -523,12 +542,13 @@
    "i": 1,
    "name": "walk_up_1",
    "box": [
-    25,
-    14,
     22,
+    14,
+    25,
     47
    ],
-   "file": "hi/walk_up_1.png"
+   "file": "hi/walk_up_1.png",
+   "pose": "the passing pose: legs close together under the body, one knee lifted, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -536,12 +556,13 @@
    "i": 2,
    "name": "walk_up_2",
    "box": [
-    24,
-    14,
     23,
+    14,
+    24,
     47
    ],
-   "file": "hi/walk_up_2.png"
+   "file": "hi/walk_up_2.png",
+   "pose": "the passing pose: legs close together under the body, one knee lifted, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -549,12 +570,13 @@
    "i": 3,
    "name": "walk_up_3",
    "box": [
-    23,
+    22,
     15,
-    25,
+    26,
     46
    ],
-   "file": "hi/walk_up_3.png"
+   "file": "hi/walk_up_3.png",
+   "pose": "a long stride: one leg reaching far forward, the other pushed far back, feet wide apart, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -562,12 +584,13 @@
    "i": 4,
    "name": "walk_up_4",
    "box": [
-    24,
+    23,
     14,
-    24,
+    25,
     47
    ],
-   "same": "walk_up_2"
+   "same": "walk_up_2",
+   "pose": "the passing pose: legs close together under the body, one knee lifted, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -575,12 +598,13 @@
    "i": 5,
    "name": "walk_up_5",
    "box": [
-    25,
+    22,
     14,
-    23,
+    26,
     47
    ],
-   "file": "hi/walk_up_5.png"
+   "file": "hi/walk_up_5.png",
+   "pose": "the passing pose: legs close together under the body, one knee lifted, exactly as in the sketch"
   },
   {
    "anim": "attack",
@@ -593,7 +617,8 @@
     24,
     53
    ],
-   "file": "hi/attack_down_0.png"
+   "file": "hi/attack_down_0.png",
+   "pose": "winding up, weapon drawn back"
   },
   {
    "anim": "attack",
@@ -606,7 +631,8 @@
     41,
     46
    ],
-   "file": "hi/attack_down_1.png"
+   "file": "hi/attack_down_1.png",
+   "pose": "mid-swing, weapon sweeping through"
   },
   {
    "anim": "attack",
@@ -619,7 +645,8 @@
     30,
     46
    ],
-   "file": "hi/attack_down_2.png"
+   "file": "hi/attack_down_2.png",
+   "pose": "follow-through, weapon fully extended"
   },
   {
    "anim": "attack",
@@ -632,7 +659,8 @@
     20,
     47
    ],
-   "file": "hi/attack_down_3.png"
+   "file": "hi/attack_down_3.png",
+   "pose": "recovering, weapon coming back"
   },
   {
    "anim": "attack",
@@ -645,7 +673,8 @@
     24,
     53
    ],
-   "file": "hi/attack_left_0.png"
+   "file": "hi/attack_left_0.png",
+   "pose": "winding up, weapon drawn back"
   },
   {
    "anim": "attack",
@@ -658,7 +687,8 @@
     41,
     46
    ],
-   "file": "hi/attack_left_1.png"
+   "file": "hi/attack_left_1.png",
+   "pose": "mid-swing, weapon sweeping through"
   },
   {
    "anim": "attack",
@@ -671,7 +701,8 @@
     30,
     46
    ],
-   "file": "hi/attack_left_2.png"
+   "file": "hi/attack_left_2.png",
+   "pose": "follow-through, weapon fully extended"
   },
   {
    "anim": "attack",
@@ -684,7 +715,8 @@
     20,
     47
    ],
-   "file": "hi/attack_left_3.png"
+   "file": "hi/attack_left_3.png",
+   "pose": "recovering, weapon coming back"
   },
   {
    "anim": "attack",
@@ -697,7 +729,8 @@
     24,
     53
    ],
-   "mirrorOf": "attack_left_0"
+   "mirrorOf": "attack_left_0",
+   "pose": "winding up, weapon drawn back"
   },
   {
    "anim": "attack",
@@ -710,7 +743,8 @@
     41,
     46
    ],
-   "mirrorOf": "attack_left_1"
+   "mirrorOf": "attack_left_1",
+   "pose": "mid-swing, weapon sweeping through"
   },
   {
    "anim": "attack",
@@ -723,7 +757,8 @@
     30,
     46
    ],
-   "mirrorOf": "attack_left_2"
+   "mirrorOf": "attack_left_2",
+   "pose": "follow-through, weapon fully extended"
   },
   {
    "anim": "attack",
@@ -736,7 +771,8 @@
     20,
     47
    ],
-   "mirrorOf": "attack_left_3"
+   "mirrorOf": "attack_left_3",
+   "pose": "recovering, weapon coming back"
   },
   {
    "anim": "attack",
@@ -749,7 +785,8 @@
     23,
     53
    ],
-   "file": "hi/attack_up_0.png"
+   "file": "hi/attack_up_0.png",
+   "pose": "winding up, weapon drawn back"
   },
   {
    "anim": "attack",
@@ -762,7 +799,8 @@
     40,
     46
    ],
-   "file": "hi/attack_up_1.png"
+   "file": "hi/attack_up_1.png",
+   "pose": "mid-swing, weapon sweeping through"
   },
   {
    "anim": "attack",
@@ -775,7 +813,8 @@
     29,
     46
    ],
-   "file": "hi/attack_up_2.png"
+   "file": "hi/attack_up_2.png",
+   "pose": "follow-through, weapon fully extended"
   },
   {
    "anim": "attack",
@@ -788,7 +827,8 @@
     19,
     47
    ],
-   "file": "hi/attack_up_3.png"
+   "file": "hi/attack_up_3.png",
+   "pose": "recovering, weapon coming back"
   },
   {
    "anim": "hurt",
@@ -801,7 +841,8 @@
     31,
     45
    ],
-   "file": "hi/hurt_down_0.png"
+   "file": "hi/hurt_down_0.png",
+   "pose": "recoiling hard from a hit, leaning back"
   },
   {
    "anim": "hurt",
@@ -814,7 +855,8 @@
     26,
     46
    ],
-   "file": "hi/hurt_down_1.png"
+   "file": "hi/hurt_down_1.png",
+   "pose": "recovering from the hit"
   },
   {
    "anim": "hurt",
@@ -827,7 +869,8 @@
     31,
     45
    ],
-   "file": "hi/hurt_left_0.png"
+   "file": "hi/hurt_left_0.png",
+   "pose": "recoiling hard from a hit, leaning back"
   },
   {
    "anim": "hurt",
@@ -840,7 +883,8 @@
     26,
     46
    ],
-   "file": "hi/hurt_left_1.png"
+   "file": "hi/hurt_left_1.png",
+   "pose": "recovering from the hit"
   },
   {
    "anim": "hurt",
@@ -853,7 +897,8 @@
     31,
     45
    ],
-   "mirrorOf": "hurt_left_0"
+   "mirrorOf": "hurt_left_0",
+   "pose": "recoiling hard from a hit, leaning back"
   },
   {
    "anim": "hurt",
@@ -866,7 +911,8 @@
     26,
     46
    ],
-   "mirrorOf": "hurt_left_1"
+   "mirrorOf": "hurt_left_1",
+   "pose": "recovering from the hit"
   },
   {
    "anim": "hurt",
@@ -879,7 +925,8 @@
     31,
     45
    ],
-   "file": "hi/hurt_up_0.png"
+   "file": "hi/hurt_up_0.png",
+   "pose": "recoiling hard from a hit, leaning back"
   },
   {
    "anim": "hurt",
@@ -892,7 +939,8 @@
     26,
     46
    ],
-   "file": "hi/hurt_up_1.png"
+   "file": "hi/hurt_up_1.png",
+   "pose": "recovering from the hit"
   },
   {
    "anim": "roll",
@@ -905,7 +953,8 @@
     33,
     37
    ],
-   "file": "hi/roll_down_0.png"
+   "file": "hi/roll_down_0.png",
+   "pose": "diving into the roll"
   },
   {
    "anim": "roll",
@@ -918,7 +967,8 @@
     37,
     32
    ],
-   "file": "hi/roll_down_1.png"
+   "file": "hi/roll_down_1.png",
+   "pose": "tucked and tumbling"
   },
   {
    "anim": "roll",
@@ -931,7 +981,8 @@
     30,
     37
    ],
-   "file": "hi/roll_down_2.png"
+   "file": "hi/roll_down_2.png",
+   "pose": "upside down mid-roll"
   },
   {
    "anim": "roll",
@@ -944,7 +995,8 @@
     37,
     32
    ],
-   "file": "hi/roll_down_3.png"
+   "file": "hi/roll_down_3.png",
+   "pose": "coming out of the roll"
   },
   {
    "anim": "roll",
@@ -957,7 +1009,8 @@
     33,
     37
    ],
-   "file": "hi/roll_left_0.png"
+   "file": "hi/roll_left_0.png",
+   "pose": "diving into the roll"
   },
   {
    "anim": "roll",
@@ -970,7 +1023,8 @@
     37,
     32
    ],
-   "file": "hi/roll_left_1.png"
+   "file": "hi/roll_left_1.png",
+   "pose": "tucked and tumbling"
   },
   {
    "anim": "roll",
@@ -983,7 +1037,8 @@
     30,
     37
    ],
-   "file": "hi/roll_left_2.png"
+   "file": "hi/roll_left_2.png",
+   "pose": "upside down mid-roll"
   },
   {
    "anim": "roll",
@@ -996,7 +1051,8 @@
     37,
     32
    ],
-   "file": "hi/roll_left_3.png"
+   "file": "hi/roll_left_3.png",
+   "pose": "coming out of the roll"
   },
   {
    "anim": "roll",
@@ -1009,7 +1065,8 @@
     33,
     37
    ],
-   "mirrorOf": "roll_left_0"
+   "mirrorOf": "roll_left_0",
+   "pose": "diving into the roll"
   },
   {
    "anim": "roll",
@@ -1022,7 +1079,8 @@
     37,
     32
    ],
-   "mirrorOf": "roll_left_1"
+   "mirrorOf": "roll_left_1",
+   "pose": "tucked and tumbling"
   },
   {
    "anim": "roll",
@@ -1035,7 +1093,8 @@
     30,
     37
    ],
-   "mirrorOf": "roll_left_2"
+   "mirrorOf": "roll_left_2",
+   "pose": "upside down mid-roll"
   },
   {
    "anim": "roll",
@@ -1048,7 +1107,8 @@
     37,
     32
    ],
-   "mirrorOf": "roll_left_3"
+   "mirrorOf": "roll_left_3",
+   "pose": "coming out of the roll"
   },
   {
    "anim": "roll",
@@ -1061,7 +1121,8 @@
     33,
     37
    ],
-   "file": "hi/roll_up_0.png"
+   "file": "hi/roll_up_0.png",
+   "pose": "diving into the roll"
   },
   {
    "anim": "roll",
@@ -1074,7 +1135,8 @@
     37,
     32
    ],
-   "file": "hi/roll_up_1.png"
+   "file": "hi/roll_up_1.png",
+   "pose": "tucked and tumbling"
   },
   {
    "anim": "roll",
@@ -1087,7 +1149,8 @@
     30,
     37
    ],
-   "file": "hi/roll_up_2.png"
+   "file": "hi/roll_up_2.png",
+   "pose": "upside down mid-roll"
   },
   {
    "anim": "roll",
@@ -1100,7 +1163,8 @@
     37,
     32
    ],
-   "file": "hi/roll_up_3.png"
+   "file": "hi/roll_up_3.png",
+   "pose": "coming out of the roll"
   },
   {
    "anim": "ride",

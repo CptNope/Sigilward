@@ -115,7 +115,8 @@
     58,
     38
    ],
-   "file": "hi/walk_right_0.png"
+   "file": "hi/walk_right_0.png",
+   "pose": "a long stride: front and back legs reaching far apart, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -128,7 +129,8 @@
     58,
     37
    ],
-   "file": "hi/walk_right_1.png"
+   "file": "hi/walk_right_1.png",
+   "pose": "the gathered pose: legs gathered under the body, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -141,7 +143,8 @@
     58,
     39
    ],
-   "file": "hi/walk_right_2.png"
+   "file": "hi/walk_right_2.png",
+   "pose": "a long stride: front and back legs reaching far apart, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -154,7 +157,8 @@
     58,
     38
    ],
-   "file": "hi/walk_right_3.png"
+   "file": "hi/walk_right_3.png",
+   "pose": "a long stride: front and back legs reaching far apart, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -167,7 +171,8 @@
     58,
     37
    ],
-   "file": "hi/walk_right_4.png"
+   "file": "hi/walk_right_4.png",
+   "pose": "the gathered pose: legs gathered under the body, exactly as in the sketch"
   },
   {
    "anim": "walk",
@@ -180,7 +185,8 @@
     58,
     39
    ],
-   "file": "hi/walk_right_5.png"
+   "file": "hi/walk_right_5.png",
+   "pose": "a long stride: front and back legs reaching far apart, exactly as in the sketch"
   },
   {
    "anim": "attack",
@@ -193,7 +199,8 @@
     57,
     35
    ],
-   "file": "hi/attack_right_0.png"
+   "file": "hi/attack_right_0.png",
+   "pose": "winding up, weapon drawn back"
   },
   {
    "anim": "attack",
@@ -206,7 +213,8 @@
     57,
     35
    ],
-   "file": "hi/attack_right_1.png"
+   "file": "hi/attack_right_1.png",
+   "pose": "mid-swing, weapon sweeping through"
   },
   {
    "anim": "attack",
@@ -219,7 +227,8 @@
     58,
     36
    ],
-   "file": "hi/attack_right_2.png"
+   "file": "hi/attack_right_2.png",
+   "pose": "follow-through, weapon fully extended"
   },
   {
    "anim": "attack",
@@ -232,7 +241,8 @@
     58,
     36
    ],
-   "file": "hi/attack_right_3.png"
+   "file": "hi/attack_right_3.png",
+   "pose": "recovering, weapon coming back"
   },
   {
    "anim": "hurt",
@@ -245,7 +255,8 @@
     55,
     41
    ],
-   "file": "hi/hurt_right_0.png"
+   "file": "hi/hurt_right_0.png",
+   "pose": "recoiling hard from a hit, leaning back"
   },
   {
    "anim": "hurt",
@@ -258,7 +269,8 @@
     56,
     39
    ],
-   "file": "hi/hurt_right_1.png"
+   "file": "hi/hurt_right_1.png",
+   "pose": "recovering from the hit"
   },
   {
    "anim": "down",

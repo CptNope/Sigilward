@@ -21,7 +21,10 @@ outline: "#150f0b"          # 1 px outline added after the shrink (the polished 
 edit_model: klein
 steps: 4
 megapixels: 1.0             # guides are 1024 × 1024; the turnaround is 2048 × 512
-chain: true                 # also show the previous frame of the same strip (steadier colours, slower)
+chain: true                 # also show the previous frame of the same strip (steadier colours, slower)...
+chain_anims: [idle, ride, down]   # ...but only for animations that hardly move: it pulls poses toward itself
+strips:                     # paint these animations as one image per direction, started from the guides
+  walk: 0.92                # (klein): one look across the cycle, and legs that move. At 0.72-0.85 some frames stayed flat
 ref_candidates: 4           # hero images to choose from per character
 
 # --- words the prompts use ---------------------------------------------------------------------------
