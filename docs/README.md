@@ -8,6 +8,7 @@
 | Balancing | [GAMEPLAY.md](GAMEPLAY.md) and [DATA-TABLES.md](DATA-TABLES.md) |
 | Touching the map | [WORLD-GENERATION.md](WORLD-GENERATION.md), then the [world fingerprint check](TESTING.md#world-fingerprint-check) |
 | Touching saves | [SAVE-FORMAT.md](SAVE-FORMAT.md) |
+| Running the checks | [TESTING.md](TESTING.md#ci-npm-test) |
 | Making sprites | [../assets/sprites/SPRITES.md](../assets/sprites/SPRITES.md), then the [art slice kit](art/SLICE.md) |
 
 ```mermaid
