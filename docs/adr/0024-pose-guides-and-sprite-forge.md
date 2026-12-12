@@ -26,7 +26,7 @@ Sigilward is unusual: every actor is already drawn in code, with correct poses f
 
 That brings the cast from 1,587 frames in sheets to 792 to paint.
 
-**2. ComfyUI repaints; it doesn't invent.** The skill's new `sheets.py` makes hero-image candidates from the turnaround (the user chooses one), then paints each frame from image 1 = hero image, image 2 = guide, image 3 = the previous frame of the strip, with FLUX.2 klein 4B or Qwen-Image-Edit-2511 (both Apache 2.0, both fit 8 GB). The build fits every painting back onto its guide's box at one scale per key, shrinks by majority colour, locks to the palette in OKLab, keeps 24 colours per sheet, outlines light edges, packs the manifest layout, and writes the sheet and its entry. A frame not painted yet falls back to the vector-baked frame, so a half-finished sheet still plays.
+**2. ComfyUI repaints; it doesn't invent.** The skill's new `guide_sheets.py` makes hero-image candidates from the turnaround (the user chooses one), then paints each frame from image 1 = hero image, image 2 = guide, image 3 = the previous frame of the strip, with FLUX.2 klein 4B or Qwen-Image-Edit-2511 (both Apache 2.0, both fit 8 GB). The build fits every painting back onto its guide's box at one scale per key, shrinks by majority colour, locks to the palette in OKLab, keeps 24 colours per sheet, outlines light edges, packs the manifest layout, and writes the sheet and its entry. A frame not painted yet falls back to the vector-baked frame, so a half-finished sheet still plays.
 
 **3. A Sprite Workshop inside the game** (F9, the menu, `?workshop`): preview every direction on the anchor next to the vector art, tune anchor, scale and fps live in the world, touch up pixels (pencil, eraser, fill, picker, mirror drawing, onion skin, undo), repaint one frame from its guide with ComfyUI on localhost, and save by download or straight into the repo folder (File System Access). It's loaded on demand, so players never download it unless they open it.
 
@@ -37,7 +37,7 @@ flowchart LR
   A[art.js vector] --> G[guides.js]
   G --> T[pose-guides.mjs] --> F[art/guides]
   G --> W[Workshop]
-  F --> S[sheets.py on the ComfyUI PC] --> M[assets/sprites + manifest]
+  F --> S[guide_sheets.py on the ComfyUI PC] --> M[assets/sprites + manifest]
   W --> M
   M --> R[drawSprite: swap + sigil]
 ```
@@ -61,3 +61,7 @@ flowchart LR
 **Bad:** the vector art is now load-bearing for the sprite pass, so its poses deserve care (it was going to be dead weight, [ADR-0004](0004-vector-placeholders-sprite-override.md)). Guides are about 70 KB per frame, so only the slice's guides are committed. The ComfyUI graphs were checked against a stand-in server, not yet on Jeremy's GPU: the first real run is the trial in [art/README.md](../../art/README.md).
 
 **Follow-ups:** run the trial and fill in the slice scorecard; regenerate the palette from approved sprites; let the engine draw the swoosh and hit sparks on sprites (pixelfx is a candidate); guides for buildings, props and tiles.
+
+## Update after the first real run (2026-12-12)
+
+On Jeremy's GPU, hero images took about 11 s each and frames about 30 s. With the whole hero sheet as image 1, most frames came back with 2–4 copies of the character: the model copied the sheet's layout, as Rotline's pipeline had found with reference grids. Frames are now painted from **image 1 = the pose guide** (the picture being edited, so its single-figure composition wins), **image 2 = the matching view** cropped from the hero image, and image 3 = the previous frame. A painting with more than one figure is redrawn with a new seed, and painted ground shadows are removed in the build. After the change every trial frame came back as one figure on the first try. The skill's script is now `guide_sheets.py`: `sheets.py` clashed with the comic tools' script in the shared `sprite-tools/` folder.

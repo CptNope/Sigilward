@@ -61,7 +61,7 @@ function render() {
   <section><h3>ComfyUI <small>repaint this frame from its pose guide</small></h3>
     <div class="wrowx"><input data-ws="url" value="${W.comfy.url}" aria-label="ComfyUI address" spellcheck="false"><select data-ws="model" aria-label="Edit model"><option ${W.comfy.model === 'klein' ? 'selected' : ''}>klein</option><option ${W.comfy.model === 'qwen' ? 'selected' : ''}>qwen</option></select></div>
     <div class="row"><button data-ws="loadref">Hero image from art/refs</button><label class="file">Hero image…<input type="file" accept="image/*" data-ws="reffile" hidden></label><button data-ws="paint" class="primary">Repaint frame</button></div>
-    <p class="muted" id="wcomfy">ComfyUI must run on this computer, started with <code>--enable-cors-header</code>, and the game served from localhost. Whole characters go faster with the comfyui-sprites skill's sheets.py.</p></section>
+    <p class="muted" id="wcomfy">ComfyUI must run on this computer, started with <code>--enable-cors-header</code>, and the game served from localhost. Whole characters go faster with the comfyui-sprites skill's guide_sheets.py.</p></section>
   <section><h3>Save</h3><div class="row"><button data-ws="png">Download PNG</button><button data-ws="entry">Copy manifest entry</button><button data-ws="zip">Guides (.zip)</button></div>
     <div class="row"><button data-ws="repo">${W.repo ? 'Repo folder connected' : 'Connect repo folder'}</button><button data-ws="write" ${W.repo ? '' : 'disabled'}>Write sheet + manifest</button><button data-ws="writeguides" ${W.repo ? '' : 'disabled'}>Write guides</button></div>
     <p class="muted" id="wsave">Writing needs Chrome or Edge on localhost. Otherwise download and copy the files by hand, then run <code>node tools/lint-sprites.mjs</code>.</p></section>`;
@@ -309,7 +309,7 @@ async function bible() { // the style line and character descriptions from art/a
 async function loadRef() {
   const img = new Image(); img.src = `art/refs/${W.key}.png?${Date.now()}`;
   try { await img.decode(); W.ref = img; say('wcomfy', `Hero image: art/refs/${W.key}.png`); }
-  catch (e) { say('wcomfy', `No art/refs/${W.key}.png here. Choose one with "Hero image…" (sheets.py ref makes candidates).`); }
+  catch (e) { say('wcomfy', `No art/refs/${W.key}.png here. Choose one with "Hero image…" (guide_sheets.py ref makes candidates).`); }
 }
 async function repaint() {
   if (W.comfy.busy) return;
@@ -318,11 +318,16 @@ async function repaint() {
   const fg = frameGuide(W.key, W.anim, dir, W.i, 1024);
   if (!fg.box) { say('wcomfy', 'This frame is empty in the vector art.'); return; }
   const b = await bible(), desc = b.characters[W.key] || 'the character in the sketch, in exactly its colours';
-  const text = `Image 1 is the character sheet of ${desc}. Image 2 is a rough sketch of one animation frame. Draw this exact character from image 1, with the same design, face, clothes, colours and proportions, in exactly the pose, direction, size and position of the sketch in image 2: ${b.dirs[dir] || dir}, ${b.anims[W.anim] || W.anim}. Only one character, nothing else in the picture, on a plain flat magenta #FF00FF background, no labels. Style: ${b.style || '16-bit pixel art game sprite, dark 1-pixel outline'}`;
+  // Image 1 is the guide (the picture being edited, so one figure in its place); image 2 the matching view of
+  // the hero image. With the whole sheet as image 1 the model drew several copies (ADR-0024, first run).
+  const text = `Edit image 1, a rough sketch of one animation frame: redraw it as a finished sprite of ${desc}. Image 2 shows exactly how this character looks: copy its design, face, clothes, colours, proportions and drawing style. Keep image 1's pose, direction, size and position exactly: ${b.dirs[dir] || dir}, ${b.anims[W.anim] || W.anim}. Draw the character only once: a single figure, alone, where image 1 has it. No copies, no extra views, no labels, plain flat magenta #FF00FF background. Style: ${b.style || '16-bit pixel art game sprite, dark 1-pixel outline'}`;
+  const views = spec.dirs === 4 ? 4 : spec.anims.attack ? 3 : 2, vi = spec.dirs === 4 ? DIRS.indexOf(dir) : Math.max(0, ['idle', 'walk', 'attack'].indexOf(W.anim) % views);
+  const rw = W.ref.naturalWidth || W.ref.width, rh = W.ref.naturalHeight || W.ref.height, view = document.createElement('canvas');
+  view.width = Math.round(rw / views); view.height = rh; view.getContext('2d').drawImage(W.ref, -Math.round((vi * rw) / views), 0);
   W.comfy.busy = true; const t0 = performance.now();
   try {
     say('wcomfy', 'Uploading the hero image and the guide…');
-    const names = [await upload(W.ref, `sigil_${W.key}_ref.png`), await upload(fg.hi, `sigil_${W.key}_${frameName(W.anim, dir, W.i)}.png`)];
+    const names = [await upload(fg.hi, `sigil_${W.key}_${frameName(W.anim, dir, W.i)}.png`), await upload(view, `sigil_${W.key}_view${vi}.png`)];
     const seed = Math.floor(Math.random() * 1e6);
     const { prompt_id: id } = await (await comfy('/prompt', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: graph(W.comfy.model, text, names, 1024, seed, `sigilward-workshop/${W.key}_${W.anim}`), client_id: 'sigilward-workshop' }) })).json();
     let out = null;
@@ -429,7 +434,7 @@ async function writeGuides() {
   say('wsave', 'Drawing guides…');
   const files = await guideFiles(), d = await sub(W.repo, ['art', 'guides', W.key]);
   for (const [name, data] of files) { const parts = name.split('/'); await writeFile(parts.length > 1 ? await sub(d, parts.slice(0, -1)) : d, parts.at(-1), data); }
-  say('wsave', `Wrote ${files.length} files to art/guides/${W.key}/. Next, on the ComfyUI computer: sheets.py ref ${W.key}.`);
+  say('wsave', `Wrote ${files.length} files to art/guides/${W.key}/. Next, on the ComfyUI computer: guide_sheets.py ref ${W.key}.`);
 }
 
 // ---------------------------------------------------------------- events

@@ -303,7 +303,7 @@ The art is made with a local ComfyUI by **repainting pose guides** that the game
 | Tool | Use |
 | --- | --- |
 | `node tools/pose-guides.mjs hero` (or `--all`) | Writes `art/guides/<key>/`: a guide per frame, a turnaround, and a vector-baked sheet that already works in the game |
-| The comfyui-sprites skill's `sheets.py` | On the ComfyUI computer: hero-image candidates, then paints every frame from its guide and builds the sheet and manifest entry |
+| The comfyui-sprites skill's `guide_sheets.py` | On the ComfyUI computer: hero-image candidates, then paints every frame from its guide and builds the sheet and manifest entry |
 | **Sprite Workshop** (F9 in the game) | Live preview in the world, anchor and fps tuning, pixel touch-up, repaint one frame with ComfyUI, save to the repo |
 | [`tools/sprite-studio.html`](tools/sprite-studio.html) | For images made elsewhere. Turns AI-generated frames into a clean sheet: removes the background, aligns frames on one baseline, scales evenly, reduces the palette, outlines, previews in 4 directions, exports PNG plus manifest entry |
 | `node tools/lint-sprites.mjs` | Checks the manifest against the PNGs; exits 1 on any error |

@@ -1,4 +1,4 @@
-# Sigilward art bible (v0.11). Read by the comfyui-sprites skill's sheets.py, which repaints the pose
+# Sigilward art bible (v0.11). Read by the comfyui-sprites skill's guide_sheets.py, which repaints the pose
 # guides in art/guides/<key>/ (made by tools/pose-guides.mjs) into finished sprite sheets.
 # Don't change the style lines in the middle of a set: bump `version` and repaint the set instead.
 game: Sigilward
