@@ -24,6 +24,8 @@ ADRs capture *why* the code is the way it is: the context at the time, the optio
 | [0016](0016-data-driven-side-quests.md) | Write side quests as data with a fixed set of step types | Accepted | 0.5.0 |
 | [0017](0017-story-before-sprites.md) | Ship the story milestone before the sprite pass | Accepted | 0.5.0 |
 | [0018](0018-companion-progression-on-the-party.md) | Store companion progression on the party record; derive stats at spawn | Accepted | 0.6.0 |
+| [0019](0019-any-player-drives-any-body.md) | Let any player drive any party member, tracked by key | Accepted | 0.7.0 |
+| [0020](0020-art-direction-slice.md) | Slice AI-assisted sprites against polished vector, with no paid art | Accepted | 0.7.0 |
 
 ## How the decisions connect
 
@@ -50,6 +52,10 @@ flowchart TD
   A10 --> A18[0018 Party progression]
   A16 --> A18
   A17 --> A18
+  A8 --> A19[0019 Any player, any body]
+  A18 --> A19
+  A17 --> A20[0020 Art slice]
+  A4 --> A20
 ```
 
 ## Proposed
@@ -60,7 +66,8 @@ Decisions we expect to need soon:
 | --- | --- |
 | Generator versioning | If a world-shape change is ever unavoidable ([ADR-0006](0006-separate-rng-streams.md)) |
 | Automated tests in CI | Before content lock |
-| Art direction for First Light | 0.7: see the roadmap's decision table ([ADR-0017](0017-story-before-sprites.md)) |
+| Sprite sheet conventions | 0.8: after the slice, record the winning style, frame size, anchor and palette ([ADR-0020](0020-art-direction-slice.md)) |
+| Online sync model | Before any online co-op work ([ADR-0019](0019-any-player-drives-any-body.md)) |
 | Settings storage | 0.9: key remapping and accessibility options need a second localStorage key |
 | A formal `Scene` interface | When a third scene type (interiors, sky) arrives ([ADR-0015](0015-dungeon-scene-swap.md)) |
 

@@ -112,6 +112,13 @@ Scenarios that were run:
 | Give and take back ally gear; buy saddle and barding | Ally and mount stats change at once | 0.6 |
 | Calm travel with two allies | A banter exchange plays as bubbles | 0.6 |
 | 0.5.0, 0.4.0, 0.3.1 saves in 0.6 | Load; party progression empty; quests intact | 0.6 |
+| C through hero → allies → pet → hero | Ability bar relabels; hero follows and fights on AI; the driven body moves and attacks | 0.7 |
+| Driven ally goes down | Control returns to the hero | 0.7 |
+| Fake second pad presses Start | Player 2 joins on an ally; stick, A, X and RB work; leash holds at 560; Back leaves without opening the Map | 0.7 |
+| Player 1 switches while player 2 holds a body | Player 1 skips it | 0.7 |
+| Save and load during co-op | Player 1 back on the hero; player 2 stays joined and picks a body | 0.7 |
+| As an ally: talk to a villager, enter a dungeon; hero dies on AI | Works from the ally's position; death screen as usual | 0.7 |
+| Phone: Swap button; menu rows | Switches; frames and toasts clear of the buttons | 0.7 |
 
 ## Story and quests
 
@@ -122,6 +129,21 @@ Scenarios that were run:
 3. Set counters directly for the slow parts (`G.side.pack.n = 8`, `G.stats.bounties += 3`, fog for exploration), but fight hunt targets and bosses for real.
 
 Checked in 0.5: every quest from offer to reward; decline and re-offer; a hand-in without the items; a choice you can't afford (disabled); Esc at a choice (nothing advances, nothing is taken); save and reload mid-quest; a choice carried into a later quest (the Thorne Brooch); every perk's effect; a Warden echo appearing after the kill; the full post-game from the Elder's hook to stage 3.
+
+## Controllers in headless tests (0.7)
+
+Playwright can't plug in a gamepad, so the co-op tests stub `navigator.getGamepads` with an init script and press buttons on fake pads:
+
+```js
+// added with context.addInitScript before the page loads
+window.__pads = [null, null];
+window.mkPad = (i) => { window.__pads[i] = { index: i, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; };
+window.btn = (i, b, on) => { window.__pads[i].buttons[b] = { pressed: on, value: on ? 1 : 0 }; };
+window.stick = (i, x, y) => { window.__pads[i].axes[0] = x; window.__pads[i].axes[1] = y; };
+navigator.getGamepads = () => window.__pads;
+```
+
+Then `mkPad(0); btn(0, 9, true)` presses Start on a controller player 1 hasn't used, which joins player 2.
 
 ## Balance bot
 
@@ -158,5 +180,7 @@ Run before every PR that changes gameplay, UI or rendering. Check the browser co
 - [ ] Talk to a villager with a **!**, accept, and see the quest in the tracker and Journal (O)
 - [ ] Make a choice in dialogue; check the Journal records it
 - [ ] Give an ally a weapon from the Party menu, switch their stance, and buy a saddle at a stable
+- [ ] Press C to play as an ally, then switch back
+- [ ] With a second controller: press Start, play a fight together, press Back
 - [ ] Menu → *Copy save code*, then *Load from code* restores it
 - [ ] Reload and **Continue**: progress intact

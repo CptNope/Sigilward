@@ -2,11 +2,11 @@
 
 This is the plan, not a promise. Milestones are themed content updates, as the [changelog](CHANGELOG.md) explains. Each one ends with a playable build, a changelog entry and a tagged release. Order changes when the facts change ([ADR-0017](docs/adr/0017-story-before-sprites.md) is one example).
 
-**Jump to:** [Where things stand](#where-things-stand) · [Milestones](#milestones) · [Decision needed](#decision-needed-art-direction-for-first-light) · [Milestone details](#milestone-details) · [After 1.0](#after-10-horizons) · [1.0 release criteria](#10-release-criteria) · [Budgets](#performance-and-size-budgets) · [Backlog](#backlog) · [Risks](#risks) · [Known issues](#known-issues) · [How we plan](#how-milestones-are-chosen)
+**Jump to:** [Where things stand](#where-things-stand) · [Milestones](#milestones) · [Art direction](#art-direction-for-first-light-decided) · [Milestone details](#milestone-details) · [After 1.0](#after-10-horizons) · [1.0 release criteria](#10-release-criteria) · [Budgets](#performance-and-size-budgets) · [Backlog](#backlog) · [Risks](#risks) · [Known issues](#known-issues) · [How we plan](#how-milestones-are-chosen)
 
 ## Where things stand
 
-After 0.6.0 "Kinship":
+After 0.7.0 "Together":
 
 | Area | State | Notes |
 | --- | --- | --- |
@@ -16,24 +16,27 @@ After 0.6.0 "Kinship":
 | Story | ✅ Real | The Elder, 12 named villagers, 15 side quests (4 of them your allies'), choices and perks, Warden echoes, travel banter, a post-game boss and an epilogue ([STORY](docs/STORY.md)) |
 | Bosses | ✅ 5 Wardens, 7 Den Lords, Hollowmaw | No unique arenas or per-boss music yet |
 | Dungeons | ✅ One per den (34 per world) | Generated rooms, traps and a rune ward; no lever puzzles, one floor |
-| Art | 🟡 Placeholder | Every key can take a sprite; **no sprites yet, and the art direction isn't decided** |
+| Art | 🟡 Placeholder | Every key can take a sprite; no sprites yet. **Direction decided:** slice AI-assisted against polished vector, no paid art ([ADR-0020](docs/adr/0020-art-direction-slice.md)) |
 | Audio | 🟡 Placeholder | Synth SFX and generated music |
+| Multiplayer | ✅ Local, 2 players | A second controller plays an ally or the pet; shared camera with a leash. Online is a later horizon |
+| Control | ✅ Switch characters | One player can cycle through the hero, allies and pet; whoever isn't driven runs on AI |
 | Saves | ✅ Versioned, with backup codes | localStorage plus copy/paste codes; no cloud sync |
 | Tests | 🔴 Manual | Scripted headless playtests per release; the world fingerprint guards stability; nothing runs in CI |
-| Accessibility | 🟡 Partial | Keyboard, pad and touch; no remapping, colour-blind mode, text scaling or reduced motion |
+| Accessibility | 🟡 Partial | Keyboard, pad and touch; no remapping (player 2's buttons are fixed too), colour-blind mode, text scaling or reduced motion |
 | Performance | 🟡 Untested on low-end phones | Fine on a laptop; no profiling on a budget Android phone yet |
 
 ```mermaid
 pie showData
-  title Where the 0.6 code lives (lines)
-  "game.js: rules, AI, quests, party" : 2100
-  "art.js: vector art" : 896
-  "ui.js: HUD, panels, Journal" : 520
+  title Where the 0.7 code lives (lines)
+  "game.js: rules, AI, quests, party" : 2116
+  "art.js: vector art" : 904
+  "ui.js: HUD, panels, Journal" : 549
   "world.js: generation" : 438
   "story.js: all story text" : 356
   "render.js" : 348
   "data.js: tunables" : 313
-  "other modules" : 422
+  "pilot.js: switching and co-op" : 212
+  "other modules" : 461
 ```
 
 ## Milestones
@@ -50,15 +53,17 @@ gantt
   0.4 Deep Places                 :done, m4, 2026-12-11, 1d
   0.5 Voices                      :done, m5, 2026-12-11, 1d
   0.6 Kinship                     :done, m6, 2026-12-11, 1d
+  0.7 Together (co-op, switching) :done, m7, 2026-12-11, 1d
   section Next
-  Art direction decision          :crit, d1, 2026-12-14, 5d
-  0.7 First Light (sprite pass)   :m7, after d1, 28d
-  0.8 Under Stone (dungeons II)   :m8, after m7, 14d
+  Art slice, B vs D               :crit, d1, 2026-12-14, 7d
+  0.8 First Light (sprite pass)   :m8, after d1, 28d
+  0.9 Under Stone (dungeons II)   :m9, after m8, 14d
   section Release
-  0.9 Steady Hands (polish, a11y) :m9, after m8, 14d
-  Human playtest and balance      :crit, pt, after m9, 14d
+  0.10 Steady Hands (polish, a11y):m10x, after m9, 14d
+  Human playtest and balance      :crit, pt, after m10x, 14d
   1.0 Sigilward                   :milestone, m10, after pt, 0d
   section After 1.0
+  Online co-op spike              :h0, after m10, 14d
   1.1 Ascension (New Game+)       :h1, after m10, 21d
   1.2 Seasons                     :h2, after h1, 21d
 ```
@@ -71,16 +76,17 @@ gantt
 | 0.4 | Deep Places | Dungeons | A dungeon under every den | ✅ |
 | 0.5 | Voices | Story | People worth talking to, choices that stick, a post-game | ✅ |
 | 0.6 | Kinship | Party | Companions you invest in, not just hire | ✅ |
-| **0.7** | **First Light** | **Art** | **Real sprites, starting with a vertical slice** | ⏳ still blocked on a decision |
-| 0.8 | Under Stone | Dungeons II | Puzzles, depth, secrets | Planned |
-| 0.9 | Steady Hands | Polish | Settings, accessibility, offline, CI | Planned |
+| 0.7 | Together | Play | Switch who you control; a second player on a controller | ✅ |
+| **0.8** | **First Light** | **Art** | **Real sprites, starting with the B-vs-D slice** | ⏳ next, unblocked |
+| 0.9 | Under Stone | Dungeons II | Puzzles, depth, secrets | Planned |
+| 0.10 | Steady Hands | Polish | Settings, accessibility, offline, CI | Planned |
 | 1.0 | Sigilward | Release | Content lock, human balance, release criteria met | Planned |
 
 ### What depends on what
 
 ```mermaid
 flowchart LR
-  AD{{Art direction<br/>decision}} --> VS[Vertical slice<br/>hero, 1 foe, 1 tileset]
+  AD[Art direction ✅<br/>B vs D, no paid art] --> VS[Vertical slice<br/>hero, wolf, grass, inn]
   VS --> SL[Sheet linter]
   SL --> SP[Full sprite pass]
   SP --> AG[Ally gear visible<br/>on sprites]
@@ -95,11 +101,26 @@ flowchart LR
   CL --> R10
   OFF --> R10
   NGP[New Game+] -.after.-> R10
+  LC[Local co-op ✅] --> ONL[Online co-op<br/>host + signalling]
+  ONL -.after.-> R10
 ```
 
-## Decision needed: art direction for First Light
+## Art direction for First Light (decided)
 
-The sprite system is ready ([ADR-0004](docs/adr/0004-vector-placeholders-sprite-override.md)). The art isn't. A full set was about **100 keys and 950 frames** at 0.5 ([ADR-0017](docs/adr/0017-story-before-sprites.md)); 0.6's three pets add about 50 more frames. This is Jeremy's call; here are the options laid out honestly. It has now been passed over twice (Voices went first, then Kinship), and the unblocked work that's left is thinner: after Under Stone, most of what remains (polish, playtest, release) is better done *after* the art lands.
+Decided on 2026-12-11 ([ADR-0020](docs/adr/0020-art-direction-slice.md)):
+
+| Question | Decision |
+| --- | --- |
+| What gets sliced | **B**: AI-assisted characters, cleaned by hand to one palette and grid, on free CC0 tiles where they fit. **D**: the current vector style, polished as final art |
+| Budget | **No paid art.** That rules out A and the commissioned half of E |
+| Co-op markers | Drawn by the engine (a ground ring plus a P1/P2 tag), so no sprite needs alternate palettes |
+| If both slices disappoint | **D**: it's already consistent |
+
+**The slice** (about 60 frames, done the same way in both styles): the hero in 4 directions × idle, walk, attack, hurt; a wolf; the grass tile set; the inn. Each is judged in-game on a laptop and a phone against four tests: consistent directions and walk cycle, readable at phone zoom, one more character makeable in an afternoon, and licences that allow a public repo.
+
+A full set was about **100 keys and 950 frames** at 0.5 ([ADR-0017](docs/adr/0017-story-before-sprites.md)); 0.6's three pets add about 50 frames. 0.7 added none: co-op is drawn by the engine.
+
+<details><summary>The five options as they were weighed</summary>
 
 | Option | Cost | Time | Consistency | Licensing | Main risk |
 | --- | --- | --- | --- | --- | --- |
@@ -109,9 +130,7 @@ The sprite system is ready ([ADR-0004](docs/adr/0004-vector-placeholders-sprite-
 | **D. Keep vector, make it final** | None | Short (a polish pass) | Already consistent | None | Less "sprite RPG" than the original pitch |
 | **E. Hybrid: pack for tiles and props, commission characters and bosses** | Medium | Medium | Good if one palette is enforced | Mixed | Two pipelines to manage |
 
-**Recommendation:** don't commit to 950 frames blind. Pick the **two** most likely options (my guess: E and D), and make the **vertical slice** in each: the hero (4 directions × idle, walk, attack, hurt), one wolf, the grass tileset and the inn. That's about 60 frames. Judge them in-game on a laptop and a phone, then decide. Whatever wins, the sheet linter gets built against those real sheets.
-
-**What I need from you to unblock 0.7:** which options to slice, and a budget ceiling if A or E is on the table.
+</details>
 
 ## Milestone details
 
@@ -140,14 +159,25 @@ The sprite system is ready ([ADR-0004](docs/adr/0004-vector-placeholders-sprite-
 | Mount upgrades | ✅ Saddles (+8/16/25% speed) and barding (+25/50/80% health), three tiers each. Gallop stamina already existed |
 | Tactics | ✅ Per-ally stances: Balanced, Focus, Guard (Mira heals sooner on Guard) |
 | Party banter | ✅ 14 exchanges as speech bubbles when the party is calm |
-| Better pathing | ⏭ Moved to 0.8, alongside the dungeon work that needs it most |
+| Better pathing | ⏭ Moved to Under Stone (now 0.9), alongside the dungeon work that needs it most |
 
-### 0.7 First Light: sprite pass
+### ✅ 0.7 Together: switching and local co-op (shipped)
+
+| Item | Shipped as |
+| --- | --- |
+| Switch characters | ✅ C, R3 or the touch Swap button cycles hero → allies → pet. Whoever you leave runs on AI, the hero included ([ADR-0019](docs/adr/0019-any-player-drives-any-body.md)) |
+| Local co-op | ✅ Press Start on a second controller: player 2 plays an ally or the pet (RB switches, Back leaves) |
+| Shared camera | ✅ Frames both players, zooming out to 0.62×; player 2 is leashed to 560 units |
+| Player-driven skills | ✅ Skills fire when you press them, if there's a sensible target, without the AI's conditions |
+| HUD | ✅ The ability bar and touch buttons relabel for whoever you drive; P1/P2 tags on party frames; a player 2 panel; rings and tags in the world |
+| Art direction | ✅ Decided (see above) |
+
+### 0.8 First Light: sprite pass
 
 | Item | Detail | Done when |
 | --- | --- | --- |
-| Art direction | The decision above | Options chosen and sliced |
-| Vertical slice | Hero, wolf, grass tiles, inn in one or two styles | Judged in-game on laptop and phone |
+| Art direction | ✅ Decided: slice B against D ([ADR-0020](docs/adr/0020-art-direction-slice.md)) | — |
+| Vertical slice | Hero, wolf, grass tiles, inn, in both B and D | Judged in-game on laptop and phone; a new ADR names the winner and the sheet conventions |
 | Sheet linter | `tools/lint-sprites.mjs`: frame sizes, anchors, directions, required animations per key | Fails CI on a bad sheet |
 | Characters | Hero, 4 allies, 12 villagers, 4 generic villagers, the Elder: 4 directions × idle, walk, attack, hurt, plus `ride` | Every humanoid key has a sheet |
 | Creatures and bosses | 9 foes, 7 beasts, 4 mounts, 5 Wardens, 7 Den Lords, Hollowmaw | Every creature key has a sheet |
@@ -155,7 +185,7 @@ The sprite system is ready ([ADR-0004](docs/adr/0004-vector-placeholders-sprite-
 | Fallback | Vector stays for any key without a sprite | A missing file never breaks the game |
 | Budget | Sprite atlas under 4 MB; first load under 3 s on 4G | Measured |
 
-### 0.8 Under Stone: dungeons II
+### 0.9 Under Stone: dungeons II
 
 | Item | Detail |
 | --- | --- |
@@ -167,12 +197,13 @@ The sprite system is ready ([ADR-0004](docs/adr/0004-vector-placeholders-sprite-
 | Scene interface | Formalise `Scene` (`enter`, `tick`, `exit`) before adding a third scene type ([ADR-0015](docs/adr/0015-dungeon-scene-swap.md)) |
 | Pathing | A* for companions when steering fails (moved from 0.6) |
 
-### 0.9 Steady Hands: polish, accessibility, reliability
+### 0.10 Steady Hands: polish, accessibility, reliability
 
 | Item | Detail |
 | --- | --- |
 | Settings panel | Stored under its own localStorage key, separate from saves |
-| Key remapping | Keyboard and gamepad |
+| Key remapping | Keyboard and gamepad, for both players |
+| Co-op polish | Player 2 on the keyboard's right side as an option; a join prompt on the title screen; player 2 able to pick up loot |
 | Accessibility | Colour-blind telegraph palette, text scaling, reduced shake and flash, a toggle for held attack, captions for important sounds |
 | PWA | Manifest and service worker for offline play and install (on GitHub Pages; artifact hosts block service workers) |
 | Self-hosted fonts | No Google Fonts request; needed for offline |
@@ -201,7 +232,7 @@ These are directions, not commitments. Each needs its own ADR before work starts
 | 1.3 | Tamer's Road | Pet evolutions at bond 5, a wyvern mount, a beast arena in one village | Leans into the pet and mount identity |
 | 1.4 | Hearthstead | A small homestead: a garden for herbs, a stable, a trophy wall for sigils and Den Lords | Housing was "probably not"; a small version could work |
 | 1.x | World sharing | Share a seed as a link; daily-seed challenge runs | Seeds are already the whole world |
-| Research | Co-op | Two players over WebRTC, host-authoritative | Very high effort; a spike only, and only if 1.0 lands well |
+| 1.x | Online co-op | The local co-op model over the network: a remote player drives an ally ([ADR-0019](docs/adr/0019-any-player-drives-any-body.md)). The host runs the game; guests send inputs and receive snapshots over WebRTC | Local co-op proved the model. Needs a small signalling service (a Cloudflare Worker would do), which a static Pages site can't host |
 
 ```mermaid
 mindmap
@@ -218,8 +249,10 @@ mindmap
       Pet evolutions
       Wyvern mount
       Beast arena
+    Together
+      Online co-op
+      3 to 4 local players
     Reach
-      Co-op research
       Localisation
 ```
 
@@ -233,6 +266,7 @@ mindmap
 - [ ] No known crash or save-loss bug; every release from 0.1 loads (tested, not by design)
 - [ ] Smoke tests run in CI on every PR
 - [ ] Settings: key remapping, colour-blind telegraphs, text scaling, reduced motion
+- [ ] Two-controller co-op works through the whole story
 - [ ] Installable and playable offline from GitHub Pages
 - [ ] Within the budgets below
 - [ ] README, docs and DATA-TABLES current; every ADR's status correct
@@ -243,9 +277,9 @@ mindmap
 | --- | --- | --- |
 | World generation | under 300 ms on a laptop | about 110 ms (median of 8 seeds, max 157) |
 | Frame time | under 8 ms laptop, under 16 ms budget phone | laptop fine; phone not yet measured |
-| JavaScript | under 500 KB unminified | 355 KB |
+| JavaScript | under 500 KB unminified | 374 KB |
 | Save size | under 64 KB | about 18 KB mid-game |
-| Sprites (from 0.7) | under 4 MB total | none yet |
+| Sprites (from 0.8) | under 4 MB total | none yet |
 | First load on 4G | under 3 s | not measured |
 
 ## Value vs effort
@@ -271,55 +305,61 @@ quadrantChart
   New Game+: [0.58, 0.74]
   Seed links: [0.18, 0.45]
   Housing: [0.72, 0.27]
-  Online co-op: [0.84, 0.38]
+  Online co-op: [0.86, 0.6]
+  Keyboard player 2: [0.2, 0.35]
 ```
 
 ## Backlog
 
 | Idea | Value | Effort | Target | Notes |
 | --- | --- | --- | --- | --- |
-| Automated smoke tests in CI | High | Low-med | 0.9, sooner if possible | Port the headless playtests into `tools/`; GitHub Actions with headless Chrome |
-| PWA install and offline play | High | Low | 0.9 | Pages only; needs self-hosted fonts |
+| Automated smoke tests in CI | High | Low-med | 0.10, sooner if possible | Port the headless playtests into `tools/`; GitHub Actions with headless Chrome |
+| PWA install and offline play | High | Low | 0.10 | Pages only; needs self-hosted fonts |
 | Seed links | Med | Low | 1.x | `?seed=42` in the URL starts that world |
-| Lever doors and pressure plates | Med | Med | 0.8 | Deferred from 0.4; rooms are ready for them |
-| Multi-floor dungeons, secret rooms | Med | Med | 0.8 | Needs the `Scene` interface first |
+| Lever doors and pressure plates | Med | Med | 0.9 | Deferred from 0.4; rooms are ready for them |
+| Multi-floor dungeons, secret rooms | Med | Med | 0.9 | Needs the `Scene` interface first |
 | Branching quest steps | Med | Med | When a quest needs it | `next` on choice options ([ADR-0016](docs/adr/0016-data-driven-side-quests.md)) |
-| Chunked ground rendering | Med | Med | 0.9 | 16×16-tile chunks in offscreen canvases; redraw on zoom |
-| Better companion pathing | Med | Med | 0.8 | A* over the tile grid with cliff rules, only when steering fails; matters most in multi-floor dungeons |
+| Chunked ground rendering | Med | Med | 0.10 | 16×16-tile chunks in offscreen canvases; redraw on zoom |
+| Better companion pathing | Med | Med | 0.9 | A* over the tile grid with cliff rules, only when steering fails; matters most in multi-floor dungeons |
 | Pet gear or collars | Low–Med | Low | After 1.0 | Same pattern as ally gear ([ADR-0018](docs/adr/0018-companion-progression-on-the-party.md)) |
 | More banter | Low | Low | Fill-in | Lines for three-way parties and for specific places (Warden lairs, dungeons) |
-| Per-boss music themes | Med | Low | 0.8 | New moods in `audio.js` |
+| Per-boss music themes | Med | Low | 0.9 | New moods in `audio.js` |
 | Real music and SFX | Med | Med–High | Before 1.0 | Same decision shape as the art; can follow the art choice |
 | Localisation | Low–Med | Med | After 1.0 | All text is already in `story.js` and `data.js`, which makes this feasible |
 | Fishing | Low | Low-med | Fill-in | A coast activity; ties into alchemy |
 | Player housing | Low | High | 1.4 at the earliest | A small homestead, not a building game |
-| Online co-op | Low | Very high | Research only | Out of scope for a static site without a relay |
+| Online co-op | Med–High | Very high | After 1.0 | Host-authoritative over WebRTC; needs a signalling service. Local co-op already proved the control model |
+| Three or four local players | Low–Med | Low | After 1.0 | The pilot layer would take more pads; the camera and leash need work |
+| Split-screen | Low | High | Probably not | A shared camera covers a party that fights together |
 
 ## Risks
 
 | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- |
-| The art decision stalls the project | Medium | High | Vertical slice first; option D (vector final) is always available |
+| The slice doesn't settle the art | Low | High | Decided: no paid art, slice B vs D; D is the fallback |
+| Online co-op swallows the schedule | Medium | High | Kept after 1.0 and scoped to a spike first |
 | Content outgrows any art budget | High | Medium | Freeze the key list when 0.7 starts; new content after that reuses keys. 0.6 added 3 pet keys |
 | Balance never meets real players | Medium | High | Human playtest is a hard 1.0 gate, not a nice-to-have |
-| `game.js` keeps growing (2,100 lines) | High | Medium | Split quests, bosses and dungeons into modules during 0.9, guarded by smoke tests |
+| `game.js` keeps growing (2,116 lines) | High | Medium | Split quests, bosses and dungeons into modules during 0.10, guarded by smoke tests (0.7 already moved control into `pilot.js`) |
 | A world-generation change breaks saves | Low | High | The fingerprint check on every PR; ADR-0006 rules |
-| localStorage is cleared | Medium | Medium | Save codes now; save slots and an auto-backup in 0.9 |
+| localStorage is cleared | Medium | Medium | Save codes now; save slots and an auto-backup in 0.10 |
 | Licences for packs or tools block an open repo | Medium | Medium | Read licences before buying; keep paid assets out of the public repo if needed |
 
 ## Known issues
 
 | Issue | Impact | Workaround or plan |
 | --- | --- | --- |
-| Companions can get stuck behind long cliff walls | Low | They teleport to you beyond 640 units; A* pathing in 0.8 |
+| Companions can get stuck behind long cliff walls | Low | They teleport to you beyond 640 units; A* pathing in 0.9 |
 | Keyboard-only auto-aim ignores unprovoked wild beasts | By design | Face the beast or aim with the mouse to start taming ([ADR-0011](docs/adr/0011-subdue-before-tame.md)) |
 | Hollowmaw and every boss balanced by bot only | Medium | Human playtest before 1.0 |
 | Named villagers have two idle lines each | Low | Allies now have 3–5 lines and banter; villagers next |
 | Items given to allies can't be reforged in place | Low | Take the item back, reforge, give it again |
+| Player 2 is leashed to 560 units and can't drive the hero, ride, or pick up loot | By design (for now) | Loot pickup for player 2 in 0.10 |
+| Player 2's buttons are fixed | Low | Remapping in 0.10 |
 | Choices are one level deep | Low | Branching steps when a quest needs them |
 | Generated music is thin | Low | Real audio before 1.0 |
 | localStorage can be cleared by the browser | Medium | Use *Copy save code* in the menu |
-| Fonts come from Google Fonts | Low | Self-host in 0.9 for offline play |
+| Fonts come from Google Fonts | Low | Self-host in 0.10 for offline play |
 
 ## How milestones are chosen
 

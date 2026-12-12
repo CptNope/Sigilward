@@ -1,6 +1,6 @@
 import { G } from './state.js';
 import { LVL } from './config.js';
-import { Input, initInput, initTouch, pollPad } from './input.js';
+import { Input, P2Input, initInput, initTouch, pollPad } from './input.js';
 import { render, screenToWorld } from './render.js';
 import * as Game from './game.js';
 import * as UI from './ui.js';
@@ -69,7 +69,7 @@ function frame(now) {
     render(ctx);
     if (G.mode !== 'title') UI.updateHUD(dt);
   } catch (err) { if (!frame.warned) { console.error(err); frame.warned = true; } }
-  Input.endFrame();
+  Input.endFrame(); P2Input.endFrame();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

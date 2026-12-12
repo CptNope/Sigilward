@@ -78,3 +78,7 @@ Animation names the game asks for: `idle`, `walk`, `attack`, `hurt`, `roll` (pla
 - Ask for a fixed grid ("4 columns × 4 rows, 48×48 px cells, transparent background, character centred, feet on the bottom 4 px").
 - Keep the light from the top-left so it matches the vector shading.
 - Characters read best at 32–48 px tall; creatures can go up to 64 px.
+
+## Co-op markers (0.7)
+
+The engine draws the gold P1 and cyan P2 ground rings and tags over whoever a player drives, so sprites need no extra palettes or tinted copies for co-op ([ADR-0020](../../docs/adr/0020-art-direction-slice.md)).
