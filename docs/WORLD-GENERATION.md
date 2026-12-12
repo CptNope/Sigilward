@@ -202,6 +202,38 @@ flowchart TD
 | Sunken Tomb | bones, crates |
 | Rime Grotto, Golem Cairn | crystals, crates or bones |
 
+### Under Stone additions (0.9)
+
+After the 0.4 steps, `underStone()` adds floors, a vault, a secret room and hazards from a **separate stream**, `rng(seed·31 + den.id·101 + 9 + depth·13)`, so every first floor keeps its 0.4–0.8 rooms, traps and brood ([ADR-0022](adr/0022-floors-puzzles-and-fallback-pathing.md)). Floor 2 uses `rng(seed·31 + den.id·101 + 5 + 977)` for its rooms.
+
+```mermaid
+flowchart TD
+  A[0.4 layout: rooms, corridors, traps, brood] --> F{Floor 1 of 2?}
+  F -- yes --> S[Deepest room: stairs down + Deep Shrine, no lord]
+  F -- no --> L[Deepest room: the Den Lord]
+  S --> V
+  L --> V[Vault: shuffle dead-end rooms; bar every floor tile touching one]
+  V --> C{Entrance still reaches every other room,<br/>and not the vault?}
+  C -- no --> V2[Unbar, try the next dead end]
+  V2 --> V
+  C -- yes --> K{Lever or plate?}
+  K -- lever --> KL[Lever in the room furthest from the vault by room graph<br/>never the lord's room]
+  K -- plate --> KP[Plate in the neighbouring room, at the tile furthest walk from the bars<br/>hold = 1.2 + distance × 32 / 125 s, clamped 3–9]
+  KL --> X
+  KP --> X[Secret: a 5×4 chamber carved north of a room,<br/>behind one cracked wall tile; everything round it must be solid wall]
+  X --> H[Hazards on room floors, never on the entrance, lord or vault rooms' centres,<br/>traps, levers, plates, chests or bars]
+```
+
+| Den type | Floors | Hazard | Placement |
+| --- | ---: | --- | --- |
+| Fen Hollow (`bog`) | 1 | Poison pools | 70% of rooms, 1–2 pools of radius 1–1.7 tiles |
+| Rime Grotto (`ice`) | 1 | Ice | 85% of rooms, 1–2 patches of radius 1.5–2.9 tiles |
+| Slime Pit (`pit`), Golem Cairn (`crag`) | 2 | Crumbling floor | 2–4 single tiles per room, never side by side, never within 2 of the centre |
+| Sunken Tomb (`tomb`) | 2 | — | |
+| Bandit Camp, Wolf Den | 1 | — | |
+
+Measured over 224 floors (4 seeds × 40 dens): 91% have a vault (109 lever, 94 plate), 98% a secret room, and every floor has a path from the entrance to its deepest room. Brood that would stand on a hazard, or inside the vault, is not spawned.
+
 ## Collision
 
 `blockedAt(world, x, y, caps)` answers "can this actor stand here?":

@@ -39,6 +39,19 @@ localStorage.setItem('sigilward.settings.v1', JSON.stringify({ art: 'polished' }
 
 To find which part of Polished costs what, import `art.js` in the console and switch parts off: `ART.noOutline`, `ART.noTiles`, `ART.noBld`. Measured at 0.8.0 in headless Chrome at the village: Classic 1.7–2.2 ms, Polished 4.0 ms, Polished on a 390×844 phone viewport 6.3 ms.
 
+### Dungeons (0.9)
+
+| Check | How |
+| --- | --- |
+| Generator | In Node, `genDungeon(seed, den, lvl, depth, floors)` for 4 seeds × 40 dens: count vaults, secrets and hazards, and `findPath()` from the entrance to the deepest room on every floor |
+| First floors unchanged | Generate the same dens with `main`'s `world.js` (`git archive main src`) and compare rooms, traps, boss room and entry |
+| In game | `__Game.enterDungeon(den)`, then `__Game.doInteract({ type: 'ascend', kind: 'down' })` for floor 2; teleport onto plates, levers, poison, ice and crumbling tiles and read `__G.world.vault`, `haz`, `cracks` |
+| Pathing | Put an ally in each room in turn (not the vault) with the hero at the entrance; `__G.pathCount` counts searches, `__G.pathMs` and `__G.pathMax` time them |
+
+Older scripts that walk to a Den Lord must go down a floor first in tombs, slime pits and golem cairns.
+
+**Known flaky:** the quest regression (v5b) teleports onto Red Garrick and Old Notch and strikes 40 times. It can fail when a level-up mid-fight resets the 99,999 test health, or when a strike can't land across a cliff edge. Reapply the health on every strike, and rerun before suspecting the game. 0.9 made no path searches during it.
+
 ### Sprite tools (0.8)
 
 | Check | How |

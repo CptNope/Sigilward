@@ -77,6 +77,8 @@ stateDiagram-v2
   Dodging --> Following
   Following --> Teleport: more than 640 away (not on Hold)
   Teleport --> Following
+  Following --> Routing: no progress for 0.7 s (0.9)
+  Routing --> Following: A* path walked, or goal moved
   Fighting --> Downed: HP 0
   Downed --> Following: 20 s (8 s with Rallying Cry) or E to revive
 ```
@@ -131,6 +133,21 @@ The player's last target always takes priority if it's within radius + 80.
 **Banter (0.6):** when no foe is within 450 and no boss is engaged, every 110–200 s the party plays one exchange from `BANTER` whose speakers are all present, as speech bubbles 2.8 s apart. Exchanges with more speakers are preferred, and none repeats until all the available ones have played.
 
 Wardens can't be stunned.
+
+### Getting round walls (0.9)
+
+`followTo(e, x, y, sp, dt, stop)` is how companions reach their follow slot and how the hero follows you while you play someone else ([ADR-0022](adr/0022-floors-puzzles-and-fallback-pathing.md)).
+
+| Step | Rule |
+| --- | --- |
+| Steer | `moveTo()` straight at the goal, with `step()`'s ±0.8 / ±1.5 rad sidesteps |
+| Check | Every 0.7 s: farther than 60, goal moved under 40, and got under 12 closer → stuck |
+| Route | `findPath()`: 8-way A* on tiles, no corner cutting, cliff rule (±1 level) unless the body climbs or flies; ends next to the goal if the goal tile itself is blocked |
+| Bounds | Dungeon rect, or 24 tiles round both ends on the surface; at most 2,500 nodes underground, 1,200 on the surface; retries at most every 1.2 s |
+| Walk | Waypoint to waypoint; dropped after 6 s or if the goal moves more than 3 tiles from its end |
+| Give up | Three failed searches in a row (shut in a vault): the body rejoins the party with a puff |
+
+Foes don't use it; they still chase with plain steering.
 
 ## The hero on AI and player-driven companions (0.7)
 
@@ -199,6 +216,9 @@ stateDiagram-v2
 | Brood foes (`dng: true`) | Aggro capped at 200 so a room doesn't pull its neighbours; leash home is their room's centre |
 | Den Lord summons | Aggro 400; they don't count toward the ward |
 | Spike traps | Not actors: every 2.6 s, if a hero is within 300, a trap drops a 24-radius foe marker (0.85 s fuse, 10 + 3.5·level damage). Foes ignore traps |
+| Vault bars (0.9) | Not actors: closed bars block everyone, fliers included, through `blockedAt`. Plate bars won't drop while anyone stands under them |
+| Hazards (0.9) | Checked every 0.5 s for party members on foot: poison deals 3 + 1.1·level (not while rolling); a crumbling tile falls 0.8 s after it's stepped on and hits anyone on it, foes included, for 12% of max health. Foes don't trigger hazards |
+| Den Lord on two-floor dungeons | On floor 2, one level higher than floor 1's brood; floor 1's deepest room is empty and safe |
 
 ## Hollowmaw (0.5)
 

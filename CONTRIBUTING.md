@@ -98,7 +98,8 @@ Everything is in `src/story.js`; no engine code needed for the existing step typ
 
 1. Add a den type to `DEN_TYPES` and `DEN_BY_BIOME`, a name to `DUNGEON_NAMES`, and a Den Lord to `DEN_LORDS` (same fields as a Warden plus `size`, `proj`, `fx`).
 2. Give it clutter in `DECOR` in `world.js` (any prop ids, including the dungeon props 11–15).
-3. Dungeon layout is seeded per den, so changing `genDungeon` changes *every* dungeon. That's fine, because dungeons aren't saved, but note it in the changelog.
+3. Give it a floor tint in `TINT`, and add it to `DEEP_DENS` if it should have two floors.
+4. Dungeon layout is seeded per den, so changing the 0.4 steps of `genDungeon` changes *every* dungeon. Dungeons aren't saved, so that's allowed, but prefer adding to `underStone()`, which has its own stream, and note any change in the changelog.
 
 ### Add a world feature (nodes, ruins, camps…)
 
@@ -110,6 +111,13 @@ Write a new `placeX(W, seed)` that uses **its own** `rng(seed * K + C)` and call
 2. Open `tools/sprite-studio.html`, load the frames, set the kind and frame size, and export.
 3. Put the PNG in `assets/sprites/` and paste the manifest entry into `manifest.json`.
 4. Run `node tools/lint-sprites.mjs`, reload the game and press V until it says Sprites.
+
+### Add a dungeon hazard
+
+1. Add the den type and hazard name to `DEN_HAZARD` in `world.js`, and a number in `HAZ` if it's a new kind.
+2. Paint it in `underStone()`, using `free(i)` so it never covers bars, levers, plates, chests, traps or room centres.
+3. Give it a rule in `underStoneTick()` (game.js) and a look in `drawHazardTile()` (art.js). If it blocks movement, add it to `blockedAt`.
+4. Check the generator test still finds a path from the entrance to the deepest room on every floor ([TESTING](docs/TESTING.md#dungeons-09)).
 
 ### Add a biome
 

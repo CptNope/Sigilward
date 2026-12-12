@@ -4,7 +4,7 @@ import { G } from './state.js';
 import { TILE, WW, WH, YSQ, LVL, TAU } from './config.js';
 import { B, BIOME } from './data.js';
 import { hash2, shade } from './util.js';
-import { artFrame, scaledTile, drawProp, drawEntity, drawOverhead, drawTelegraph, drawBuilding, drawDen, drawChest, drawShrine, drawProjectile, groundShadow, entityHeight, drawNode, tileSprite, drawEntrance, drawExit, drawTrap } from './art.js';
+import { artFrame, scaledTile, drawProp, drawEntity, drawOverhead, drawTelegraph, drawBuilding, drawDen, drawChest, drawShrine, drawProjectile, groundShadow, entityHeight, drawNode, tileSprite, drawEntrance, drawExit, drawTrap, drawGate, drawLever, drawPlate, drawCrackFace, drawHazardTile } from './art.js';
 import { MATS } from './data.js';
 import { nodeReady } from './game.js';
 
@@ -66,6 +66,13 @@ export function render(ctx) {
   if (!Wd.isDungeon) for (const d of Wd.dens) if (G.cleared.has(d.id) && visible(d.x, d.y)) put(d.ty, { k: 'x', y: d.y - 2, o: d });
   for (const ex of Wd.exits || []) if (visible(ex.x, ex.y)) put(Math.floor(ex.y / TILE), { k: 'u', y: ex.y - 4, o: ex });
   for (const tr of Wd.traps || []) if (visible(tr.x, tr.y)) put(tr.ty, { k: 't', y: tr.y - 16, o: tr });
+  if (Wd.isDungeon) { // v0.9 Under Stone
+    for (const d of Wd.doors || []) if (visible(d.x, d.y)) put(d.ty, { k: 'g', y: d.y + 6, o: d });
+    for (const lv of Wd.levers || []) if (visible(lv.x, lv.y)) put(lv.ty, { k: 'v', y: lv.y - 8, o: lv });
+    for (const pl of Wd.plates || []) if (visible(pl.x, pl.y)) put(pl.ty, { k: 'pl', y: pl.y - 16, o: pl });
+    for (const ck of Wd.cracks || []) if (!ck.broken && visible(ck.x, ck.y)) put(ck.ty, { k: 'ck', y: ck.y - 16, o: ck });
+    for (const rs of Wd.rests || []) if (visible(rs.x, rs.y)) put(rs.ty, { k: 'rs', y: rs.y, o: rs });
+  }
 
   ctx.lineCap = 'butt';
   const pl = G.player, prow = pl ? Math.floor(pl.y / TILE) : -99;
@@ -88,6 +95,8 @@ export function render(ctx) {
         ctx.fillStyle = TOP[b][Math.max(0, Math.min(4, lv))][v];
         ctx.fillRect(x, y, w, h);
       }
+      if (Wd.tint) { ctx.fillStyle = Wd.tint; ctx.fillRect(x, y, w, h); }
+      if (Wd.haz && Wd.haz[i]) drawHazardTile(ctx, Wd.haz[i], x, y, w, h, z, t, hash2(c, r, 31), Wd.crumble && Wd.crumble.has(i));
       if (water) {
         const sh = Math.sin(t * 1.6 + c * 0.9 + r * 0.6);
         if (sh > 0.55) { ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(x + tw * 0.2, y + th * 0.45, tw * 0.4, Math.max(1, z)); }
@@ -164,7 +173,12 @@ export function render(ctx) {
         ctx.globalAlpha = 1;
       } else if (it.k === 'c') drawChest(ctx, it.o, SX(it.o.x), SY(it.o.y, Wd.level[it.o.ty * WW + it.o.tx] * LVL), z, G.opened.has(it.o.id), t);
       else if (it.k === 'x') drawEntrance(ctx, SX(it.o.x), SY(it.o.y, Wd.level[it.o.ty * WW + it.o.tx] * LVL), z, t, G.delved.has(it.o.id));
-      else if (it.k === 'u') drawExit(ctx, SX(it.o.x), SY(it.o.y, 0), z, t);
+      else if (it.k === 'u') drawExit(ctx, SX(it.o.x), SY(it.o.y, 0), z, t, it.o.kind);
+      else if (it.k === 'g') drawGate(ctx, SX(it.o.x), SY(it.o.y, 0), z, Wd.vault ? Wd.vault.anim : 0, t);
+      else if (it.k === 'v') drawLever(ctx, SX(it.o.x), SY(it.o.y - 10, 0), z, it.o.pulled, t);
+      else if (it.k === 'pl') drawPlate(ctx, SX(it.o.x), SY(it.o.y, 0), z, it.o.down, t);
+      else if (it.k === 'ck') { const o = it.o, L = Wd.level[o.ty * WW + o.tx]; drawCrackFace(ctx, SX(o.tx * TILE), SY((o.ty + 1) * TILE, L * LVL), tw, L * LVL * z, z, o.sensed, t); }
+      else if (it.k === 'rs') drawShrine(ctx, it.o, SX(it.o.x), SY(it.o.y, 0), z, true, t);
       else if (it.k === 't') drawTrap(ctx, SX(it.o.x), SY(it.o.y, 0), z, t, (it.o.fired || 0) > t, it.o.t);
       else if (it.k === 'n') drawNode(ctx, it.o, SX(it.o.x), SY(it.o.y, Wd.level[it.o.ty * WW + it.o.tx] * LVL), z, t, nodeReady(it.o), MATS[it.o.kind].col);
       else if (it.k === 's') drawShrine(ctx, it.o, SX(it.o.x), SY(it.o.y, Wd.level[it.o.ty * WW + it.o.tx] * LVL), z, G.shrines.has(it.o.id), t);
@@ -298,7 +312,9 @@ function drawNight(ctx, SX, SY, dk, z) {
   for (const e of G.ents) if (e.kind === 'den' && e.denType === 'camp') light(SX(e.x), SY(e.y + 6, (e.lvv || 0) * LVL + 6), 110 * z, 0.9);
   for (const pr of G.projs) if (pr.type === 'fire' || pr.type === 'holy') light(SX(pr.x), SY(pr.y, pr.z), 70 * z, 0.8);
   for (const tc of Wd.torches || []) light(SX(tc.x), SY(tc.y, 18), (110 + Math.sin(G.t * 9 + tc.x) * 6) * z, 0.95);
-  for (const ex of Wd.exits || []) light(SX(ex.x), SY(ex.y, 20), 120 * z, 0.9);
+  for (const ex of Wd.exits || []) light(SX(ex.x), SY(ex.y, 20), (ex.kind === 'down' ? 70 : 120) * z, 0.9);
+  for (const rs of Wd.rests || []) light(SX(rs.x), SY(rs.y, 30), 110 * z, 0.9);
+  for (const pl of Wd.plates || []) if (pl.down) light(SX(pl.x), SY(pl.y, 4), 60 * z, 0.7);
   if (!Wd.isDungeon) for (const d of Wd.dens) if (G.cleared.has(d.id) && !G.delved.has(d.id)) light(SX(d.x), SY(d.y, Wd.level[d.ty * WW + d.tx] * LVL + 6), 60 * z, 0.6);
   for (const pt of G.parts) if (pt.glow) light(SX(pt.x), SY(pt.y, pt.z || 0), 40 * z * (pt.life / pt.max), 0.7);
   ctx.drawImage(darkCv, 0, 0);

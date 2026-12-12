@@ -158,6 +158,15 @@ erDiagram
 
 Saving inside a dungeon writes your **surface position** (just south of the den), the surface fog and the surface den health, and drops `riding`. Reloading always puts you outside. The dungeon regenerates identically from the seed, but its brood respawns, because progress below ground is only recorded once the Den Lord falls (`delved`).
 
+From 0.9 the same holds for floors, bars, levers and cracked walls: they reset when you leave. Two things do persist, through existing fields:
+
+| What | Where | Example |
+| --- | --- | --- |
+| A looted vault or secret chest | `opened` | `d14-f1-vault`, `d14-f2-secret` |
+| Secret walls broken, secret chests opened (counters) | `stats.secrets`, `stats.secretChests` | `{ "bounties": 3, "secrets": 2, "secretChests": 2 }` |
+
+A `delved` den can be entered again: there's no Den Lord, and a way out stands where it fell.
+
 ## Save codes
 
 *Copy save code* in the menu produces `SIGILWARD1:` followed by the base64 of the save JSON. *Load from code* accepts that, plain base64, or raw JSON, checks `v === 1` and that `seed` and `player` are present, writes it to `localStorage` and loads it.

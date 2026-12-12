@@ -13,7 +13,7 @@ const base = dirname(manifestPath);
 // Every key the game asks for (assets/sprites/SPRITES.md). Unknown keys are warnings: they load but nothing draws them.
 const KEYS = new Set(['hero', 'knight', 'ranger', 'cleric', 'rogue', 'bandit', 'banditArcher', 'skeleton', 'elder', 'villager0', 'villager1', 'villager2', 'villager3',
   'treant', 'wyrm', 'matriarch', 'hydra', 'titan', 'hollowmaw', 'slime', 'wolf', 'boar', 'owl', 'lynx', 'toad', 'ram', 'crab', 'scorpion', 'lurker', 'imp', 'golem',
-  'horse', 'goat', 'turtle', 'gryphon', 'entrance', 'entrance_sealed', 'exit', 'trap', 'chest', 'chest_open', 'shrine', 'shrine_on',
+  'horse', 'goat', 'turtle', 'gryphon', 'entrance', 'entrance_sealed', 'exit', 'trap', 'stairs_down', 'gate', 'lever', 'plate', 'chest', 'chest_open', 'shrine', 'shrine_on',
   ...['inn', 'stable', 'shop', 'house', 'well', 'board'].map((k) => 'bld_' + k),
   ...['camp', 'lair', 'bog', 'tomb', 'ice', 'crag', 'pit'].map((k) => 'den_' + k),
   ...['arrow', 'fire', 'ice', 'holy', 'feather', 'acid', 'shadow'].map((k) => 'proj_' + k),

@@ -331,7 +331,9 @@ export function blockedAt(W, x, y, caps) {
   if (i < 0) return true;
   const b = W.biome[i];
   if (b === B.CAVEWALL) return true; // cave walls stop everyone, fliers and climbers included
+  if (W.doorShut && W.door[i]) return true; // closed vault bars (v0.9)
   if (caps.fly) return false;
+  if (W.haz && W.haz[i] === 4) return true; // a collapsed floor tile (v0.9)
   if (b === B.DEEP && !W.road[i] && !caps.swim) return true;
   if (b === B.PEAK && !caps.climb) return true;
   if (caps.fromLevel != null && !caps.climb && Math.abs(W.level[i] - caps.fromLevel) > 1) return true;
@@ -358,8 +360,9 @@ export function footSpot(W, x, y) {
 // world-sized grid so the renderer, collision and minimap work unchanged; only a 56×56 corner is used.
 const DW = 56, DH = 56, DOX = 6, DOY = 6;
 const DECOR = { camp: [P.CRATE, P.BONES], lair: [P.BONES, P.BONES], bog: [P.SHROOMS, P.SHROOMS], tomb: [P.BONES, P.CRATE], ice: [P.CRYSTAL, P.BONES], crag: [P.CRYSTAL, P.CRATE], pit: [P.SHROOMS, P.BONES] };
-export function genDungeon(seed, den, lvl) {
-  const R = rng(seed * 31 + den.id * 101 + 5), N = WW * WH;
+export function genDungeon(seed, den, lvl, depth = 1, floors = 1) {
+  // floor 1 keeps the 0.4 stream exactly; deeper floors get their own
+  const R = rng(seed * 31 + den.id * 101 + 5 + (depth - 1) * 977), N = WW * WH;
   const biome = new Uint8Array(N).fill(B.CAVEWALL), level = new Uint8Array(N).fill(3), prop = new Uint8Array(N), road = new Uint8Array(N), zone = new Uint8Array(N);
   const room = new Int16Array(N).fill(-1);
   const floor = (x, y, r = -1) => { if (x < DOX + 1 || y < DOY + 1 || x >= DOX + DW - 1 || y >= DOY + DH - 1) return; const i = idx(x, y); biome[i] = B.CAVE; level[i] = 0; if (r >= 0) room[i] = r; };
@@ -427,7 +430,7 @@ export function genDungeon(seed, den, lvl) {
   for (let yy = br.cy - 2; yy <= br.cy + 2; yy++) for (let xx = br.cx - 2; xx <= br.cx + 2; xx++) prop[idx(xx, yy)] = prop[idx(xx, yy)] === P.BRAZIER ? P.BRAZIER : 0;
   for (let yy = e0.cy - 2; yy <= e0.cy + 2; yy++) for (let xx = e0.cx - 2; xx <= e0.cx + 2; xx++) prop[idx(xx, yy)] = prop[idx(xx, yy)] === P.BRAZIER ? P.BRAZIER : 0;
   const lord = DEN_LORDS[den.type] || DEN_LORDS.lair;
-  return {
+  const D = {
     seed, isDungeon: true, denId: den.id, denType: den.type, name: DUNGEON_NAMES[den.type] || 'The Depths', lvl,
     biome, level, prop, road, zone, villages: [], buildings: [], dens: [], shrines: [], nodes: [], wardens: [], chests: [],
     rooms, bossRoom, traps, torches, foes, rect: { x: DOX, y: DOY, w: DW, h: DH },
@@ -435,4 +438,186 @@ export function genDungeon(seed, den, lvl) {
     lord: { def: lord, x: (br.cx + 0.5) * TILE, y: (br.cy + 0.5) * TILE },
     start: { x: (e0.cx + 0.5) * TILE, y: (e0.cy + 2) * TILE }, reach: new Uint8Array(N).fill(1),
   };
+  underStone(D, room, adj, seed, den, depth, floors);
+  return D;
+}
+
+// ---------- Under Stone (v0.9): floors, vaults, secrets, hazards ----------
+// Everything here draws from its own stream (ADR-0006), so a floor's rooms, foes and traps are
+// exactly what 0.4–0.8 generated; this only adds to them.
+export const DEEP_DENS = new Set(['tomb', 'pit', 'crag']); // two floors
+export const DEN_HAZARD = { bog: 'poison', ice: 'ice', pit: 'crumble', crag: 'crumble' };
+export const HAZ = { POISON: 1, ICE: 2, CRUMBLE: 3, HOLE: 4 };
+const TINT = { camp: 'rgba(150,100,50,.10)', lair: 'rgba(130,60,40,.12)', bog: 'rgba(60,120,50,.16)', tomb: 'rgba(170,160,120,.12)', ice: 'rgba(150,205,255,.20)', crag: 'rgba(170,110,70,.14)', pit: 'rgba(110,60,150,.16)' };
+const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+function underStone(D, room, adj, seed, den, floor, floors) {
+  const R = rng(seed * 31 + den.id * 101 + 9 + floor * 13), rooms = D.rooms, N = WW * WH;
+  const { biome, level, prop } = D;
+  const isFloor = (i) => biome[i] === B.CAVE;
+  const wc = (tx, ty) => ({ tx, ty, x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE });
+  Object.assign(D, { floor, floors, tint: TINT[den.type] || null, haz: new Uint8Array(N), door: new Uint8Array(N), doorShut: false,
+    doors: [], levers: [], plates: [], cracks: [], rests: [], crumble: new Map(), vault: null });
+  const reserved = new Set();
+  const keep = (tx, ty, rad = 0) => { for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) reserved.add(idx(tx + dx, ty + dy)); };
+  const br = rooms[D.bossRoom], e0 = rooms[0];
+  keep(e0.cx, e0.cy, 2); keep(br.cx, br.cy, 2);
+  for (const t of D.traps) keep(t.tx, t.ty);
+  const bfs = (starts) => { // walking distance in tiles over open floor (closed doors block)
+    const dist = new Int32Array(N).fill(-1), q = [];
+    for (const i of starts) { dist[i] = 0; q.push(i); }
+    for (let h = 0; h < q.length; h++) {
+      const i = q[h], x = i % WW, y = (i / WW) | 0;
+      for (const [dx, dy] of N4) { const j = idx(x + dx, y + dy); if (dist[j] < 0 && isFloor(j) && !D.door[j]) { dist[j] = dist[i] + 1; q.push(j); } }
+    }
+    return dist;
+  };
+
+  // two-floor dungeons: floor 1's deepest room holds the way down and a resting shrine instead of the lord
+  if (floor < floors) {
+    D.lord = null;
+    D.exits.push({ ...wc(br.cx + 1, br.cy), kind: 'down' });
+    D.downAt = { x: (br.cx + 1.5) * TILE, y: (br.cy + 2.5) * TILE };
+    D.rests.push({ id: `d${den.id}-rest`, name: 'Deep Shrine', ...wc(br.cx - 2, br.cy - 1) });
+    prop[idx(br.cx - 2, br.cy - 1)] = 0;
+  }
+  if (floor > 1) D.exits[0].kind = 'rise';
+
+  // a sealed vault: a dead-end room behind iron bars, opened by a lever or a pressure plate
+  const leaves = rooms.map((_, k) => k).filter((k) => k !== 0 && k !== D.bossRoom && adj[k].length === 1);
+  for (let a = leaves.length - 1; a > 0; a--) { const b = Math.floor(R() * (a + 1)); [leaves[a], leaves[b]] = [leaves[b], leaves[a]]; }
+  for (const v of leaves) {
+    const r = rooms[v], doors = [];
+    for (let yy = r.y - 1; yy <= r.y + r.h; yy++) for (let xx = r.x - 1; xx <= r.x + r.w; xx++) {
+      const i = idx(xx, yy); if (!isFloor(i) || room[i] === v) continue;
+      if (N4.some(([dx, dy]) => room[idx(xx + dx, yy + dy)] === v)) doors.push(i);
+    }
+    if (!doors.length || doors.length > 9) continue;
+    for (const i of doors) D.door[i] = 1;
+    const seen = bfs([idx(e0.cx, e0.cy)]);
+    const sealed = rooms.every((rr, k) => (k === v ? seen[idx(rr.cx, rr.cy)] < 0 : seen[idx(rr.cx, rr.cy)] >= 0));
+    if (!sealed) { for (const i of doors) D.door[i] = 0; continue; }
+    D.doorShut = true;
+    for (const i of doors) { prop[i] = 0; D.doors.push(wc(i % WW, (i / WW) | 0)); reserved.add(i); }
+    D.foes = D.foes.filter((f) => f.room !== v);
+    for (let yy = r.cy - 1; yy <= r.cy + 1; yy++) for (let xx = r.cx - 1; xx <= r.cx + 1; xx++) if (prop[idx(xx, yy)] !== P.BRAZIER) prop[idx(xx, yy)] = 0;
+    D.chests.push({ id: `d${den.id}-f${floor}-vault`, cat: 'vault', minRar: 2, lvl: D.lvl + 1, ...wc(r.cx, r.cy) }); keep(r.cx, r.cy, 1);
+    const nb = adj[v][0];
+    const kind = nb === D.bossRoom || R() < 0.5 ? 'lever' : 'plate';
+    D.vault = { room: v, kind, open: false, t: 0, hold: 0, anim: 0 };
+    if (kind === 'lever') { // as far from the vault as the room graph allows (never the lord's room)
+      const rd = rooms.map(() => -1); rd[v] = 0; const q = [v];
+      for (let h = 0; h < q.length; h++) for (const b of adj[q[h]]) if (rd[b] < 0) { rd[b] = rd[q[h]] + 1; q.push(b); }
+      let best = -1; for (let k = 0; k < rooms.length; k++) if (k !== v && k !== D.bossRoom && (best < 0 || rd[k] > rd[best] || (rd[k] === rd[best] && R() < 0.5))) best = k;
+      const rr = rooms[best], tx = rr.x + 1 + Math.floor(R() * (rr.w - 2)), ty = rr.y;
+      prop[idx(tx, ty)] = 0; keep(tx, ty, 1);
+      D.levers.push({ ...wc(tx, ty), pulled: false, room: best });
+    } else { // in the neighbouring room, at the spot furthest from the bars; the bars stay up long enough to walk back
+      const dd = bfs(doors), rr = rooms[nb];
+      let bt = null, bd = -1;
+      for (let yy = rr.y + 1; yy < rr.y + rr.h - 1; yy++) for (let xx = rr.x + 1; xx < rr.x + rr.w - 1; xx++) {
+        const i = idx(xx, yy); if (prop[i] || reserved.has(i) || dd[i] < 0) continue;
+        if (dd[i] > bd) { bd = dd[i]; bt = [xx, yy]; }
+      }
+      if (!bt) { D.vault.kind = 'lever'; const tx = rr.cx, ty = rr.y; prop[idx(tx, ty)] = 0; keep(tx, ty, 1); D.levers.push({ ...wc(tx, ty), pulled: false, room: nb }); }
+      else {
+        keep(bt[0], bt[1], 1);
+        D.plates.push({ ...wc(bt[0], bt[1]), down: false, told: false });
+        D.vault.hold = Math.max(3, Math.min(9, 1.2 + (bd * TILE) / 125));
+      }
+    }
+    break;
+  }
+
+  // a secret room behind a cracked north wall; rolling or striking into the crack breaks it
+  const order = rooms.map((_, k) => k).filter((k) => !D.vault || k !== D.vault.room);
+  for (let a = order.length - 1; a > 0; a--) { const b = Math.floor(R() * (a + 1)); [order[a], order[b]] = [order[b], order[a]]; }
+  const wallAt = (x, y) => x > DOX && y > DOY && x < DOX + DW - 1 && y < DOY + DH - 1 && biome[idx(x, y)] === B.CAVEWALL;
+  secret: for (const k of order) {
+    const rr = rooms[k];
+    for (let tries = 0; tries < 6; tries++) {
+      const cx = rr.x + 1 + Math.floor(R() * (rr.w - 2)), cy = rr.y - 1, x0 = cx - 2, y0 = cy - 4;
+      if (prop[idx(cx, rr.y)] || reserved.has(idx(cx, rr.y))) continue;
+      let ok = true;
+      for (let yy = y0 - 1; yy <= cy && ok; yy++) for (let xx = x0 - 1; xx <= x0 + 5 && ok; xx++) if (!wallAt(xx, yy)) ok = false;
+      if (!ok) continue;
+      for (let yy = y0; yy < cy; yy++) for (let xx = x0; xx < x0 + 5; xx++) { const i = idx(xx, yy); biome[i] = B.CAVE; level[i] = 0; reserved.add(i); }
+      prop[idx(x0, y0)] = P.BONES; prop[idx(x0 + 4, y0)] = P.CRYSTAL;
+      D.chests.push({ id: `d${den.id}-f${floor}-secret`, cat: 'secret', minRar: 3, lvl: D.lvl + 1, ...wc(cx, y0 + 1) });
+      D.cracks.push({ ...wc(cx, cy), broken: false, sensed: false });
+      keep(cx, rr.y, 1);
+      break secret;
+    }
+  }
+
+  // each den type's hazard, painted onto room floors
+  const hz = DEN_HAZARD[den.type];
+  const free = (i) => isFloor(i) && room[i] >= 0 && !reserved.has(i) && !prop[i] && !D.haz[i] && !D.door[i];
+  rooms.forEach((r, k) => {
+    if (k === 0 || (D.vault && k === D.vault.room)) return;
+    if (hz === 'poison' || hz === 'ice') {
+      const blobs = R() < (hz === 'ice' ? 0.85 : 0.7) ? 1 + (R() < 0.45 ? 1 : 0) : 0;
+      for (let n = 0; n < blobs; n++) {
+        const bx = r.x + 1 + R() * (r.w - 2), by = r.y + 1 + R() * (r.h - 2), rad = hz === 'ice' ? 1.5 + R() * 1.4 : 1 + R() * 0.7;
+        for (let yy = r.y; yy < r.y + r.h; yy++) for (let xx = r.x; xx < r.x + r.w; xx++) {
+          if ((xx + 0.5 - bx) ** 2 + (yy + 0.5 - by) ** 2 > rad * rad) continue;
+          const i = idx(xx, yy); if (free(i)) D.haz[i] = hz === 'ice' ? HAZ.ICE : HAZ.POISON;
+        }
+      }
+    } else if (hz === 'crumble') {
+      const n = 2 + Math.floor(R() * 3);
+      for (let tries = 0, placed = 0; tries < 30 && placed < n; tries++) {
+        const xx = r.x + 1 + Math.floor(R() * (r.w - 2)), yy = r.y + 1 + Math.floor(R() * (r.h - 2)), i = idx(xx, yy);
+        if (!free(i) || Math.abs(xx - r.cx) + Math.abs(yy - r.cy) < 2) continue;
+        if (N4.some(([dx, dy]) => D.haz[idx(xx + dx, yy + dy)])) continue;
+        D.haz[i] = HAZ.CRUMBLE; placed++;
+      }
+    }
+  });
+  D.foes = D.foes.filter((f) => !D.haz[tileIndex(f.x, f.y)]);
+}
+
+// ---------- Pathing (v0.9) ----------
+// A* over the tile grid, used only when a companion's simple steering stops making progress.
+// It searches a window around the two ends (or the dungeon rect) and gives up past `maxNodes`,
+// so a hopeless search costs a bounded, small amount. Returns world-space waypoints or null.
+export function findPath(W, sx, sy, tx, ty, caps = {}, maxNodes = 2500) {
+  const s0 = tileIndex(sx, sy), t0 = tileIndex(tx, ty);
+  if (s0 < 0 || t0 < 0) return null;
+  if (s0 === t0) return [{ x: tx, y: ty }];
+  const ax = s0 % WW, ay = (s0 / WW) | 0, bx = t0 % WW, by = (t0 / WW) | 0;
+  const box = W.isDungeon ? W.rect : { x: Math.min(ax, bx) - 24, y: Math.min(ay, by) - 24, w: Math.abs(ax - bx) + 49, h: Math.abs(ay - by) + 49 };
+  const x0 = Math.max(0, box.x), y0 = Math.max(0, box.y), x1 = Math.min(WW - 1, box.x + box.w), y1 = Math.min(WH - 1, box.y + box.h);
+  const memo = new Map(), free = { ...caps, fromLevel: null }, climbs = caps.climb || caps.fly;
+  const open = (x, y, from) => {
+    if (x < x0 || y < y0 || x > x1 || y > y1) return false;
+    const j = y * WW + x;
+    let ok = memo.get(j);
+    if (ok === undefined) { ok = !blockedAt(W, (x + 0.5) * TILE, (y + 0.5) * TILE, free); memo.set(j, ok); }
+    return ok && (climbs || Math.abs(W.level[j] - W.level[from]) <= 1);
+  };
+  const g = new Map([[s0, 0]]), came = new Map(), heap = [[0, s0]];
+  const h = (i) => { const dx = Math.abs((i % WW) - bx), dy = Math.abs(((i / WW) | 0) - by); return Math.max(dx, dy) + 0.41 * Math.min(dx, dy); };
+  const push = (f, i) => { heap.push([f, i]); let k = heap.length - 1; while (k) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+  let expanded = 0;
+  while (heap.length && expanded < maxNodes) {
+    const [, i] = pop(); expanded++;
+    const ix = i % WW, iy = (i / WW) | 0;
+    if (i === t0 || (Math.abs(ix - bx) <= 1 && Math.abs(iy - by) <= 1)) { // next to a goal that may itself be blocked
+      const path = []; let c = i;
+      while (c !== s0) { path.push({ x: ((c % WW) + 0.5) * TILE, y: (((c / WW) | 0) + 0.5) * TILE }); c = came.get(c); }
+      path.reverse(); path.push({ x: tx, y: ty });
+      return path;
+    }
+    const x = i % WW, y = (i / WW) | 0, gi = g.get(i);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const nx = x + dx, ny = y + dy;
+      if (!open(nx, ny, i)) continue;
+      if (dx && dy && (!open(x + dx, y, i) || !open(x, y + dy, i))) continue; // no corner cutting
+      const j = ny * WW + nx, ng = gi + (dx && dy ? 1.41 : 1);
+      if (ng < (g.get(j) ?? Infinity)) { g.set(j, ng); came.set(j, i); push(ng + h(j), j); }
+    }
+  }
+  return null;
 }
