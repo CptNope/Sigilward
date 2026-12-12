@@ -196,7 +196,7 @@ function weapon(ctx, e, o, H) {
 }
 
 function humanoid(ctx, e, o) {
-  const t = e.animT || 0, mv = e.moving, run = mv ? Math.sin(t * 11) : 0;
+  const t = e.animT || 0, mv = e.moving, run = mv ? Math.sin(t * 11) * (e.stride || 1) : 0; // stride: pose guides only (v0.11)
   const bob = mv ? Math.abs(Math.cos(t * 11)) * 1.6 : Math.sin(t * 2.2) * 0.5;
   const back = Math.sin(e.face) < -0.5, front = Math.sin(e.face) > 0.6;
   const H = -bob;
@@ -263,7 +263,7 @@ function quad(ctx, e, q, col, mane) {
   const by = -lg - Hh * 0.45 + (mv ? -Math.abs(Math.sin(ph)) * 1.4 : Math.sin(t * 2) * 0.3);
   const dark = shade(col, -0.35), belly = shade(col, 0.25);
   const legX = [-L * 0.33, L * 0.3];
-  const sw = (k) => (mv ? Math.sin(ph + k) * 4 : 0);
+  const sw = (k) => (mv ? Math.sin(ph + k) * 4 * (e.stride || 1) : 0);
   // far legs
   for (let i = 0; i < 2; i++) line(ctx, legX[i] + 2, by + Hh * 0.2, legX[i] + 2 + sw(i ? 0 : Math.PI), -1, q.leg > 8 ? 2.8 : 3.4, C(dark));
   // tail

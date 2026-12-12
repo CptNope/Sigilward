@@ -42,6 +42,9 @@ timeline
 
 ## [Unreleased]
 
+### Fixed
+- **Walk cycles didn't animate**: the painted walk frames all had nearly the same stride, so the sprites slid. Each walk direction is now painted as **one strip image** (all six guides side by side, sampled from the guides at 0.92: `strips` in the art bible), so the legs follow the guides and the look stays identical across the cycle. Guides exaggerate the stride (the game's own vector walk is unchanged), every frame gets its own pose line, and the previous frame is only shown for animations that hardly move. The hero's and wolf's walks are repainted; their foot spread now changes through the cycle (hero facing the camera: 27, 25, 21, 23, 21, 25 px).
+
 ### Changed
 - The skill's script is **`guide_sheets.py`** (it was `sheets.py`, which clashed with the comic tools' script of the same name in `sprite-tools/`). Queued runs go through `pipeline.py` with a `.guides.json` job file, so the queue add-on needs no change ([art/README.md](art/README.md)).
 - Frames are painted from the **pose guide as image 1** and the **matching view** of the hero image as image 2. With the whole hero sheet as image 1, the first real run drew 2–4 copies of the character in most frames. A painting with copies is redrawn with a new seed, and painted ground shadows are removed.

@@ -62,7 +62,12 @@ function poseActor(key, anim, dir, i, n) {
   const u = n > 1 ? i / n : 0;
   let tilt = 0, spin = 0, seated = false;
   if (anim === 'idle') e.animT = 1 + u * (TAU / 2.2);                       // one slow breath across the loop
-  else if (anim === 'walk' || anim === 'roll') { e.moving = true; e.animT = 1 + u * (TAU / rate); }
+  else if (anim === 'walk' || anim === 'roll') {
+    e.moving = true; e.animT = 1 + u * (TAU / rate);
+    // Guides exaggerate the stride: the vector legs swing too little for an edit model to copy, and it
+    // paints its own generic stride in every frame instead (the first real run, 2026-12-12)
+    if (anim === 'walk' && (humanoid || isQuad(key))) e.stride = humanoid ? 2.2 : 1.6;
+  }
   else if (anim === 'attack') {
     if (humanoid) { e.atkT = e.atkDur * (1 - (i + 0.5) / n); }                // wind-up → swing → follow-through
     else if (i < n / 2) e.wind = 0.3; else e.atkT = e.atkDur * (1 - (i + 0.5 - n / 2) / (n / 2));
@@ -176,6 +181,24 @@ function frameDiff(a, b) { // mean absolute RGBA difference of two same-size fra
 
 export const frameName = (a, d, i) => `${a}_${d}_${i}`;
 
+// One line per frame for the prompt, so each painting gets its own pose instead of a generic one
+function poseWords(key, anim, i, n) {
+  const u = n > 1 ? i / n : 0;
+  if (anim === 'walk') {
+    const humanoid = isHumanoid(key), rate = humanoid ? 11 : isQuad(key) ? quadGait(key) : RATE[key] || 6;
+    const r = Math.sin(rate * 1 + u * TAU); // the leg phase poseActor draws (animT starts at 1)
+    if (!humanoid && !isQuad(key)) return `step ${i + 1} of a ${n}-step walk cycle, body in exactly the sketch's position`;
+    if (Math.abs(r) > 0.6) return humanoid ? 'a long stride: one leg reaching far forward, the other pushed far back, feet wide apart, exactly as in the sketch'
+      : 'a long stride: front and back legs reaching far apart, exactly as in the sketch';
+    return humanoid ? 'the passing pose: legs close together under the body, one knee lifted, exactly as in the sketch'
+      : 'the gathered pose: legs gathered under the body, exactly as in the sketch';
+  }
+  if (anim === 'attack') return ['winding up, weapon drawn back', 'mid-swing, weapon sweeping through', 'follow-through, weapon fully extended', 'recovering, weapon coming back'][Math.min(3, Math.floor((i / n) * 4))];
+  if (anim === 'roll') return ['diving into the roll', 'tucked and tumbling', 'upside down mid-roll', 'coming out of the roll'][Math.min(3, Math.floor((i / n) * 4))];
+  if (anim === 'hurt') return i === 0 ? 'recoiling hard from a hit, leaning back' : 'recovering from the hit';
+  return '';
+}
+
 // Everything the ComfyUI run needs for one key. hi: size of the square high-resolution guides.
 // How alike two frames of one strip may be before the second reuses the first's painting. Idle and ride frames
 // differ only by breathing, which the build step adds back by fitting each frame to its own guide box.
@@ -194,7 +217,7 @@ export function buildGuides(key, { hi = 1024, dedupe = 1.2 } = {}) {
       // a frame that looks like an earlier one in the same strip reuses its picture (idle loops, mirrored legs)
       let same = null;
       for (const s of seen) if (frameDiff(s.lo, lo) < (SAME[a] ?? dedupe)) { same = s.name; break; }
-      const f = { anim: a, dir: d, i, name: frameName(a, d, i), box, same, mirrorOf: spec.mirrorRight && d === 'right' ? frameName(a, 'left', i) : null };
+      const f = { anim: a, dir: d, i, name: frameName(a, d, i), box, same, mirrorOf: spec.mirrorRight && d === 'right' ? frameName(a, 'left', i) : null, pose: poseWords(key, a, i, an.frames) };
       if (!same && !f.mirrorOf) { f.hi = centreSquare(renderFrame(spec, a, d, i, K, { bg: MAGENTA, outline: true }), hi); f.file = `hi/${f.name}.png`; }
       seen.push({ name: f.name, lo }); frames.push(f);
     }
@@ -237,7 +260,7 @@ export function guideJSON(g) {
     key: spec.key, role: spec.role, ppu: spec.ppu, frameW: spec.frameW, frameH: spec.frameH, anchorX: spec.anchorX, anchorY: spec.anchorY,
     dirs: spec.dirs, mirrorRight: spec.mirrorRight, anims: spec.anims, hi, K: +K.toFixed(4), hiOffset: off.map((v) => +v.toFixed(2)),
     turnaround: 'turnaround.png', views, vectorSheet: 'vector-sheet.png',
-    frames: frames.map(({ anim, dir, i, name, box, same, mirrorOf, file }) => ({ anim, dir, i, name, box, ...(same ? { same } : {}), ...(mirrorOf ? { mirrorOf } : {}), ...(file ? { file } : {}) })),
+    frames: frames.map(({ anim, dir, i, name, box, same, mirrorOf, file, pose }) => ({ anim, dir, i, name, box, ...(same ? { same } : {}), ...(mirrorOf ? { mirrorOf } : {}), ...(file ? { file } : {}), ...(pose ? { pose } : {}) })),
     manifest: entry,
   };
 }
