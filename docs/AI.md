@@ -132,6 +132,15 @@ The player's last target always takes priority if it's within radius + 80.
 
 Wardens can't be stunned.
 
+## The hero on AI and player-driven companions (0.7)
+
+| Situation | Behaviour |
+| --- | --- |
+| Hero, not driven | Targets the nearest foe within 260 (provoked beasts only) while within 420 of player 1's body, and fights it with the melee brain (range 34, 0.5 s cooldown). Otherwise follows 40 behind player 1's body; teleports beside it past 700. Drinks a draught below 30% health |
+| Companion driven by a player | No AI target choice. Passives still run (Mira's heals, Bran's taunt). A roll has a 0.9 s cooldown and 0.3 s of invulnerability. Holding attack repeats at the companion's normal cooldown. Without aim, attacks snap to the nearest foe ahead |
+| Skills pressed by a player | `force` skips the AI's conditions; a target is picked ahead within 340–360. Skills that need a target and find none say "no target" |
+| Player 2's leash | Pulled back to 560 units from player 1's body |
+
 ## Wardens
 
 Wardens don't use `fight()`. They run a **pattern list per phase** and wait out a short recovery after each attack.

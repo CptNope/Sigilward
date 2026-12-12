@@ -44,4 +44,4 @@ The roadmap after 0.4 put **0.5 First Light (sprite pass)** before **0.6 Voices 
 
 **Bad:** more content now means more to draw later (12 villager keys and Hollowmaw were added in 0.5).
 
-**Open:** the art-direction decision itself. Options and trade-offs are in the [roadmap](../../ROADMAP.md#decision-needed-art-direction-for-first-light).
+**Open:** the art-direction decision itself. Options and trade-offs are in the [roadmap](../../ROADMAP.md#art-direction-for-first-light-decided).

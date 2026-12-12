@@ -182,5 +182,6 @@ Saving inside a dungeon writes your **surface position** (just south of the den)
 | 0.4.0 → 0.5.0 | | | ✅ tested | Save captured from the 0.4.0 release with the story finished: offered the post-game at once, all five echoes replayable |
 | 0.5.0 → 0.6.0 | | | ✅ tested | Save from the 0.5.0 release with allies, a mount, a pet and a quest in progress: loyalty, gear and upgrades start empty, the quest continues |
 | 0.4.0, 0.3.1 → 0.6.0 | | | ✅ tested | Load with empty party progression |
+| 0.5.0, 0.4.0, 0.3.1 → 0.7.0 | | | ✅ tested | No new fields. Who controls what isn't saved: loading gives player 1 the hero |
 
 ✅ tested means a save captured from that version was loaded in the newer build and checked (level, story, party, cleared dens). ☑️ by design means the change only added fields with defaults, but it wasn't loaded directly. See [TESTING](TESTING.md#save-compatibility-check).

@@ -10,18 +10,19 @@ import { Input } from './input.js';
 import { sfx, setMood, setRain, thunder } from './audio.js';
 import { isNight } from './render.js';
 import * as UI from './ui.js';
+import * as Pilot from './pilot.js';
 
 const R = Math.random;
 addLooks(NPCS);
 let ID = 1;
-function actor(o) {
+export function actor(o) {
   return Object.assign({
     id: ID++, x: 0, y: 0, z: 0, r: 12, face: Math.PI / 2, hp: 1, maxHp: 1, atk: 1, def: 0, spd: 100,
     team: 'foe', kind: 'enemy', animT: R() * 9, anim: 'idle', animClock: 0, moving: false, hitT: 0, atkT: 0, atkDur: 0.25,
     cd: 0, cd2: 0, kbx: 0, kby: 0, dead: false, removed: false, wind: 0, windMax: 0.4, slowT: 0, poisonT: 0, lvv: 0, think: 0,
   }, o);
 }
-const valid = (t) => t && !t.removed && !t.dead && !t.downed && !t.hidden;
+export const valid = (t) => t && !t.removed && !t.dead && !t.downed && !t.hidden;
 const xpNeed = (L) => Math.round(45 * Math.pow(L, 1.55));
 export { xpNeed };
 const removeEnt = (e) => { e.removed = true; };
@@ -52,7 +53,7 @@ export function moveActor(e, dx, dy) {
   }
   return moved;
 }
-function terrainMult(e) {
+export function terrainMult(e) {
   if (e.fly && !e.riding) return 1;
   const i = tileIndex(e.x, e.y); if (i < 0) return 1;
   const W = G.world, b = W.biome[i];
@@ -65,7 +66,7 @@ function terrainMult(e) {
   if (b === B.DESERT || b === B.SAND) return 0.93;
   return 1;
 }
-function step(e, a, sp, dt) {
+export function step(e, a, sp, dt) {
   const dx = Math.cos(a) * sp * dt, dy = Math.sin(a) * sp * dt;
   e.moving = true;
   if (moveActor(e, dx, dy)) return true;
@@ -74,13 +75,13 @@ function step(e, a, sp, dt) {
   }
   e.moving = false; return false;
 }
-function moveTo(e, x, y, sp, dt, stop = 6) {
+export function moveTo(e, x, y, sp, dt, stop = 6) {
   const d = Math.hypot(x - e.x, y - e.y);
   if (d < stop) { e.moving = false; return true; }
   const a = Math.atan2(y - e.y, x - e.x); e.face = a;
   step(e, a, Math.min(sp, d / dt), dt); return false;
 }
-function placeNear(e, x, y, r) {
+export function placeNear(e, x, y, r) {
   const c = caps(e);
   for (let k = 0; k < 40; k++) {
     const a = R() * TAU, d = r + R() * (40 + k * 4), nx = x + Math.cos(a) * d, ny = y + Math.sin(a) * d;
@@ -177,7 +178,8 @@ export function newGame(seed) {
   G.scene = 'world'; G.dungeon = null; G.delved = new Set();
   G.side = {}; G.flags = {}; G.lore = new Set(); G.stats = { bounties: 0 }; G.dlgQ = []; G.sayQ = []; G.banterT = 70; G.loyT = 0;
   G.harvested = {}; G.bounties = []; G.bountyTaken = new Set(); G.weather = { type: 'clear', k: 0, t: 0, dur: 90 }; G.flash = 0;
-  G.player = makePlayer(G.start.x, G.start.y); recalc(G.player); G.player.hp = G.player.maxHp; G.player.mp = G.player.maxMp;
+  G.player = makePlayer(G.start.x, G.start.y); Object.assign(G.player, { ai: 'melee', range: 34, cdBase: 0.5 }); recalc(G.player);
+  G.ctrl = G.player; Pilot.reset(); G.player.hp = G.player.maxHp; G.player.mp = G.player.maxMp;
   G.player.bag.push(makeItem(rng(G.seed), 1, 'weapon'));
   G.ents.push(G.player); G.mountEnt = null;
   G.cam.x = G.player.x; G.cam.y = G.player.y;
@@ -259,7 +261,7 @@ export function syncParty() {
 export const companions = () => G.ents.filter((e) => (e.kind === 'ally' || e.kind === 'pet') && !e.removed);
 
 // ---------------- Combat ----------------
-function hostileTo(src, b) {
+export function hostileTo(src, b) {
   if (!b || b.removed || b.dead || b.downed || b.hidden || b === src) return false;
   if (src.team === 'hero') return b.team === 'foe' || (b.team === 'wild' && (src.kind === 'player' || (b.provoked && !b.subdued)));
   if (src.team === 'foe') return b.team === 'hero' && !(b.kind === 'mount' && b.hidden);
@@ -269,7 +271,7 @@ function hostileTo(src, b) {
 export function damage(t, amt, src, o = {}) {
   if (!t || t.dead || t.downed || t.removed) return 0;
   if (t.warded) { float(t, 'warded', '#c99aff'); if (src && src.kind === 'player') UI.toast('A rune ward protects the Den Lord. Defeat its brood first.', '#c99aff'); return 0; }
-  if (t.kind === 'player' && (t.rollT > 0 || t.iframes > 0)) { if (t.rollT > 0) float(t, 'dodge', '#cfe8ff'); return 0; }
+  if ((t.kind === 'player' || t.pilot) && (t.rollT > 0 || t.iframes > 0)) { if (t.rollT > 0) float(t, 'dodge', '#cfe8ff'); return 0; }
   if (src && (src.kind === 'ally' || src.kind === 'pet')) amt *= 1 + 0.1 * T('packleader');
   if (src && src.team === 'hero' && G.buffs.howl > 0) amt *= 1.25;
   if (t.team === 'hero' && G.buffs.shield > 0) amt *= 0.6;
@@ -360,7 +362,7 @@ function gainXp(n) {
     ring(p.x, p.y, p.lvv, 10, 90, '#f2c14e'); ring(p.x, p.y, p.lvv, 10, 60, '#fff3c0');
   }
 }
-function meleeArc(src, ang, reach, arc, mult, kb) {
+export function meleeArc(src, ang, reach, arc, mult, kb) {
   let hits = 0;
   for (const e of G.ents) {
     if (!hostileTo(src, e)) continue;
@@ -376,7 +378,7 @@ function meleeArc(src, ang, reach, arc, mult, kb) {
   }
   return hits;
 }
-function fire(src, type, ang, mult) {
+export function fire(src, type, ang, mult) {
   const d = PROJ[type];
   G.projs.push({ type, x: src.x + Math.cos(ang) * src.r, y: src.y + Math.sin(ang) * src.r, z: (src.fly ? 18 : 0) + 14 + (src.z || 0) * 0.5, lv: src.lvv || 0, ang, vx: Math.cos(ang) * d.spd, vy: Math.sin(ang) * d.spd, life: d.life, r: d.r, dmg: src.atk * mult, owner: src, aoe: d.aoe, slow: d.slow, hit: new Set() });
   sfx(type === 'fire' ? 'bolt' : 'shoot');
@@ -409,12 +411,12 @@ function updateProjs(dt) {
 }
 
 // ---------------- FX ----------------
-function float(t, txt, col, big) { G.floats.push({ x: t.x + (R() - 0.5) * 10, y: t.y, z: 34 + (t.fly ? 18 : 0), lv: t.lvv, txt: String(txt), col, big, life: 0.9, max: 0.9 }); }
-function burst(x, y, lv, n, col, spd = 40, glow = false) {
+export function float(t, txt, col, big) { G.floats.push({ x: t.x + (R() - 0.5) * 10, y: t.y, z: 34 + (t.fly ? 18 : 0), lv: t.lvv, txt: String(txt), col, big, life: 0.9, max: 0.9 }); }
+export function burst(x, y, lv, n, col, spd = 40, glow = false) {
   for (let k = 0; k < n; k++) { const a = R() * TAU, s = spd * (0.3 + R()); G.parts.push({ x, y, z: 10 + R() * 12, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7, vz: 40 + R() * 60, g: 160, lv, col, size: 2 + R() * 2.5, life: 0.4 + R() * 0.3, max: 0.7, glow }); }
 }
-function ring(x, y, lv, r0, r1, col) { G.parts.push({ type: 'ring', x, y, lv, r0, r1, col, life: 0.45, max: 0.45 }); }
-function slashFx(e, ang, reach, big) { G.parts.push({ type: 'slash', x: e.x, y: e.y, lv: e.lvv, z: 0, a: ang, arc: big ? 2.6 : 2.0, r: reach * 0.85, col: big ? '#fff3c0' : 'rgba(255,255,255,.9)', big, life: 0.16, max: 0.16 }); }
+export function ring(x, y, lv, r0, r1, col) { G.parts.push({ type: 'ring', x, y, lv, r0, r1, col, life: 0.45, max: 0.45 }); }
+export function slashFx(e, ang, reach, big) { G.parts.push({ type: 'slash', x: e.x, y: e.y, lv: e.lvv, z: 0, a: ang, arc: big ? 2.6 : 2.0, r: reach * 0.85, col: big ? '#fff3c0' : 'rgba(255,255,255,.9)', big, life: 0.16, max: 0.16 }); }
 function updateParts(dt) {
   for (const p of G.parts) {
     p.life -= dt;
@@ -464,6 +466,8 @@ function updatePlayer(p, dt) {
   p.st = Math.min(p.maxSt, p.st + (p.gallop ? 0 : 26) * dt);
   p.mp = Math.min(p.maxMp, p.mp + 3.2 * (1 + 0.3 * T('wellspring')) * dt);
   p.iframes -= dt; p.comboT -= dt; p.boltCd -= dt; p.whirlCd -= dt; p.potCd -= dt;
+  if (G.ctrl && G.ctrl !== p) { Pilot.heroAI(p, dt); return; }
+  if (Input.pressed('swap')) Pilot.cycleP1();
   const mv = Input.move();
   let aim = Input.aimStick();
   if (aim == null && G.mouse.active > 0 && !Input.usingTouch) aim = Math.atan2(G.mouse.wy - p.y, G.mouse.wx - p.x);
@@ -533,12 +537,12 @@ function updatePlayer(p, dt) {
   if (Input.pressed('cmd3')) setCmd('hold');
   if (Input.pressed('cmdCycle')) setCmd({ follow: 'engage', engage: 'hold', hold: 'follow' }[G.cmd]);
 }
-export function usePotion() {
-  const p = G.player;
+export function usePotion(who) {
+  const p = G.player, t = who || G.player; // draughts are shared; they heal whoever drinks
   if (p.potCd > 0) return;
   if (p.potions <= 0) { UI.toast('No Healing Draughts left. Shops sell them.'); sfx('deny'); return; }
-  if (p.hp >= p.maxHp) { UI.toast('Already at full health'); return; }
-  p.potions--; p.potCd = 1; heal(p, Math.round(p.maxHp * 0.45)); sfx('heal');
+  if (t.hp >= t.maxHp) { UI.toast(`${t === p ? 'Already' : t.name + ' is already'} at full health`); return; }
+  p.potions--; p.potCd = 1; heal(t, Math.round(t.maxHp * 0.45)); sfx('heal');
 }
 export function setCmd(c) {
   G.cmd = c; const p = G.player;
@@ -550,6 +554,7 @@ export function setCmd(c) {
 function footOK(x, y) { return !blockedAt(G.world, x, y, {}); }
 export function toggleMount() {
   const p = G.player, P = G.party;
+  if (G.ctrl && G.ctrl !== p) { UI.toast('Switch back to yourself (C) to ride'); sfx('deny'); return; }
   if (G.scene === 'dungeon') { UI.toast('Your mount can’t follow you underground'); sfx('deny'); return; }
   if (p.riding) {
     if (!footOK(p.x, p.y)) { UI.toast("You can't get down here"); sfx('deny'); return; }
@@ -604,7 +609,7 @@ function pickFoeTarget(e) {
   return best;
 }
 // shared fighting brain for foes, provoked beasts and companions
-function fight(e, t, dt, sp) {
+export function fight(e, t, dt, sp) {
   const dx = t.x - e.x, dy = t.y - e.y, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
   const hero = e.team === 'hero';
   e.face = a;
@@ -709,6 +714,7 @@ function slotPos(e) {
 }
 function updateCompanion(c, dt) {
   const p = G.player;
+  if (c.pilot && !c.downed) { Pilot.drive(c, dt); return; }
   if (c.downed) {
     c.downT -= dt; c.moving = false;
     if (c.downT <= 0) { c.downed = false; c.hp = Math.round(c.maxHp * (T('rally') ? 0.6 : 0.4)); float(c, 'back up!', '#7ef08a'); }
@@ -723,18 +729,7 @@ function updateCompanion(c, dt) {
   const sp = c.spd * mountMul * terrainMult(c) * (c.slowT > 0 ? 0.6 : 1);
   const dP = Math.hypot(p.x - c.x, p.y - c.y);
   if (dP > 640 && G.cmd !== 'hold') { placeNear(c, p.x, p.y, 70); burst(c.x, c.y, c.lvv, 6, '#cfe8ff', 30); return; }
-  // cleric: heal whoever needs it most
-  if (c.healer && c.healCd <= 0) {
-    let best = null, br = stance === 'guard' ? 0.85 : 0.68;
-    for (const h of [p, ...companions()]) { if (h.downed || h.dead) continue; const r = h.hp / h.maxHp; if (r < br && Math.hypot(h.x - c.x, h.y - c.y) < 280) { br = r; best = h; } }
-    if (best) { heal(best, Math.round(c.atk * 2.4 + 12 + best.maxHp * 0.08), c); c.healCd = 4.5; c.atkT = c.atkDur = 0.35; ring(best.x, best.y, best.lvv, 6, 30, '#a8ffb4'); sfx('heal'); }
-  }
-  // knight: taunt nearby foes that are hitting someone else
-  if (c.taunt && c.tauntCd <= 0) {
-    let n = 0;
-    for (const f of G.ents) if (f.team === 'foe' && f.kind !== 'den' && Math.hypot(f.x - c.x, f.y - c.y) < 170 && f.target && f.target !== c) { f.tauntBy = c; f.tauntT = 4; f.target = c; n++; }
-    if (n) { c.tauntCd = 7; ring(c.x, c.y, c.lvv, 10, 170, '#9fc4ff'); float(c, 'Taunt!', '#9fc4ff'); }
-  }
+  companionPassives(c, stance);
   // step out of danger zones about to go off
   for (const m of G.marks) if (m.team === 'foe' && m.t < 0.7 && Math.hypot(c.x - m.x, c.y - m.y) < m.r + c.r) { step(c, Math.atan2(c.y - m.y, c.x - m.x), sp * 1.2, dt); return; }
   companionSkill(c, dt); companionSkill2(c, dt);
@@ -890,8 +885,8 @@ export function questEvent(id, n = 1, absolute = false) {
 }
 
 // ---------------- Interaction ----------------
-function findInteract() {
-  const p = G.player, W = G.world; let best = null, bd = 1e9;
+export function findInteract() {
+  const p = G.ctrl && !G.ctrl.removed ? G.ctrl : G.player, me = G.player, W = G.world; let best = null, bd = 1e9;
   const consider = (d, o) => { if (d < bd) { bd = d; best = o; } };
   for (const v of W.villages) {
     if (Math.hypot(v.x - p.x, v.y - p.y) > 400) continue;
@@ -913,14 +908,14 @@ function findInteract() {
     if (e.removed) continue;
     const d = Math.hypot(e.x - p.x, e.y - p.y);
     if (e.downed && d < 46) consider(d - 10, { type: 'revive', e, label: `Revive ${e.name}` });
-    else if (e.kind === 'ally' && e.alert && d < 50) consider(d - 6, { type: 'talk', e, label: `Talk to ${e.name}` });
-    else if (e.kind === 'beast' && e.subdued && d < 60) consider(d - 10, { type: 'tame', e, label: p.treats > 0 ? `Tame the ${BEASTS[e.key].name} (Treat ×${p.treats})` : 'You need a Treat to tame it' });
-    else if (e.kind === 'mount' && !p.riding && d < 56) consider(d, { type: 'mount', e, label: `Ride your ${e.name}` });
+    else if (e.kind === 'ally' && e !== p && e.alert && d < 50) consider(d - 6, { type: 'talk', e, label: `Talk to ${e.name}` });
+    else if (e.kind === 'beast' && e.subdued && d < 60) consider(d - 10, { type: 'tame', e, label: me.treats > 0 ? `Tame the ${BEASTS[e.key].name} (Treat ×${me.treats})` : 'You need a Treat to tame it' });
+    else if (e.kind === 'mount' && !me.riding && p === me && d < 56) consider(d, { type: 'mount', e, label: `Ride your ${e.name}` });
     else if (e.kind === 'villager' && d < (e.elder || e.npc ? 52 : 40)) consider(d + (e.elder || e.npc ? -14 : 8), { type: 'talk', e, label: e.elder || e.npc ? `Talk to ${e.name}` : 'Talk' });
   }
   return best;
 }
-function doInteract(it) {
+export function doInteract(it) {
   const p = G.player;
   switch (it.type) {
     case 'inn': case 'stable': case 'shop': case 'board': UI.openPanel(it.type, it.v); sfx('ui'); break;
@@ -1118,13 +1113,14 @@ function separate() {
   }
 }
 function updateCamera(dt) {
-  const p = G.player, base = Math.max(1.2, Math.min(G.W, G.H * 1.5) / 760);
+  const p = Pilot.camFocus(), base = Math.max(1.2, Math.min(G.W, G.H * 1.5) / 760);
   G.zoomMul = clamp(G.cam.zt, 0.55, 1.9); G.cam.zt = G.zoomMul;
-  const zt = base * G.zoomMul * (p.riding ? 0.9 : 1);
+  const zt = base * G.zoomMul * (G.player.riding ? 0.9 : 1) * Pilot.camZoom();
   G.cam.z += (zt - G.cam.z) * Math.min(1, dt * 4);
   const look = p.moving ? 34 : 0, tx = p.x + Math.cos(p.mvFace) * look, ty = p.y + Math.sin(p.mvFace) * look * 0.6 - (p.lvv * LVL) / YSQ;
   const k = 1 - Math.exp(-dt * 6);
   G.cam.x += (tx - G.cam.x) * k; G.cam.y += (ty - G.cam.y) * k;
+  if (!Number.isFinite(G.cam.x) || !Number.isFinite(G.cam.y)) { G.cam.x = G.player.x; G.cam.y = G.player.y; } // never get stuck on NaN
 }
 export function update(dt) {
   if (Input.pressed('zoomIn')) G.cam.zt *= 1.15; if (Input.pressed('zoomOut')) G.cam.zt /= 1.15;
@@ -1134,6 +1130,7 @@ export function update(dt) {
   G.shake = Math.max(0, G.shake - dt * 22);
   if (G.party.mountCd > 0) G.party.mountCd -= dt;
   const p = G.player;
+  Pilot.tick(dt);
   const list = G.ents.slice();
   for (const e of list) tickCommon(e, dt);
   updatePlayer(p, dt);
@@ -1377,21 +1374,22 @@ function bossDefeated(b) {
 
 // ---------------- Companion signature skills ----------------
 function partyMembers() { return [G.player, ...companions()].filter((h) => !h.downed && !h.dead); }
-function companionSkill(c, dt) {
+export function companionSkill(c, dt, force = false) {
   c.skillCd = (c.skillCd ?? 4 + R() * 4) - dt;
   if (c.skillCd > 0) return;
+  if (force) c.target = Pilot.aimTarget(c, 340);
   const t = valid(c.target) && hostileTo(c, c.target) ? c.target : null, party = partyMembers();
   const foesNear = G.ents.filter((f) => f.team === 'foe' && f.kind !== 'den' && !f.hidden && Math.hypot(f.x - G.player.x, f.y - G.player.y) < 260).length;
   const say = (txt, col) => { float(c, txt, col, true); };
   if (c.kind === 'ally') {
     const sk = ALLY_SKILLS[c.key];
-    if (c.key === 'bran' && (foesNear >= 3 || party.some((h) => h.hp / h.maxHp < 0.6) || (G.boss && G.boss.engaged))) {
+    if (c.key === 'bran' && (force || foesNear >= 3 || party.some((h) => h.hp / h.maxHp < 0.6) || (G.boss && G.boss.engaged))) {
       G.buffs.shield = 5; for (const h of party) ring(h.x, h.y, h.lvv, 8, 26, '#9fc4ff'); say('Shield Wall!', '#9fc4ff'); sfx('heal');
     } else if (c.key === 'isla' && t && Math.hypot(t.x - c.x, t.y - c.y) < 320) {
       mark(t.x, t.y, t.lvv, 72, 0.55, c.atk * 2.4, c, { kb: 120 });
       for (let k = 0; k < 10; k++) G.parts.push({ x: t.x + (R() - 0.5) * 120, y: t.y + (R() - 0.5) * 70, z: 120 + R() * 60, vz: -260, lv: t.lvv, col: '#e8d8b0', size: 3, life: 0.5, max: 0.5 });
       say('Volley!', '#ffe08a'); sfx('shoot');
-    } else if (c.key === 'mira' && (party.filter((h) => h.hp / h.maxHp < 0.6).length >= 2 || party.some((h) => h.hp / h.maxHp < 0.35))) {
+    } else if (c.key === 'mira' && (force || party.filter((h) => h.hp / h.maxHp < 0.6).length >= 2 || party.some((h) => h.hp / h.maxHp < 0.35))) {
       for (const h of party) { heal(h, Math.round(h.maxHp * 0.35)); h.poisonT = 0; }
       ring(c.x, c.y, c.lvv, 20, 220, '#a8ffb4'); say('Sanctuary!', '#a8ffb4'); sfx('heal');
     } else if (c.key === 'thorne' && t && Math.hypot(t.x - c.x, t.y - c.y) < 320 && t.kind !== 'den') {
@@ -1403,7 +1401,7 @@ function companionSkill(c, dt) {
     c.skillCd = sk.cd; return;
   }
   if (c.kind === 'pet') {
-    if ((c.bond || 1) < 3 || !t) { c.skillCd = 1; return; }
+    if ((c.bond || 1) < 3 || (!t && !(force && (c.key === 'wolf' || c.key === 'crab')))) { c.skillCd = 1; return; }
     const sk = PET_SKILLS[c.key], d = Math.hypot(t.x - c.x, t.y - c.y);
     if (c.key === 'wolf') { G.buffs.howl = 6; ring(c.x, c.y, c.lvv, 10, 160, '#ffd0a0'); say('Howl!', '#ffd0a0'); }
     else if (c.key === 'crab') {
@@ -1428,6 +1426,23 @@ function companionSkill(c, dt) {
       burst(t.x, t.y, t.lvv, 10, '#fff', 50);
     } else { c.skillCd = 1; return; }
     c.skillCd = sk.cd;
+  }
+}
+
+// Mira's heal and Bran's taunt run whether the AI or a player is driving them
+export function companionPassives(c, stance = 'balanced') {
+  const p = G.player;
+  // cleric: heal whoever needs it most
+  if (c.healer && c.healCd <= 0) {
+    let best = null, br = stance === 'guard' ? 0.85 : 0.68;
+    for (const h of [p, ...companions()]) { if (h.downed || h.dead) continue; const r = h.hp / h.maxHp; if (r < br && Math.hypot(h.x - c.x, h.y - c.y) < 280) { br = r; best = h; } }
+    if (best) { heal(best, Math.round(c.atk * 2.4 + 12 + best.maxHp * 0.08), c); c.healCd = 4.5; c.atkT = c.atkDur = 0.35; ring(best.x, best.y, best.lvv, 6, 30, '#a8ffb4'); sfx('heal'); }
+  }
+  // knight: taunt nearby foes that are hitting someone else
+  if (c.taunt && c.tauntCd <= 0) {
+    let n = 0;
+    for (const f of G.ents) if (f.team === 'foe' && f.kind !== 'den' && Math.hypot(f.x - c.x, f.y - c.y) < 170 && f.target && f.target !== c) { f.tauntBy = c; f.tauntT = 4; f.target = c; n++; }
+    if (n) { c.tauntCd = 7; ring(c.x, c.y, c.lvv, 10, 170, '#9fc4ff'); float(c, 'Taunt!', '#9fc4ff'); }
   }
 }
 
@@ -2050,12 +2065,13 @@ export function setStance(key, st) { if (!STANCES[st]) return; G.party.stance[ke
 export function talkToAlly(key) { if (!G.party.allies.includes(key)) return; UI.closePanel(); talkNpc('ally:' + key); }
 
 // ---- Second skills (loyalty 3) ----
-function companionSkill2(c, dt) {
+export function companionSkill2(c, dt, force = false) {
   if (c.kind !== 'ally' || (c.loyal || 1) < 3) return;
   c.skill2Cd = (c.skill2Cd ?? 5) - dt; if (c.skill2Cd > 0) return;
+  if (force) c.target = Pilot.aimTarget(c, 360);
   const p = G.player, t = valid(c.target) && hostileTo(c, c.target) ? c.target : null, sk = ALLY_SKILLS2[c.key];
   const say = (txt, col) => float(c, txt, col, true);
-  if (c.key === 'bran' && p.hp / p.maxHp < 0.4 && !p.dead) {
+  if (c.key === 'bran' && (force || p.hp / p.maxHp < 0.4) && !p.dead) {
     G.buffs.intercept = 5; G.interceptBy = c; placeNear(c, p.x + 20, p.y, 10); ring(p.x, p.y, p.lvv, 8, 40, '#9fc4ff'); say('Intercept!', '#9fc4ff'); sfx('heal');
   } else if (c.key === 'isla' && t && Math.hypot(t.x - c.x, t.y - c.y) < 340) {
     damage(t, c.atk * 2.2, c, {}); if (t.kind === 'boss') t.slowT = 4; else t.stunT = 2;
@@ -2066,7 +2082,7 @@ function companionSkill2(c, dt) {
     down.downed = false; down.hp = Math.round(down.maxHp * 0.6); ring(down.x, down.y, down.lvv, 8, 60, '#a8ffb4'); burst(down.x, down.y, down.lvv, 14, '#fff3c0', 50, true); say('Second Wind!', '#a8ffb4'); sfx('heal');
   } else if (c.key === 'thorne') {
     const near = G.ents.filter((f) => hostileTo(c, f) && f.kind !== 'den' && Math.hypot(f.x - c.x, f.y - c.y) < 120);
-    if (near.length < 2) { c.skill2Cd = 1; return; }
+    if (near.length < (force ? 1 : 2)) { c.skill2Cd = 1; return; }
     for (const f of near) { damage(f, c.atk * 1.6, c, { kb: 120 }); f.poisonT = 4.1; f.poisonDmg = Math.max(1, Math.round(c.atk * 0.4)); f.dotCol = '#ff5a5a'; }
     for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU; G.parts.push({ x: c.x + Math.cos(a) * 20, y: c.y + Math.sin(a) * 12, z: 10, vz: 0, lv: c.lvv, col: '#d8d0e8', size: 2.5, life: 0.35, max: 0.35 }); }
     say('Fan of Knives!', '#d8d0e8'); sfx('crit');

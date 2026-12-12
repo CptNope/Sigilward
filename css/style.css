@@ -301,3 +301,27 @@ body.bossfight #toasts { top: 82px; }
 @media (max-width: 600px) { .agear { grid-template-columns: 1fr; } .card.ally { flex-direction: column; } .card.ally .acts { flex-direction: row; } }
 .cards.allies { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
 .cards.allies .card { margin: 0; }
+
+/* v0.7: switching and local co-op */
+.ptag { font-style: normal; font-weight: 900; font-size: 11px; margin-right: 5px; padding: 0 4px; border-radius: 4px; color: #10161e; }
+.ptag.p1 { background: #f2c14e; } .ptag.p2 { background: #7fe8ff; }
+.pm.driven { outline: 1px solid rgba(242, 193, 78, .6); }
+.pm.hero .pbar i { background: #f2c14e; }
+#p2hud { position: absolute; left: 14px; bottom: 40px; width: 250px; background: var(--panel); border: 1px solid #7fe8ff; border-radius: 12px; padding: 8px 10px; pointer-events: none; font-size: 13px; }
+#p2hud[hidden] { display: none; }
+#p2hud b { display: block; color: #7fe8ff; margin-bottom: 4px; }
+#p2hud .pbar { height: 6px; background: rgba(0,0,0,.4); border-radius: 3px; overflow: hidden; margin-bottom: 5px; }
+#p2hud .pbar i { display: block; height: 100%; background: #62d26f; }
+#p2hud .p2sk { display: flex; gap: 8px; flex-wrap: wrap; }
+#p2hud .p2sk .cd { opacity: .5; }
+#p2hud kbd { margin-right: 4px; }
+body.piloting #abar .slot[data-slot="mount"] { opacity: .45; }
+/* narrow touch screens (0.7): two compact rows of menu buttons, party frames below them, toasts beside the frames */
+@media (max-width: 600px) {
+  body.touch .ttop { max-width: calc(100vw - 150px); gap: 4px; }
+  body.touch .ttop button { font-size: 12px; padding: 3px 8px; min-height: 30px; }
+  body.touch #party { top: calc(max(8px, env(safe-area-inset-top)) + 176px); width: 150px; transform: none; }
+  body.touch #party .pm { padding: 4px 6px; }
+  body.touch #toasts { top: calc(max(8px, env(safe-area-inset-top)) + 176px); left: auto; right: 8px; transform: none; width: calc(100vw - 176px); }
+  body.touch .toast { font-size: 13px; padding: 6px 9px; }
+}

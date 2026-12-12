@@ -531,6 +531,14 @@ export function drawOverhead(ctx, e, x, y, s, t) {
     ctx.font = `600 ${Math.round(10 * s)}px "Alegreya Sans", sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3 * s; ctx.strokeStyle = 'rgba(16,22,30,.8)';
     ctx.strokeText(e.name, x, top + 2 * s); ctx.fillStyle = '#f6efdc'; ctx.fillText(e.name, x, top + 2 * s);
   }
+  if (e.pilotMark) { // v0.7: who a player is driving
+    const col = e.pilotMark === 'P2' ? '#7fe8ff' : '#f2c14e';
+    ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 2.2 * s; ctx.globalAlpha = 0.85;
+    ctx.beginPath(); ctx.ellipse(x, y, (e.r || 11) * 1.6 * s, (e.r || 11) * 0.8 * s, 0, 0, TAU); ctx.stroke(); ctx.restore();
+    const ty = top - (e.alert ? 26 : e.showName ? 12 : 4) * s;
+    ctx.font = `900 ${Math.round(11 * s)}px "Alegreya Sans", sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3 * s; ctx.strokeStyle = 'rgba(16,22,30,.85)';
+    ctx.strokeText(e.pilotMark, x, ty); ctx.fillStyle = col; ctx.fillText(e.pilotMark, x, ty);
+  }
   if (e.say && e.say.t > 0) speech(ctx, e.say, x, top - 8 * s, s);
   if (e.stunT > 0) for (let k = 0; k < 3; k++) { const a = t * 5 + (k * TAU) / 3; ctx.fillStyle = '#ffe27a'; ctx.beginPath(); ctx.arc(x + Math.cos(a) * 9 * s, top - 4 * s + Math.sin(a) * 3 * s, 2.2 * s, 0, TAU); ctx.fill(); }
   if (e.kind === 'boss') return;

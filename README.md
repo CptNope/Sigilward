@@ -6,11 +6,11 @@ Sigilward is a 2.5D open-world action RPG that runs in the browser. You ride out
 
 All the art is placeholder vector graphics, drawn in code. Each piece can be swapped for a sprite sheet by adding one entry to a manifest, with no code changes.
 
-There is no build step and there are no runtime dependencies: plain ES modules, one `<canvas>`, about 5,400 lines of JavaScript.
+There is no build step and there are no runtime dependencies: plain ES modules, one `<canvas>`, about 5,700 lines of JavaScript.
 
 | | |
 | --- | --- |
-| **Version** | 0.6.0 "Kinship" ([changelog](CHANGELOG.md)) |
+| **Version** | 0.7.0 "Together" ([changelog](CHANGELOG.md)) |
 | **Status** | Playable prototype, vector placeholder art |
 | **Platforms** | Desktop and mobile browsers; keyboard and mouse, gamepad, touch |
 | **Engine** | Hand-written Canvas 2D renderer, no framework |
@@ -54,6 +54,9 @@ mindmap
       5 elevation levels
       Day and night
       Weather
+    Play
+      Switch characters
+      2-player local co-op
     Party
       4 hireable allies
       Loyalty, gear, stances
@@ -103,6 +106,7 @@ mindmap
 | **Crafting** | 300 herb and ore nodes, alchemy (potions, Treats, three elixirs) and reforging gear up to +5 | 0.3 |
 | **Dungeons** | Every den you break opens a generated dungeon: themed rooms, brood packs, spike traps and a Den Lord sealed behind a rune ward until its brood is dead. Its hoard is rare or better | 0.4 |
 | **Save backup** | Copy a save code from the menu and load it in another browser or device | 0.4 |
+| **Switching and co-op** | Press C to take control of an ally or your pet; whoever you leave runs on AI, the hero included. A second controller joins as Player 2 and plays an ally or the pet, with a shared camera, a P2 ring and their own HUD panel | 0.7 |
 | **Atmosphere** | Weather by biome (rain, storms with lightning, snow, sandstorms, fog) and a generated soundtrack per region, plus night and boss themes | 0.3 |
 
 Every stat, price and drop rate is listed in [docs/DATA-TABLES.md](docs/DATA-TABLES.md), which is generated from the game data.
@@ -157,6 +161,22 @@ journey
 | Menu / pause | Esc | | Menu |
 | Zoom | Mouse wheel, + / − | | |
 | All sound · music | N · B | | |
+| **Switch who you control** (hero → allies → pet) | C | R3 (right stick click) | Swap |
+
+### Local co-op (two players)
+
+Plug in a second controller and press **Start** on it. Player 2 plays one of your allies or your pet while you keep the hero (or switch to someone else). The camera frames you both and player 2 stays within reach of player 1.
+
+| Player 2 action | Controller |
+| --- | --- |
+| Move · aim | Left stick · right stick |
+| Attack (hold to keep going) | A or RT |
+| Signature skill · second skill (loyalty 3) | X · Y |
+| Roll | B |
+| Revive a downed companion | LB |
+| Healing Draught (shared) | LT |
+| Switch to another ally or the pet | RB |
+| Menu · leave | Start · Back |
 
 ## How the game fits together
 
@@ -222,7 +242,8 @@ Sigilward/
 │   ├── render.js           camera, row renderer, markers, night lighting, weather overlay
 │   ├── art.js              vector drawings and the sprite override layer
 │   ├── ui.js               HUD, minimap, panels, world map, Journal, dialogue with choices
-│   ├── input.js            keyboard, mouse, touch stick, gamepad
+│   ├── input.js            keyboard, mouse, touch stick, gamepads (player 1 and player 2)
+│   ├── pilot.js            who drives which party member: switching, local co-op, hero AI, shared camera
 │   ├── audio.js            synth SFX, rain and wind beds, generated music
 │   └── util.js             RNG, noise, maths, colour helpers
 ├── assets/sprites/         manifest.json + SPRITES.md (sprite swap guide)
@@ -233,12 +254,13 @@ Sigilward/
 
 | File | Lines | Owns |
 | --- | ---: | --- |
-| `src/game.js` | 2,100 | Rules, AI, party and loyalty, bosses, dungeons, quests, bounties, crafting, weather, saves |
-| `src/art.js` | 896 | Every vector drawing, sprite overrides |
-| `src/ui.js` | 520 | HUD, panels, map, Journal, dialogue choices, save backup |
+| `src/game.js` | 2,116 | Rules, AI, party and loyalty, bosses, dungeons, quests, bounties, crafting, weather, saves |
+| `src/art.js` | 904 | Every vector drawing, sprite overrides |
+| `src/ui.js` | 549 | HUD, panels, map, Journal, dialogue choices, save backup |
 | `src/render.js` | 348 | 2.5D drawing, night, weather |
 | `src/world.js` | 438 | Overworld and dungeon generation, collision |
 | `src/data.js` | 313 | All tunables |
+| `src/pilot.js` | 212 | Switching, local co-op, hero AI, shared camera |
 | `src/story.js` | 356 | All story text: villagers, side and ally quests, banter |
 | `src/audio.js` | 139 | Sound and music |
 | `src/input.js` | 102 | All input devices |
@@ -281,7 +303,7 @@ The full spec, the key list and tips for AI-generated sheets are in [assets/spri
 
 ## Roadmap
 
-0.6 "Kinship" (ally loyalty, gear, stances, quests; new pets; mount upgrades) has shipped. Next is **0.7 "First Light"**, the sprite pass, which is waiting on an art-direction decision and starts with a vertical slice. After that: 0.8 Under Stone (dungeons II), 0.9 Steady Hands (settings, accessibility, offline, CI), then 1.0. [ROADMAP.md](ROADMAP.md) has the plan, the 1.0 release criteria, ideas past 1.0, budgets and risks.
+0.7 "Together" (character switching and two-player local co-op) has shipped, and the art direction is decided: no paid art, and a vertical slice comparing AI-assisted sprites with the polished vector style. Next is **0.8 "First Light"**, starting with that slice. After that: 0.9 Under Stone (dungeons II), 0.10 Steady Hands (settings, accessibility, offline, CI), then 1.0. Online co-op is on the horizon after 1.0. [ROADMAP.md](ROADMAP.md) has the plan, the 1.0 release criteria, ideas past 1.0, budgets and risks.
 
 ## Contributing
 

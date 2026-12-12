@@ -14,6 +14,7 @@ const KEYMAP = {
   map: ['KeyM', 'T_map', 'Pad8'], bag: ['KeyI', 'Tab', 'T_bag', 'Pad9'], party: ['KeyP', 'T_party'], talents: ['KeyT', 'T_talents'], journal: ['KeyO', 'T_journal'],
   pause: ['Escape', 'T_pause'], help: ['KeyH'], mute: ['KeyN'], music: ['KeyB'],
   zoomIn: ['Equal', 'NumpadAdd'], zoomOut: ['Minus', 'NumpadSubtract'],
+  swap: ['KeyC', 'Pad11', 'T_swap'],
 };
 const held = new Set();
 const edge = new Set();
@@ -39,6 +40,24 @@ export const Input = {
   },
   aimStick() { return Math.hypot(pad.ax, pad.ay) > 0.4 ? Math.atan2(pad.ay, pad.ax) : null; },
   usingTouch: false,
+  p1pad: null, // the controller player 1 has used (set on first use)
+  p2pad: null, // the controller player 2 owns, or null
+  quietPad: null, // a controller that just left player 2, ignored until released
+  onJoin: null, // called with a pad index when an unused controller presses Start
+};
+
+// ---- Player 2: one controller of their own (v0.7 local co-op) ----
+// Standard mapping: A attack, B roll, X skill, Y second skill, LB use/revive, RB switch, LT draught, Back leave, Start menu.
+const P2MAP = { attack: [0, 7], roll: [1], bolt: [2], whirl: [3], interact: [4], swap: [5], potion: [6], leave: [8], pause: [9] };
+const p2 = { held: new Set(), edge: new Set(), x: 0, y: 0, ax: 0, ay: 0 };
+export const P2Input = {
+  down(a) { return (P2MAP[a] || []).some((b) => p2.held.has(b)); },
+  pressed(a) { return (P2MAP[a] || []).some((b) => p2.edge.has(b)); },
+  move() { const m = Math.hypot(p2.x, p2.y); if (m < 0.18) return { x: 0, y: 0, mag: 0 }; const k = Math.min(1, m) / m; return { x: p2.x * k, y: p2.y * k, mag: Math.min(1, m) }; },
+  aimStick() { return Math.hypot(p2.ax, p2.ay) > 0.4 ? Math.atan2(p2.ay, p2.ax) : null; },
+  endFrame() { p2.edge.clear(); },
+  reset() { p2.held.clear(); p2.edge.clear(); p2.x = p2.y = p2.ax = p2.ay = 0; },
+  usingTouch: false, isP2: true,
 };
 
 export function initInput(canvas) {
@@ -87,13 +106,33 @@ export function initTouch(root) {
   }
 }
 
+const prevByPad = {};
 export function pollPad() {
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  const gp = pads && [...pads].find((p) => p);
-  if (!gp) { pad = { x: 0, y: 0, ax: 0, ay: 0 }; return; }
+  const pads = navigator.getGamepads ? [...navigator.getGamepads()] : [];
   const dz = (v) => (Math.abs(v) < 0.2 ? 0 : v);
-  pad = { x: dz(gp.axes[0] || 0), y: dz(gp.axes[1] || 0), ax: dz(gp.axes[2] || 0), ay: dz(gp.axes[3] || 0) };
-  gp.buttons.forEach((b, i) => {
+  if (Input.p2pad != null && !pads[Input.p2pad]) { Input.p2pad = null; P2Input.reset(); if (Input.onLeave) Input.onLeave('disconnected'); }
+  let p1 = null;
+  for (const gp of pads) {
+    if (!gp) continue;
+    const i = gp.index, prev = (prevByPad[i] = prevByPad[i] || []);
+    const on = gp.buttons.map((b) => b.pressed || b.value > 0.5);
+    if (i === Input.p2pad) { // player 2's controller feeds only P2Input
+      on.forEach((v, b) => { if (v && !prev[b]) { p2.edge.add(b); p2.held.add(b); } if (!v) p2.held.delete(b); });
+      p2.x = dz(gp.axes[0] || 0); p2.y = dz(gp.axes[1] || 0); p2.ax = dz(gp.axes[2] || 0); p2.ay = dz(gp.axes[3] || 0);
+      prevByPad[i] = on; continue;
+    }
+    // a controller that just left player 2 is ignored until all its buttons are up
+    if (i === Input.quietPad) { if (on.some(Boolean)) { prevByPad[i] = on; continue; } Input.quietPad = null; }
+    // an unused controller pressing Start asks to join as player 2
+    if (on[9] && !prev[9] && i !== Input.p1pad && Input.p2pad == null && Input.onJoin && Input.onJoin(i)) { prevByPad[i] = on; continue; }
+    const active = on.some(Boolean) || gp.axes.some((v) => Math.abs(v) > 0.3);
+    if (active && Input.p1pad == null) Input.p1pad = i;
+    if (i === Input.p1pad || (!p1 && active)) p1 = gp;
+    prevByPad[i] = on;
+  }
+  if (!p1) { pad = { x: 0, y: 0, ax: 0, ay: 0 }; for (let b = 0; b < padPrev.length; b++) if (padPrev[b]) { up('Pad' + b); padPrev[b] = false; } return; }
+  pad = { x: dz(p1.axes[0] || 0), y: dz(p1.axes[1] || 0), ax: dz(p1.axes[2] || 0), ay: dz(p1.axes[3] || 0) };
+  p1.buttons.forEach((b, i) => {
     const on = b.pressed || b.value > 0.5;
     if (on && !padPrev[i]) down('Pad' + i);
     if (!on && padPrev[i]) up('Pad' + i);

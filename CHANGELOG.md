@@ -27,9 +27,37 @@ timeline
                  : Warden echoes, Hollowmaw post-game, Journal
     0.6.0 Kinship : Ally loyalty, gear, stances, second skills
                   : Ally quests, 3 new pets, mount upgrades, banter
+    0.7.0 Together : Switch characters, 2-player local co-op
+                   : Art direction decided
 ```
 
 ## [Unreleased]
+
+## [0.7.0] — 2026-12-11 · Together
+
+### Added
+- **Switch who you control.** Press **C** (R3 on a controller, **Swap** on touch) to cycle through the hero, each active ally and your pet. Whoever you leave runs on AI. That now includes the hero, who follows whoever you're playing and fights. If the body you're driving goes down, control returns to the hero.
+- **Two-player local co-op.** Press **Start** on a second controller to join as Player 2 and play an ally or the pet: A attack, X skill, Y second skill, B roll, LB revive, LT draught, RB switch, Back leave. The camera frames both players and zooms out to 0.62×; player 2 stays within 560 units of player 1.
+- **Player-driven skills** fire when pressed if there's a sensible target, without the AI's conditions (Shield Wall no longer waits for three foes).
+- **Who's who**: an engine-drawn ground ring and P1/P2 tag on driven characters; P1/P2 tags on party frames; a "You · AI" frame while you play someone else; a Player 2 panel with health and skill cooldowns.
+- The ability bar and touch buttons **relabel** for whoever you control (Strike, Shield Wall, Intercept…).
+- Interacting while playing an ally works from their position (talk, shops, chests, dungeon entrances). Mounting stays with the hero.
+- A **Local co-op** section in the menu, and the controls in the README and help.
+- `src/pilot.js` (who drives which body), [ADR-0019](docs/adr/0019-any-player-drives-any-body.md).
+- **Art direction decided** ([ADR-0020](docs/adr/0020-art-direction-slice.md)): no paid art; the First Light slice compares AI-assisted sprites (on free CC0 tiles) with the polished vector style; co-op markers are drawn by the engine.
+
+### Changed
+- Milestones renumbered: First Light is 0.8 and now unblocked, Under Stone 0.9, Steady Hands 0.10. Online co-op is a planned horizon after 1.0.
+- Controllers are read individually: player 1 keeps the keyboard, mouse, touch and their controller; player 2's controller feeds only player 2.
+- On narrow touch screens, the menu buttons are smaller and fit in two rows; party frames and toasts sit below them without overlapping.
+- Healing Draughts heal whoever drinks them.
+
+### Fixed
+- The camera could get stuck on NaN when focusing a companion who hadn't moved yet (caught in testing, never released); it now falls back to the hero if that ever happens.
+
+### Compatibility
+- No save changes: control isn't saved, and loading always gives player 1 the hero. Saves from 0.5.0, 0.4.0 and 0.3.1 load (tested).
+- No world-generation changes: the fingerprint is identical.
 
 ## [0.6.0] — 2026-12-11 · Kinship
 
@@ -246,6 +274,7 @@ timeline
 - Sprite override layer with `assets/sprites/manifest.json` and a written spec.
 
 [Unreleased]: https://github.com/CptNope/Sigilward/compare/main...HEAD
+[0.7.0]: https://github.com/CptNope/Sigilward/pull/6
 [0.6.0]: https://github.com/CptNope/Sigilward/pull/5
 [0.5.0]: https://github.com/CptNope/Sigilward/pull/4
 [0.4.0]: https://github.com/CptNope/Sigilward/pull/3

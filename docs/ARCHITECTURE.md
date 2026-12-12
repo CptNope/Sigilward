@@ -25,9 +25,12 @@ flowchart TB
     audio[audio.js]
   end
   input[input.js]
+  pilot[pilot.js]
 
   main --> input & game & render & ui & audio & art
-  game --> world & data & story & util & audio & ui & render
+  game --> world & data & story & util & audio & ui & render & pilot
+  pilot --> game & input & ui & data
+  ui --> pilot
   ui --> story
   game --> art
   render --> art & data & game
@@ -51,10 +54,11 @@ flowchart TB
 | `render.js` | Projection, row renderer, markers, night, weather | `art`, `data`, `game` | `render`, `screenToWorld`, `isNight` |
 | `art.js` | Vector drawings and the sprite layer | `util`, `config` | `drawEntity`, `drawProp`, `loadSprites`… |
 | `ui.js` | HUD, panels, map, Journal, dialogue with choices, title | `game`, `data`, `art`, `audio` | `toast`, `openPanel`, `openDialog`, `banner`… |
-| `input.js` | Merges keyboard, mouse, touch and gamepad into actions | `state` | `Input`, `initInput`, `initTouch`, `pollPad` |
+| `input.js` | Merges keyboard, mouse, touch and player 1's gamepad into actions; reads player 2's controller separately | `state` | `Input`, `P2Input`, `initInput`, `initTouch`, `pollPad` |
+| `pilot.js` | Who drives which body: switching, local co-op, hero AI, shared camera ([ADR-0019](adr/0019-any-player-drives-any-body.md)) | `game`, `input`, `ui`, `data` | `tick`, `drive`, `heroAI`, `cycleP1`, `camFocus`, `camZoom`, `skillInfo`… |
 | `audio.js` | SFX, weather beds, generated music | — | `sfx`, `setMood`, `setRain`, `thunder`… |
 
-Cross-module cycles (`game` ↔ `ui`, `game` ↔ `render`) are safe because nothing calls across them while modules are loading.
+Cross-module cycles (`game` ↔ `ui`, `game` ↔ `render`, `game` ↔ `pilot`) are safe because nothing calls across them while modules are loading.
 
 ## Game modes and panels
 
@@ -272,6 +276,17 @@ Hooks: `kill()` calls `sideKill()`, `completeBounty()` and `bossDefeated()` call
 ## Companion progression (0.6)
 
 Loyalty, ally gear, stances and mount upgrades live on `G.party` and are saved with it. Entities only hold values derived from them: `scaleComp()` recomputes an ally whenever they spawn or anything changes (`rescaleAlly`), and every mount speed or health read goes through `mountSpd()` and `mountMaxHp()` ([ADR-0018](adr/0018-companion-progression-on-the-party.md)). `partyTick()` runs each frame from `update()`: it adds travel loyalty, plays queued speech bubbles (`G.sayQ`), and starts banter.
+
+## Who drives what (0.7)
+
+`Pilot.tick()` runs first in `update()`. It resolves `G.ctrlKey` (player 1) and `G.p2.key` (player 2) to bodies, marks them with `.pilot = 1 | 2`, applies fallbacks, and sets the `pilotMark` that draws the ring and tag. Then:
+
+| Body | Driven by a player | Not driven |
+| --- | --- | --- |
+| Hero | `updatePlayer()` with `Input` (unchanged) | `heroAI()`: follows player 1's body, fights with `fight()`, drinks a draught under 30% |
+| Ally or pet | `Pilot.drive()` with `Input` or `P2Input`: move, roll, strike, forced skills, revive, passives | `updateCompanion()` AI |
+
+The camera follows `camFocus()`: player 1's body, or the midpoint of both players with `camZoom()` fitting them on screen. `findInteract()` measures from player 1's body; the hero still owns gold, items, quests and the mount.
 
 ## Persistence
 

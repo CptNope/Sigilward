@@ -74,7 +74,7 @@ flowchart LR
 2. Add a humanoid style to `HUM` in `art.js` and a horse colour to `ALLY_HORSE`.
 3. Add the skill's trigger and effect as a branch in `companionSkill()` in `game.js`.
 4. Since 0.6: a loyalty-3 skill in `ALLY_SKILLS2` with a branch in `companionSkill2()`; talk lines in `ALLY_TALK` and a personal quest with giver `ally:<key>` in `story.js`; and a few `BANTER` entries with the other allies.
-5. The Inn and Party panels pick the ally up automatically.
+5. The Inn and Party panels pick the ally up automatically, and switching and co-op can drive them with no extra code (a player pressing their skill calls `companionSkill(c, 0, true)`: make sure the branch works with `force`).
 
 ### Add a pet
 

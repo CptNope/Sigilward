@@ -3,6 +3,7 @@ import { G } from './state.js';
 import { TILE, WW, WH } from './config.js';
 import { B, BIOME, MOUNTS, ALLIES, BEASTS, QUESTS, RAR, itemStats, TALENTS, CAP_COST, ALLY_SKILLS, PET_SKILLS, BOND_XP, bondLevel, MATS, ELIXIRS, RECIPES, REFORGE_MAX, BOUNTY_MAX, WEATHER, ALLY_SKILLS2, STANCES, MOUNT_UPGRADES } from './data.js';
 import { ECHOES } from './story.js';
+import * as Pilot from './pilot.js';
 import { esc, fmtTime, shade } from './util.js';
 import * as Game from './game.js';
 import { isNight } from './render.js';
@@ -72,22 +73,47 @@ export function updateHUD(dt) {
   // ability slots
   const slot = (k) => $(`[data-slot="${k}"]`);
   const cd = (k, v) => slot(k).style.setProperty('--cd', Math.max(0, Math.min(1, v)));
-  cd('attack', p.cd / 0.6); cd('bolt', p.boltCd / 0.45); cd('whirl', p.whirlCd / 4); cd('potion', p.potCd);
-  slot('bolt').classList.toggle('dim', p.mp < 10); slot('whirl').classList.toggle('dim', p.mp < 20);
+  const nm = (k, v) => { const el = slot(k).querySelector('.nm'); if (el.textContent !== v) el.textContent = v; };
+  const pi = Pilot.skillInfo(G.ctrl); // driving someone else: their moves on the bar
+  document.body.classList.toggle('piloting', !!pi);
+  if (pi) {
+    const c = G.ctrl; nm('attack', pi.attack); nm('bolt', pi.s1 || '—'); nm('whirl', pi.s2 || '—');
+    cd('attack', (c.cd || 0) / (c.cdBase || 1)); cd('bolt', pi.s1cd / pi.s1max); cd('whirl', pi.s2cd / pi.s2max);
+    slot('bolt').classList.toggle('dim', pi.s1lock); slot('whirl').classList.toggle('dim', pi.s2lock);
+  } else {
+    nm('attack', 'Slash'); nm('bolt', 'Firebolt'); nm('whirl', 'Whirlwind');
+    cd('attack', p.cd / 0.6); cd('bolt', p.boltCd / 0.45); cd('whirl', p.whirlCd / 4);
+    slot('bolt').classList.toggle('dim', p.mp < 10); slot('whirl').classList.toggle('dim', p.mp < 20);
+  }
+  cd('potion', p.potCd);
+  if (document.body.classList.contains('touch')) { // touch buttons follow whoever you drive
+    const tl = (c, v) => { const el = $(`#touch .t-${c}`); if (el && el.textContent !== v) el.textContent = v; };
+    tl('attack', pi ? pi.attack : 'Slash'); tl('bolt', pi ? (pi.s1 || '—').split(' ')[0] : 'Bolt'); tl('whirl', pi ? (pi.s2 || '—').split(' ')[0] : 'Whirl');
+  }
   slot('potion').querySelector('.cnt').textContent = p.potions;
   slot('roll').querySelector('.nm').textContent = p.riding ? 'Gallop' : 'Roll';
   slot('mount').querySelector('.nm').textContent = p.riding ? 'Dismount' : G.party.activeMount ? (G.mountEnt ? 'Mount' : 'Whistle') : 'Mount';
-  slot('mount').classList.toggle('dim', !G.party.activeMount || G.party.mountCd > 0);
+  slot('mount').classList.toggle('dim', !G.party.activeMount || G.party.mountCd > 0 || !!pi);
   slot('cmd').querySelector('.nm').textContent = { follow: 'Follow', engage: 'Engage', hold: 'Hold' }[G.cmd];
   // party frames
   const comps = Game.companions();
-  let html = comps.map((c) => `<div class="pm ${c.downed ? 'down' : ''}"><div class="pn"><b>${esc(c.name)}</b><span>${esc(c.cls || '')}</span></div><div class="pbar"><i style="width:${Math.max(0, (c.hp / c.maxHp) * 100)}%"></i></div>${c.downed ? `<small>Down, ${Math.ceil(c.downT)}s</small>` : ''}</div>`).join('');
+  const tag = (e) => (e.pilotMark ? `<i class="ptag ${e.pilotMark.toLowerCase()}">${e.pilotMark}</i>` : '');
+  let html = (pi ? `<div class="pm hero"><div class="pn"><b>${tag(p)}You</b><span>AI · press C</span></div><div class="pbar"><i style="width:${Math.max(0, (p.hp / p.maxHp) * 100)}%"></i></div></div>` : '')
+    + comps.map((c) => `<div class="pm ${c.downed ? 'down' : ''} ${c.pilotMark ? 'driven' : ''}"><div class="pn"><b>${tag(c)}${esc(c.name)}</b><span>${esc(c.cls || '')}</span></div><div class="pbar"><i style="width:${Math.max(0, (c.hp / c.maxHp) * 100)}%"></i></div>${c.downed ? `<small>Down, ${Math.ceil(c.downT)}s</small>` : ''}</div>`).join('');
   const mk = G.party.activeMount;
   if (mk) {
     const st = G.scene === 'dungeon' ? 'Waiting outside' : p.riding ? 'Riding' : G.party.mountCd > 0 ? `Recovering ${Math.ceil(G.party.mountCd)}s` : G.mountEnt ? (G.mountEnt.called ? 'Coming' : 'Waiting nearby') : 'Whistle with R';
     html += `<div class="pm mount"><div class="pn"><b>${esc(MOUNTS[mk].name)}</b><span>${st}</span></div></div>`;
   }
   $('#party').innerHTML = html;
+  // player 2 panel
+  const p2el = $('#p2hud');
+  if (G.p2) {
+    const b2 = Pilot.bodyOf(G.p2.key), i2 = b2 ? Pilot.skillInfo(b2) : null;
+    p2el.hidden = false;
+    p2el.innerHTML = !b2 || !i2 ? '<b>Player 2</b><span>Bring an ally or a pet along. RB to pick.</span>'
+      : `<b>Player 2 · ${esc(b2.name)}</b><div class="pbar"><i style="width:${Math.max(0, (b2.hp / b2.maxHp) * 100)}%"></i></div>${b2.downed ? '<span>Down. Waiting for a revive, or RB to switch</span>' : `<div class="p2sk"><span class="${i2.s1cd > 0 || i2.s1lock ? 'cd' : ''}"><kbd>X</kbd>${esc(i2.s1 || '—')}${i2.s1cd > 0 ? ` ${Math.ceil(i2.s1cd)}s` : ''}</span>${i2.s2 ? `<span class="${i2.s2cd > 0 || i2.s2lock ? 'cd' : ''}"><kbd>Y</kbd>${esc(i2.s2)}${i2.s2lock ? ' (loyalty 3)' : i2.s2cd > 0 ? ` ${Math.ceil(i2.s2cd)}s` : ''}</span>` : ''}</div>`}`;
+  } else p2el.hidden = true;
   // boss bar
   const bb = $('#bossbar'), b = G.boss;
   if (b && b.engaged && !b.removed && !b.dead) {
@@ -298,8 +324,10 @@ function renderPanel() {
     case 'help': {
       title = 'Paused'; sub = 'How to play';
       body = `<div class="cols"><section><h3>Controls</h3><dl class="keys">
-      <dt>WASD / arrows</dt><dd>Move</dd><dt>Mouse</dt><dd>Aim</dd><dt>J / left click</dt><dd>Slash (three-hit combo)</dd><dt>K / right click</dt><dd>Firebolt, 10 mana</dd><dt>Q</dt><dd>Whirlwind, 20 mana</dd><dt>Space</dt><dd>Roll (on a mount: gallop and trample)</dd><dt>F</dt><dd>Healing Draught</dd><dt>R</dt><dd>Mount, dismount, or whistle your mount</dd><dt>E</dt><dd>Interact, revive, tame</dd><dt>1 2 3</dt><dd>Party: follow, engage, hold</dd><dt>I · P · T · O · M</dt><dd>Pack · Party · Skills · Journal · Map</dd><dt>Wheel / + −</dt><dd>Zoom</dd><dt>N · B</dt><dd>All sound · music on/off</dd><dt>Gamepad</dt><dd>Supported</dd></dl></section>
+      <dt>WASD / arrows</dt><dd>Move</dd><dt>Mouse</dt><dd>Aim</dd><dt>J / left click</dt><dd>Slash (three-hit combo)</dd><dt>K / right click</dt><dd>Firebolt, 10 mana</dd><dt>Q</dt><dd>Whirlwind, 20 mana</dd><dt>Space</dt><dd>Roll (on a mount: gallop and trample)</dd><dt>F</dt><dd>Healing Draught</dd><dt>R</dt><dd>Mount, dismount, or whistle your mount</dd><dt>E</dt><dd>Interact, revive, tame</dd><dt>1 2 3</dt><dd>Party: follow, engage, hold</dd><dt>C</dt><dd>Switch who you control: you, your allies, your pet</dd><dt>I · P · T · O · M</dt><dd>Pack · Party · Skills · Journal · Map</dd><dt>Wheel / + −</dt><dd>Zoom</dd><dt>N · B</dt><dd>All sound · music on/off</dd><dt>Gamepad</dt><dd>Supported</dd></dl></section>
       <section><h3>The journey</h3><p>Buy a horse at the stable, hire companions at the inn and tame a wild beast as a pet. They all fight beside you, and your companions ride with you whenever you are mounted.</p><p>Red flashes on the ground mean an attack is coming. Roll through it.</p><p>A Craghorn goat climbs the Skyspire Peaks. A Shellback swims the open sea. Both lead to rare chests.</p>
+      <h3>Local co-op</h3>${G.p2 ? `<p>Player 2 is playing as <b>${esc(Pilot.bodyOf(G.p2.key)?.name || 'no one yet')}</b> on controller ${G.p2.idx + 1}.</p><div class="row"><button data-a="p2leave">Remove Player 2</button></div>` : '<p class="muted">Plug in a second controller and press <b>Start</b> on it to join as Player 2. Player 2 plays one of your allies or your pet; you keep the hero.</p>'}
+      <p class="muted">Player 2: left stick move · right stick aim · A attack · X skill · Y second skill · B roll · LB revive · LT draught · RB switch · Back leave.</p>
       <h3>Backup</h3><p class="muted">Your journey lives in this browser. Copy a save code to keep it safe or move it to another device.</p>
       <div class="row"><button data-a="copysave">Copy save code</button><button data-a="loadsave">Load from code</button></div>
       <textarea id="savecode" rows="3" spellcheck="false" placeholder="Paste a save code here, then press Load from code"></textarea>
@@ -404,6 +432,7 @@ export function initPanels() {
       case 'brew': Game.brew(key); break;
       case 'reforge': Game.reforge(key); break;
       case 'echo': Game.replayEcho(key); return;
+      case 'p2leave': Pilot.leave(); break;
       case 'allypick': allyPick = key ? { key, slot: b.dataset.s } : null; break;
       case 'allygive': Game.giveAllyItem(key, +b.dataset.id); allyPick = null; break;
       case 'allytake': Game.takeAllyItem(key, b.dataset.s); break;
