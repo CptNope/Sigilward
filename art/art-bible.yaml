@@ -1,0 +1,89 @@
+# Sigilward art bible (v0.11). Read by the comfyui-sprites skill's sheets.py, which repaints the pose
+# guides in art/guides/<key>/ (made by tools/pose-guides.mjs) into finished sprite sheets.
+# Don't change the style lines in the middle of a set: bump `version` and repaint the set instead.
+game: Sigilward
+version: 1
+
+# --- style -------------------------------------------------------------------------------------------
+style: >-
+  16-bit SNES-era pixel art game sprite, top-down 3/4 view action RPG, clean chunky pixels,
+  limited palette, dark 1-pixel outline, soft light from the top-left, flat cel shading,
+  no anti-aliasing blur, no text, no UI, no shadow on the ground
+background: "#FF00FF"       # flat key colour; none of the game's art uses magenta
+palette: art/palette.png    # 107 colours: every colour the vector cast uses, with a shadow and a light step each
+max_colours_per_sheet: 24   # each sheet keeps its 24 most-used palette colours (SNES-style per-sprite palettes)
+outline: "#150f0b"          # 1 px outline added after the shrink (the polished style's outline colour)
+
+# --- models (8 GB laptop GPU) ------------------------------------------------------------------------
+# klein: FLUX.2 [klein] 4B fp8, 4 steps, about 25–40 s a frame on an 8 GB RTX 3070 Ti laptop.
+# qwen:  Qwen-Image-Edit-2511 int8 with the 4-step Lightning LoRA, about 20 s a frame; follows pose
+#        sketches more literally. Both are Apache 2.0. Try both on the hero's idle and walk first.
+edit_model: klein
+steps: 4
+megapixels: 1.0             # guides are 1024 × 1024; the turnaround is 2048 × 512
+chain: true                 # also show the previous frame of the same strip (steadier colours, slower)
+ref_candidates: 4           # hero images to choose from per character
+
+# --- words the prompts use ---------------------------------------------------------------------------
+dirs:
+  down: facing the camera, seen from the front and slightly above
+  left: facing left, seen from the side and slightly above
+  right: facing right, seen from the side and slightly above
+  up: facing away from the camera, seen from behind and slightly above
+anims:
+  idle: standing at rest, relaxed
+  walk: walking, mid-stride
+  attack: attacking with its weapon
+  hurt: flinching back from a hit
+  roll: tumbling in a quick dodge roll, body tucked
+  ride: sitting astride a mount (the mount itself is not drawn)
+  down: knocked out, lying on the ground
+
+# --- who is who (keys from assets/sprites/SPRITES.md) ------------------------------------------------
+# One line each: what the character looks like. Colours should match the vector art (the guides show
+# them); a key with no line here is described as "the character in image 2, in exactly its colours".
+characters:
+  hero: a young adventurer with short brown hair and light skin, blue tunic with a gold stripe down the front, brown belt, dark grey trousers, brown boots, a red cape, a short steel sword
+  knight: Bran the knight, steel helmet with a red plume, grey plate armour over a pale tabard, dark boots, a blue round shield, a longsword
+  ranger: Isla the ranger, green hood and cloak, green leather tunic with tan trim, brown trousers, a wooden longbow
+  cleric: Mira the cleric, white hood and long white robe with gold trim, a wooden staff topped with a glowing yellow orb
+  rogue: Thorne the rogue, dark purple hood, black mask over the lower face, dark leather tunic with a plum sash, two daggers
+  bandit: a burly bandit, dark hair with a red headband, rust-red tunic, brown trousers, a hand axe
+  banditArcher: a bandit archer, brown hood, brown leather tunic, a short bow
+  skeleton: a restless skeleton warrior, yellowed bones, glowing red eyes, a rusty sword
+  elder: Elder Maren, an old woman with white hair, long purple robe with a gold belt, a staff topped with a pale blue orb
+  villager0: a village woman, light skin, brown hair, rust-coloured dress with a cream apron
+  villager1: a village man, dark hair, blue shirt, dark trousers
+  villager2: a village woman, blonde hair, olive-green dress with a cream apron
+  villager3: an old village man, white hair, brown skin, magenta shirt
+  wolf: a grey wolf, grey fur with a darker back and pale belly, pointed ears, bushy tail, seen from the side
+  boar: a wild boar, brown bristly fur, a ridge of dark bristles, white tusks, curly tail, seen from the side
+  owl: a brown owl with big round yellow eyes and tufted ears, wings spread, seen from the front
+  lynx: a sand lynx, tawny spotted fur, tufted ears, short tail, seen from the side
+  toad: a big olive-green mire toad with a long tongue, seen from the side
+  ram: a crag ram, grey-brown wool, big curled cream horns, seen from the side
+  crab: a large orange-red tidecrab with big claws, seen from the side
+  slime: a round green meadow slime, glossy, with two dark eyes
+  scorpion: a sandy-yellow desert scorpion, curled stinger, seen from the side
+  lurker: a bog lurker, a hunched swamp creature of mud and reeds with glowing eyes
+  imp: a small frost imp, pale blue skin, ice-crystal horns, bat wings
+  golem: a crag golem, a hulking figure of grey stone blocks with glowing orange cracks
+  horse: a chestnut horse with a dark brown mane and tail, seen from the side, no rider
+  goat: a craghorn goat, cream fur, grey-brown horns and beard, seen from the side, no rider
+  turtle: a shellback, a big green sea turtle with a brown shell, seen from the side, no rider
+  gryphon: a gryphon, tawny lion body, white eagle head and wings, seen from the side, no rider
+  treant: the Warden of Roots, a huge treant of gnarled bark and leaves with glowing yellow-green eyes
+  wyrm: the Warden of Sands, a giant sand wyrm bursting from the ground, segmented golden hide
+  matriarch: the Warden of Frost, a tall ice matriarch floating in flowing frost-blue robes, crystal crown
+  hydra: the Warden of the Mire, a swamp hydra with several green serpent heads
+  titan: the Warden of Storms, a towering storm titan of blue-grey stone crackling with white lightning
+  hollowmaw: Hollowmaw, the Hunger Beneath, a hovering shadow creature with a huge violet maw and many eyes
+
+# --- player recolouring (the Wardrobe) ---------------------------------------------------------------
+# Colours of the hero's sheet that the Wardrobe may tint, by part. The build finds every palette colour in
+# the sheet near each base colour and lists them in the manifest entry as "swap".
+swap:
+  hero:
+    tunic: "#2f6fb0"
+    cape: "#b8343a"
+    hair: "#5a3a22"

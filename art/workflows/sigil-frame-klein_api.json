@@ -1,0 +1,271 @@
+{
+ "unet": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "flux-2-klein-4b-fp8.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "clip": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "qwen_3_4b.safetensors",
+   "type": "flux2",
+   "device": "default"
+  }
+ },
+ "vae": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "flux2-vae.safetensors"
+  }
+ },
+ "pos": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "clip": [
+    "clip",
+    0
+   ],
+   "text": "Image 1 is the character sheet of a young adventurer with short brown hair and light skin, blue tunic with a gold stripe down the front, brown belt, dark grey trousers, brown boots, a red cape, a short steel sword: four views of the same character. Image 2 is a rough sketch of one animation frame. Draw this exact character from image 1, with the same design, face, clothes, colours and proportions, in exactly the pose, direction, size and position of the sketch in image 2: facing left, seen from the side and slightly above, walking, mid-stride. Only one character, nothing else in the picture, on a plain flat magenta #FF00FF background, no labels. Style: 16-bit SNES-era pixel art game sprite, top-down 3/4 view action RPG, clean chunky pixels, limited palette, dark 1-pixel outline, soft light from the top-left, flat cel shading, no anti-aliasing blur, no text, no UI, no shadow on the ground"
+  },
+  "_meta": {
+   "title": "SPRITE_PROMPT"
+  }
+ },
+ "neg": {
+  "class_type": "ConditioningZeroOut",
+  "inputs": {
+   "conditioning": [
+    "pos",
+    0
+   ]
+  }
+ },
+ "load0": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "walk_left_1__ref0_hero_turnaround.png"
+  },
+  "_meta": {
+   "title": "SPRITE_REF (hero image)"
+  }
+ },
+ "scale0": {
+  "class_type": "ImageScaleToTotalPixels",
+  "inputs": {
+   "image": [
+    "load0",
+    0
+   ],
+   "upscale_method": "nearest-exact",
+   "megapixels": 1.0,
+   "resolution_steps": 1
+  }
+ },
+ "enc0": {
+  "class_type": "VAEEncode",
+  "inputs": {
+   "pixels": [
+    "scale0",
+    0
+   ],
+   "vae": [
+    "vae",
+    0
+   ]
+  }
+ },
+ "rp0": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "pos",
+    0
+   ],
+   "latent": [
+    "enc0",
+    0
+   ]
+  }
+ },
+ "rn0": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "neg",
+    0
+   ],
+   "latent": [
+    "enc0",
+    0
+   ]
+  }
+ },
+ "load1": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "walk_left_1__ref1_hi_walk_left_1.png"
+  },
+  "_meta": {
+   "title": "SPRITE_GUIDE (pose guide)"
+  }
+ },
+ "scale1": {
+  "class_type": "ImageScaleToTotalPixels",
+  "inputs": {
+   "image": [
+    "load1",
+    0
+   ],
+   "upscale_method": "nearest-exact",
+   "megapixels": 1.0,
+   "resolution_steps": 1
+  }
+ },
+ "enc1": {
+  "class_type": "VAEEncode",
+  "inputs": {
+   "pixels": [
+    "scale1",
+    0
+   ],
+   "vae": [
+    "vae",
+    0
+   ]
+  }
+ },
+ "rp1": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "rp0",
+    0
+   ],
+   "latent": [
+    "enc1",
+    0
+   ]
+  }
+ },
+ "rn1": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "rn0",
+    0
+   ],
+   "latent": [
+    "enc1",
+    0
+   ]
+  }
+ },
+ "latent": {
+  "class_type": "EmptyFlux2LatentImage",
+  "inputs": {
+   "width": 1024,
+   "height": 1024,
+   "batch_size": 1
+  },
+  "_meta": {
+   "title": "SPRITE_LATENT"
+  }
+ },
+ "sched": {
+  "class_type": "Flux2Scheduler",
+  "inputs": {
+   "steps": 4,
+   "width": 1024,
+   "height": 1024
+  }
+ },
+ "noise": {
+  "class_type": "RandomNoise",
+  "inputs": {
+   "noise_seed": 7381
+  },
+  "_meta": {
+   "title": "SPRITE_SEED"
+  }
+ },
+ "sampler": {
+  "class_type": "KSamplerSelect",
+  "inputs": {
+   "sampler_name": "euler"
+  }
+ },
+ "guider": {
+  "class_type": "CFGGuider",
+  "inputs": {
+   "model": [
+    "unet",
+    0
+   ],
+   "positive": [
+    "rp1",
+    0
+   ],
+   "negative": [
+    "rn1",
+    0
+   ],
+   "cfg": 1.0
+  }
+ },
+ "sample": {
+  "class_type": "SamplerCustomAdvanced",
+  "inputs": {
+   "noise": [
+    "noise",
+    0
+   ],
+   "guider": [
+    "guider",
+    0
+   ],
+   "sampler": [
+    "sampler",
+    0
+   ],
+   "sigmas": [
+    "sched",
+    0
+   ],
+   "latent_image": [
+    "latent",
+    0
+   ]
+  },
+  "_meta": {
+   "title": "SPRITE_SEED"
+  }
+ },
+ "decode": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "sample",
+    0
+   ],
+   "vae": [
+    "vae",
+    0
+   ]
+  }
+ },
+ "save": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "decode",
+    0
+   ],
+   "filename_prefix": "sigilward-edit/hero/walk_left_1"
+  },
+  "_meta": {
+   "title": "SPRITE_SAVE"
+  }
+ }
+}

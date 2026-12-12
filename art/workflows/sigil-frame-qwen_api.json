@@ -1,0 +1,230 @@
+{
+ "clip": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+   "type": "qwen_image",
+   "device": "default"
+  }
+ },
+ "vae": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "qwen_image_vae.safetensors"
+  }
+ },
+ "unet": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "qwen_image_edit_2511_int8_convrot.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "shift": {
+  "class_type": "ModelSamplingAuraFlow",
+  "inputs": {
+   "model": [
+    "unet",
+    0
+   ],
+   "shift": 3.1
+  }
+ },
+ "cfgnorm": {
+  "class_type": "CFGNorm",
+  "inputs": {
+   "model": [
+    "shift",
+    0
+   ],
+   "strength": 1.0
+  }
+ },
+ "fast": {
+  "class_type": "LoraLoaderModelOnly",
+  "inputs": {
+   "model": [
+    "cfgnorm",
+    0
+   ],
+   "lora_name": "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
+   "strength_model": 1.0
+  }
+ },
+ "load0": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "walk_left_1__ref0_hero_turnaround.png"
+  },
+  "_meta": {
+   "title": "SPRITE_REF (hero image)"
+  }
+ },
+ "scale0": {
+  "class_type": "ImageScaleToTotalPixels",
+  "inputs": {
+   "image": [
+    "load0",
+    0
+   ],
+   "upscale_method": "nearest-exact",
+   "megapixels": 1.0,
+   "resolution_steps": 1
+  }
+ },
+ "load1": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "walk_left_1__ref1_hi_walk_left_1.png"
+  },
+  "_meta": {
+   "title": "SPRITE_GUIDE (pose guide)"
+  }
+ },
+ "scale1": {
+  "class_type": "ImageScaleToTotalPixels",
+  "inputs": {
+   "image": [
+    "load1",
+    0
+   ],
+   "upscale_method": "nearest-exact",
+   "megapixels": 1.0,
+   "resolution_steps": 1
+  }
+ },
+ "pos": {
+  "class_type": "TextEncodeQwenImageEditPlus",
+  "inputs": {
+   "clip": [
+    "clip",
+    0
+   ],
+   "vae": [
+    "vae",
+    0
+   ],
+   "prompt": "Picture 1 is the character sheet of a young adventurer with short brown hair and light skin, blue tunic with a gold stripe down the front, brown belt, dark grey trousers, brown boots, a red cape, a short steel sword: four views of the same character. Picture 2 is a rough sketch of one animation frame. Draw this exact character from Picture 1, with the same design, face, clothes, colours and proportions, in exactly the pose, direction, size and position of the sketch in Picture 2: facing left, seen from the side and slightly above, walking, mid-stride. Only one character, nothing else in the picture, on a plain flat magenta #FF00FF background, no labels. Style: 16-bit SNES-era pixel art game sprite, top-down 3/4 view action RPG, clean chunky pixels, limited palette, dark 1-pixel outline, soft light from the top-left, flat cel shading, no anti-aliasing blur, no text, no UI, no shadow on the ground",
+   "image1": [
+    "scale0",
+    0
+   ],
+   "image2": [
+    "scale1",
+    0
+   ]
+  },
+  "_meta": {
+   "title": "SPRITE_PROMPT"
+  }
+ },
+ "neg": {
+  "class_type": "TextEncodeQwenImageEditPlus",
+  "inputs": {
+   "clip": [
+    "clip",
+    0
+   ],
+   "vae": [
+    "vae",
+    0
+   ],
+   "prompt": "",
+   "image1": [
+    "scale0",
+    0
+   ],
+   "image2": [
+    "scale1",
+    0
+   ]
+  }
+ },
+ "posm": {
+  "class_type": "FluxKontextMultiReferenceLatentMethod",
+  "inputs": {
+   "conditioning": [
+    "pos",
+    0
+   ],
+   "reference_latents_method": "index_timestep_zero"
+  }
+ },
+ "negm": {
+  "class_type": "FluxKontextMultiReferenceLatentMethod",
+  "inputs": {
+   "conditioning": [
+    "neg",
+    0
+   ],
+   "reference_latents_method": "index_timestep_zero"
+  }
+ },
+ "latent": {
+  "class_type": "EmptySD3LatentImage",
+  "inputs": {
+   "width": 1024,
+   "height": 1024,
+   "batch_size": 1
+  },
+  "_meta": {
+   "title": "SPRITE_LATENT"
+  }
+ },
+ "sample": {
+  "class_type": "KSampler",
+  "inputs": {
+   "model": [
+    "fast",
+    0
+   ],
+   "positive": [
+    "posm",
+    0
+   ],
+   "negative": [
+    "negm",
+    0
+   ],
+   "latent_image": [
+    "latent",
+    0
+   ],
+   "seed": 7381,
+   "steps": 4,
+   "cfg": 1.0,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "denoise": 1.0
+  },
+  "_meta": {
+   "title": "SPRITE_SEED"
+  }
+ },
+ "decode": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "sample",
+    0
+   ],
+   "vae": [
+    "vae",
+    0
+   ]
+  }
+ },
+ "save": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "decode",
+    0
+   ],
+   "filename_prefix": "sigilward-qwen/hero/walk_left_1"
+  },
+  "_meta": {
+   "title": "SPRITE_SAVE"
+  }
+ }
+}

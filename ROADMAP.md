@@ -59,10 +59,11 @@ gantt
   0.8 First Light I (the slice)   :done, m8, 2026-12-11, 1d
   0.9 Under Stone (dungeons II)   :done, m9, 2026-12-12, 1d
   0.10 Steady Hands (polish, a11y):done, m10, 2026-12-12, 1d
+  0.11 Sigil Forge (art tools)    :done, m11a, 2026-12-12, 1d
   section Next
   B images + scorecard            :crit, d1, 2026-12-14, 7d
-  0.11 First Light II (full pass) :m11, after d1, 28d
-  0.12 Last Mile (saves, perf)    :m12, after m11, 10d
+  0.12 First Light II (full pass) :m11, after d1, 21d
+  0.13 Last Mile (saves, perf)    :m12, after m11, 10d
   section Release
   Human playtest and balance      :crit, pt, after m12, 14d
   1.0 Sigilward                   :milestone, r1, after pt, 0d
@@ -84,8 +85,9 @@ gantt
 | 0.8 | First Light I | Art | The slice: polished vector in-game, tools and prompts for the AI-assisted half | ✅ |
 | 0.9 | Under Stone | Dungeons II | Puzzles, depth, secrets | ✅ |
 | 0.10 | Steady Hands | Polish | Settings, accessibility, offline, CI | ✅ |
-| **0.11** | **First Light II** | **Art** | **The full sprite pass in the winning style** | ⏳ waits on the B images and the scorecard |
-| 0.12 | Last Mile | Polish | Save slots, performance on phones, the `game.js` split | Planned |
+| 0.11 | Sigil Forge | Art tools | Pose guides, the ComfyUI pipeline, a Sprite Workshop, the Wardrobe | ✅ |
+| **0.12** | **First Light II** | **Art** | **The full sprite pass in the winning style** | ⏳ the slice's B half now comes from the pipeline; then the scorecard |
+| 0.13 | Last Mile | Polish | Save slots, performance on phones, the `game.js` split | Planned |
 | 1.0 | Sigilward | Release | Content lock, human balance, release criteria met | Planned |
 
 ### What depends on what
@@ -94,7 +96,9 @@ gantt
 flowchart LR
   AD[Art direction ✅<br/>B vs D, no paid art] --> VS[Vertical slice<br/>D ✅ · B waiting on images]
   VS --> SL[Sheet linter ✅]
-  SL --> SP[Full sprite pass]
+  SL --> PG[Pose guides + ComfyUI ✅]
+  PG --> SP[Full sprite pass]
+  PG --> WK[Sprite Workshop ✅]
   SP --> AG[Ally gear visible<br/>on sprites]
   SP --> PT[Human playtest]
   ST[Settings panel ✅] --> KR[Key remapping ✅]
@@ -218,12 +222,21 @@ Pulled ahead of First Light II ([ADR-0023](docs/adr/0023-settings-offline-and-ci
 | Accessibility | ✅ Text size 85–150%, shake full/reduced/off, flashes off (no strobing), violet dashed danger markers, hold to attack, captions |
 | PWA and fonts | ✅ Manifest, icons, network-first service worker on Pages; self-hosted OFL fonts |
 | CI | ✅ `npm run check` and `npm run smoke` on every PR |
-| Performance | ⏭ 0.12: chunk caching and phone profiling |
-| Save slots | ⏭ 0.12 |
+| Performance | ⏭ 0.13: chunk caching and phone profiling |
+| Save slots | ⏭ 0.13 |
 
-### 0.11 First Light II: the full pass
+### 0.11 Sigil Forge: the art tools ✅
 
-Starts when the scorecard picks a winner and a new ADR records the sheet conventions.
+| Item | Shipped as |
+| --- | --- |
+| Pose guides | ✅ `src/guides.js` and `tools/pose-guides.mjs`: every frame of the cast from the vector art, 792 to paint |
+| ComfyUI pipeline | ✅ In the comfyui-sprites skill: `sheets.py` hero images, painting, build, queue job ([art/README.md](art/README.md)) |
+| Sprite Workshop | ✅ F9: live preview, tuning, touch-up, one-frame repaint, save to the repo |
+| Wardrobe | ✅ Hero colours and a painted sigil, in every art style, saved with the journey |
+
+### 0.12 First Light II: the full pass
+
+Starts when the scorecard picks a winner and a new ADR records the sheet conventions. If B wins, every character and creature comes from the 0.11 pipeline: pose guides, a chosen hero image each, then an unattended run (about 6½ hours for the cast on the 8 GB laptop).
 
 | Item | Detail | Done when |
 | --- | --- | --- |
@@ -234,7 +247,7 @@ Starts when the scorecard picks a winner and a new ADR records the sheet convent
 | Fallback | Polished vector for any key without a sprite | A missing file never breaks the game |
 | Budget | Sprite atlas under 4 MB; first load under 3 s on 4G; polished under 8 ms per frame on a laptop | Measured |
 
-### 0.12 Last Mile: before the playtest
+### 0.13 Last Mile: before the playtest
 
 | Item | Detail |
 | --- | --- |
@@ -309,10 +322,10 @@ mindmap
 | --- | --- | --- |
 | World generation | under 300 ms on a laptop | about 110 ms (median of 8 seeds, max 157) |
 | Frame time | under 8 ms laptop, under 16 ms budget phone | laptop fine; phone not yet measured |
-| JavaScript | under 500 KB unminified | 432 KB |
+| JavaScript | under 500 KB unminified | 463 KB at start; 501 KB with the Sprite Workshop, which loads only when opened |
 | Save size | under 64 KB | about 18 KB mid-game |
 | Frame time, polished (0.8) | under 8 ms laptop | 4.0 ms (headless, software rendering); 6.3 ms phone viewport |
-| Sprites (from 0.11) | under 4 MB total | none yet |
+| Sprites (from 0.12) | under 4 MB total | none yet |
 | Fonts | under 250 KB | 157 KB (6 Latin weights) |
 | First load on 4G | under 3 s | not measured |
 
@@ -349,7 +362,7 @@ quadrantChart
 | --- | --- | --- | --- | --- |
 | Seed links | Med | Low | 1.x | `?seed=42` in the URL starts that world |
 | Branching quest steps | Med | Med | When a quest needs it | `next` on choice options ([ADR-0016](docs/adr/0016-data-driven-side-quests.md)) |
-| Chunked ground rendering | Med | Med | 0.12 | 16×16-tile chunks in offscreen canvases; redraw on zoom |
+| Chunked ground rendering | Med | Med | 0.13 | 16×16-tile chunks in offscreen canvases; redraw on zoom |
 | Pet gear or collars | Low–Med | Low | After 1.0 | Same pattern as ally gear ([ADR-0018](docs/adr/0018-companion-progression-on-the-party.md)) |
 | More banter | Low | Low | Fill-in | Lines for three-way parties and for specific places (Warden lairs, dungeons) |
 | Per-boss music themes | Med | Low | Fill-in | New moods in `audio.js`; moved out of Under Stone |
@@ -368,13 +381,13 @@ quadrantChart
 | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- |
 | The slice doesn't settle the art | Low | High | D is built and is the fallback; B waits only on images |
-| Polished costs too much on phones | Medium | Medium | Classic stays one key away; caches already cut the cost from 5.8 to 4.0 ms; phone profiling in 0.12 |
+| Polished costs too much on phones | Medium | Medium | Classic stays one key away; caches already cut the cost from 5.8 to 4.0 ms; phone profiling in 0.13 |
 | Online co-op swallows the schedule | Medium | High | Kept after 1.0 and scoped to a spike first |
 | Content outgrows any art budget | High | Medium | Freeze the key list when 0.7 starts; new content after that reuses keys. 0.6 added 3 pet keys |
 | Balance never meets real players | Medium | High | Human playtest is a hard 1.0 gate, not a nice-to-have |
-| `game.js` keeps growing (2,272 lines) | High | Medium | Split quests, bosses and dungeons into modules in 0.12, guarded by CI (0.7 already moved control into `pilot.js`) |
+| `game.js` keeps growing (2,272 lines) | High | Medium | Split quests, bosses and dungeons into modules in 0.13, guarded by CI (0.7 already moved control into `pilot.js`) |
 | A world-generation change breaks saves | Low | High | The fingerprint check on every PR; ADR-0006 rules |
-| localStorage is cleared | Medium | Medium | Save codes now; save slots and a backup reminder in 0.12 |
+| localStorage is cleared | Medium | Medium | Save codes now; save slots and a backup reminder in 0.13 |
 | Licences for packs or tools block an open repo | Medium | Medium | Read licences before buying; keep paid assets out of the public repo if needed |
 
 ## Known issues

@@ -1,0 +1,317 @@
+{
+ "key": "wolf",
+ "role": "pet",
+ "ppu": 1.25,
+ "frameW": 80,
+ "frameH": 48,
+ "anchorX": 40,
+ "anchorY": 44,
+ "dirs": 1,
+ "mirrorRight": false,
+ "anims": {
+  "idle": {
+   "row": 0,
+   "frames": 4,
+   "fps": 6
+  },
+  "walk": {
+   "row": 1,
+   "frames": 6,
+   "fps": 10
+  },
+  "attack": {
+   "row": 2,
+   "frames": 4,
+   "fps": 14,
+   "loop": false
+  },
+  "hurt": {
+   "row": 3,
+   "frames": 2,
+   "fps": 10,
+   "loop": false
+  },
+  "down": {
+   "row": 4,
+   "frames": 1,
+   "fps": 1,
+   "loop": false
+  }
+ },
+ "hi": 1024,
+ "K": 12.8,
+ "hiOffset": [
+  0,
+  204.8
+ ],
+ "turnaround": "turnaround.png",
+ "views": [
+  "idle right",
+  "walk right",
+  "attack right"
+ ],
+ "vectorSheet": "vector-sheet.png",
+ "frames": [
+  {
+   "anim": "idle",
+   "dir": "right",
+   "i": 0,
+   "name": "idle_right_0",
+   "box": [
+    12,
+    9,
+    58,
+    36
+   ],
+   "file": "hi/idle_right_0.png"
+  },
+  {
+   "anim": "idle",
+   "dir": "right",
+   "i": 1,
+   "name": "idle_right_1",
+   "box": [
+    12,
+    8,
+    58,
+    37
+   ],
+   "same": "idle_right_0"
+  },
+  {
+   "anim": "idle",
+   "dir": "right",
+   "i": 2,
+   "name": "idle_right_2",
+   "box": [
+    12,
+    8,
+    58,
+    37
+   ],
+   "same": "idle_right_0"
+  },
+  {
+   "anim": "idle",
+   "dir": "right",
+   "i": 3,
+   "name": "idle_right_3",
+   "box": [
+    12,
+    8,
+    57,
+    37
+   ],
+   "same": "idle_right_0"
+  },
+  {
+   "anim": "walk",
+   "dir": "right",
+   "i": 0,
+   "name": "walk_right_0",
+   "box": [
+    12,
+    7,
+    58,
+    38
+   ],
+   "file": "hi/walk_right_0.png"
+  },
+  {
+   "anim": "walk",
+   "dir": "right",
+   "i": 1,
+   "name": "walk_right_1",
+   "box": [
+    12,
+    8,
+    58,
+    37
+   ],
+   "file": "hi/walk_right_1.png"
+  },
+  {
+   "anim": "walk",
+   "dir": "right",
+   "i": 2,
+   "name": "walk_right_2",
+   "box": [
+    12,
+    6,
+    58,
+    39
+   ],
+   "file": "hi/walk_right_2.png"
+  },
+  {
+   "anim": "walk",
+   "dir": "right",
+   "i": 3,
+   "name": "walk_right_3",
+   "box": [
+    12,
+    7,
+    58,
+    38
+   ],
+   "file": "hi/walk_right_3.png"
+  },
+  {
+   "anim": "walk",
+   "dir": "right",
+   "i": 4,
+   "name": "walk_right_4",
+   "box": [
+    12,
+    8,
+    58,
+    37
+   ],
+   "file": "hi/walk_right_4.png"
+  },
+  {
+   "anim": "walk",
+   "dir": "right",
+   "i": 5,
+   "name": "walk_right_5",
+   "box": [
+    12,
+    6,
+    58,
+    39
+   ],
+   "file": "hi/walk_right_5.png"
+  },
+  {
+   "anim": "attack",
+   "dir": "right",
+   "i": 0,
+   "name": "attack_right_0",
+   "box": [
+    9,
+    10,
+    57,
+    35
+   ],
+   "file": "hi/attack_right_0.png"
+  },
+  {
+   "anim": "attack",
+   "dir": "right",
+   "i": 1,
+   "name": "attack_right_1",
+   "box": [
+    19,
+    11,
+    57,
+    35
+   ],
+   "file": "hi/attack_right_1.png"
+  },
+  {
+   "anim": "attack",
+   "dir": "right",
+   "i": 2,
+   "name": "attack_right_2",
+   "box": [
+    19,
+    10,
+    58,
+    36
+   ],
+   "file": "hi/attack_right_2.png"
+  },
+  {
+   "anim": "attack",
+   "dir": "right",
+   "i": 3,
+   "name": "attack_right_3",
+   "box": [
+    13,
+    9,
+    58,
+    36
+   ],
+   "file": "hi/attack_right_3.png"
+  },
+  {
+   "anim": "hurt",
+   "dir": "right",
+   "i": 0,
+   "name": "hurt_right_0",
+   "box": [
+    9,
+    6,
+    55,
+    41
+   ],
+   "file": "hi/hurt_right_0.png"
+  },
+  {
+   "anim": "hurt",
+   "dir": "right",
+   "i": 1,
+   "name": "hurt_right_1",
+   "box": [
+    11,
+    7,
+    56,
+    39
+   ],
+   "file": "hi/hurt_right_1.png"
+  },
+  {
+   "anim": "down",
+   "dir": "right",
+   "i": 0,
+   "name": "down_right_0",
+   "box": [
+    9,
+    24,
+    61,
+    21
+   ],
+   "file": "hi/down_right_0.png"
+  }
+ ],
+ "manifest": {
+  "src": "wolf.png",
+  "frameW": 80,
+  "frameH": 48,
+  "anchorX": 40,
+  "anchorY": 44,
+  "scale": 0.8,
+  "pixel": true,
+  "dirs": 1,
+  "anims": {
+   "idle": {
+    "row": 0,
+    "frames": 4,
+    "fps": 6
+   },
+   "walk": {
+    "row": 1,
+    "frames": 6,
+    "fps": 10
+   },
+   "attack": {
+    "row": 2,
+    "frames": 4,
+    "fps": 14,
+    "loop": false
+   },
+   "hurt": {
+    "row": 3,
+    "frames": 2,
+    "fps": 10,
+    "loop": false
+   },
+   "down": {
+    "row": 4,
+    "frames": 1,
+    "fps": 1,
+    "loop": false
+   }
+  }
+ }
+}

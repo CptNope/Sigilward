@@ -36,9 +36,33 @@ timeline
                       : Secret rooms, hazards, two-floor dungeons, A* companions
     0.10.0 Steady Hands : Settings, rebinding, accessibility, keyboard co-op
                         : Offline play, self-hosted fonts, CI
+    0.11.0 Sigil Forge : Pose guides for ComfyUI, Sprite Workshop
+                       : Wardrobe with a painted sigil
 ```
 
 ## [Unreleased]
+
+## [0.11.0] — 2026-12-12 · Sigil Forge
+
+The sprite pass gets its pipeline, and players get a look of their own ([ADR-0024](docs/adr/0024-pose-guides-and-sprite-forge.md)).
+
+### Added
+- **Wardrobe** (Pack → Wardrobe, at any inn, or the menu): choose your hero's **tunic, cape, hair, skin, trim and trouser** colours from swatches or any colour, and **paint a 16 × 16 sigil** with eight colours, mirror drawing and five starting designs (Hearth, Roots, Frost, Storm, Crown). The sigil shows on your **cape** whenever you face away and on your **level badge**. Works in every art style, and saves with your journey and in save codes.
+- **Sprite Workshop** for whoever makes the art (**F9**, Menu → Sprite Workshop, or `?workshop` in the address):
+  - Load the manifest's sheet, **bake one from the vector art**, or import a PNG; it's swapped into the live world at once.
+  - Preview every direction animating on its anchor, **beside the vector art** if you like; tune anchor, scale and each animation's fps live.
+  - **Touch up** frames: pencil, eraser, fill, colour picker, mirror drawing, onion skin, undo and redo, copy, paste, flip; swatches from the sheet and the game palette.
+  - **Repaint a frame with your local ComfyUI** from its pose guide (game on localhost, ComfyUI started with `--enable-cors-header`); the painting is cut out, fitted to the guide, shrunk and palette-locked in the page.
+  - Save: download the PNG, copy the manifest entry, download a key's **guides as a zip**, or **write straight into the repo folder** (Chrome and Edge).
+- **Pose guides** (`src/guides.js`, `node tools/pose-guides.mjs <key> | --all`): every character, creature, mount and boss drawn frame by frame in every direction the game asks for, with a measured frame size and anchor, a 1024² guide per frame, a turnaround and a vector-baked sheet that works in the game as it is. Right-facing rows are mirrored and breathing-only frames reuse one painting, so the whole cast is 792 frames to paint instead of 1,587.
+- **`art/`**: the art bible (style, palette, models, words for each direction and animation, a line per character), a 107-colour starting palette taken from the vector cast, the hero and wolf guides for the slice, and the exact ComfyUI graphs (FLUX.2 klein 4B and Qwen-Image-Edit-2511). [art/README.md](art/README.md) walks through a character.
+- In the **comfyui-sprites** skill (outside this repo): `sheets.py` makes hero-image candidates, paints every frame from hero image + guide + previous frame, and builds the sheet and manifest entry; a `sheets` job for the unattended queue.
+- Sprite manifest entries can carry **`swap`** (the hero's recolourable colour ramps) and **`sigil`** (where the cape is in each back-view frame). The linter checks both.
+- Smoke test steps for the Wardrobe, the Workshop and the pose guides.
+
+### Changed
+- The vector art leaves the sword swoosh out of pose guides (it's an effect; the engine can draw it on sprites).
+- Offline cache: `sigilward-0.11.0`, with the three new modules. The Workshop downloads only when opened.
 
 ## [0.10.0] — 2026-12-12 · Steady Hands
 

@@ -52,11 +52,14 @@ flowchart TB
 | `world.js` | Generation and collision | `data`, `util`, `config` | `genWorld`, `blockedAt`, `tileIndex`, `levelAt` |
 | `game.js` | Rules, AI, party, bosses, economy, weather, saves, the quest engine | most modules | `update`, `newGame`, `loadGame`, `saveGame`, panel actions |
 | `render.js` | Projection, row renderer, markers, night, weather | `art`, `data`, `game` | `render`, `screenToWorld`, `isNight` |
-| `art.js` | Vector drawings and the sprite layer | `util`, `config` | `drawEntity`, `drawProp`, `loadSprites`… |
+| `art.js` | Vector drawings, the sprite layer, the hero's look (recolour, sigil) | `util`, `config` | `drawEntity`, `drawProp`, `loadSprites`, `setSprite`, `setHeroLook`, `withVector`… |
 | `ui.js` | HUD, panels, map, Journal, dialogue with choices, title | `game`, `data`, `art`, `audio` | `toast`, `openPanel`, `openDialog`, `banner`… |
 | `input.js` | Merges keyboard, mouse, touch and player 1's gamepad into actions; reads player 2's controller separately | `state` | `Input`, `P2Input`, `initInput`, `initTouch`, `pollPad` |
 | `pilot.js` | Who drives which body: switching, local co-op, hero AI, shared camera ([ADR-0019](adr/0019-any-player-drives-any-body.md)) | `game`, `input`, `ui`, `data` | `tick`, `drive`, `heroAI`, `cycleP1`, `camFocus`, `camZoom`, `skillInfo`… |
 | `audio.js` | SFX, weather beds, generated music | — | `sfx`, `setMood`, `setRain`, `thunder`… |
+| `guides.js` | Pose guides: every frame of an actor's vector art, measured and laid out like its sprite sheet ([ADR-0024](adr/0024-pose-guides-and-sprite-forge.md)) | `art`, `data` | `guideSpec`, `buildGuides`, `frameGuide`, `guideJSON` |
+| `wardrobe.js` | The Wardrobe panel: hero colours and the sigil painter | `art`, `game` | `body`, `init` |
+| `workshop.js` | The Sprite Workshop, imported only when opened (F9) | `art`, `guides` | `openWorkshop`, `closeWorkshop` |
 
 Cross-module cycles (`game` ↔ `ui`, `game` ↔ `render`, `game` ↔ `pilot`) are safe because nothing calls across them while modules are loading.
 
@@ -370,4 +373,4 @@ Saves hold only what differs from the seeded world ([ADR-0007](adr/0007-localsto
 | Night mask | one full-screen offscreen pass | reused canvas | lower-resolution mask |
 | World generation | about 160 ms at load | runs once | a Web Worker if it ever blocks the title |
 | Minimap | redraws at the HUD rate | image and fog canvases reused | — |
-| Polished outlines (0.8) | an off-screen draw and composite per actor | per-actor cache, 4 refreshes a frame; props cached; tiles pre-scaled. 4.0 ms against Classic's 1.7–2.2 | profile on real phones in 0.11 |
+| Polished outlines (0.8) | an off-screen draw and composite per actor | per-actor cache, 4 refreshes a frame; props cached; tiles pre-scaled. 4.0 ms against Classic's 1.7–2.2 | profile on real phones in 0.13 |

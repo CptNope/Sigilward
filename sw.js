@@ -1,7 +1,7 @@
 // Sigilward service worker (v0.10): play offline after one visit (ADR-0023).
 // Network first, so a new deploy is picked up the next time you're online; the cache is the fallback.
 // Registered only on GitHub Pages and localhost (main.js). tools/check.mjs fails CI if SHELL misses a file.
-const VERSION = 'sigilward-0.10.0';
+const VERSION = 'sigilward-0.11.0';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css', 'css/fonts.css', 'assets/sprites/manifest.json',
   'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/icons/icon-maskable-512.png',
@@ -10,6 +10,7 @@ const SHELL = [
   'assets/fonts/alegreya-sans-latin-700-normal.woff2', 'assets/fonts/alegreya-sans-latin-800-normal.woff2',
   'src/main.js', 'src/state.js', 'src/config.js', 'src/settings.js', 'src/util.js', 'src/data.js', 'src/story.js', 'src/world.js',
   'src/game.js', 'src/pilot.js', 'src/render.js', 'src/art.js', 'src/ui.js', 'src/input.js', 'src/audio.js',
+  'src/guides.js', 'src/wardrobe.js', 'src/workshop.js',
 ];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

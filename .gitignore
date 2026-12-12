@@ -4,3 +4,8 @@ Thumbs.db
 node_modules/
 .vscode/
 .idea/
+# ComfyUI sprite work (v0.11): paintings, build previews and hero-image candidates stay local;
+# commit art/refs/<key>.png (the chosen hero image), art/guides/ and the sheets in assets/sprites/
+art/raw/
+art/build/
+art/refs/*/

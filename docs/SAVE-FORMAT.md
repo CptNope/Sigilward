@@ -172,6 +172,19 @@ From 0.9 the same holds for floors, bars, levers and cracked walls: they reset w
 
 A `delved` den can be entered again: there's no Den Lord, and a way out stands where it fell.
 
+## The Wardrobe look (0.11)
+
+`look` holds the player's colours and sigil. Every field is optional; a save without `look` (anything before 0.11) loads with the hero's original colours.
+
+```json
+"look": { "tunic": "#8a3d2f", "cape": "#2f5a94", "hair": "#e8c060", "sigil": "0000000…(256 digits)" }
+```
+
+| Field | Values | Checked on load |
+| --- | --- | --- |
+| `tunic`, `cape`, `hair`, `skin`, `trim`, `pants` | `#rrggbb` | Anything else is dropped |
+| `sigil` | 256 digits, row by row, 16 × 16: `0` clear, `1`–`8` the sigil colours | Wrong length or characters: no sigil |
+
 ## Save codes
 
 *Copy save code* in the menu produces `SIGILWARD1:` followed by the base64 of the save JSON. *Load from code* accepts that, plain base64, or raw JSON, checks `v === 1` and that `seed` and `player` are present, writes it to `localStorage` and loads it.
@@ -199,5 +212,6 @@ A `delved` den can be entered again: there's no Den Lord, and a way out stands w
 | 0.5.0 → 0.6.0 | | | ✅ tested | Save from the 0.5.0 release with allies, a mount, a pet and a quest in progress: loyalty, gear and upgrades start empty, the quest continues |
 | 0.4.0, 0.3.1 → 0.6.0 | | | ✅ tested | Load with empty party progression |
 | 0.5.0, 0.4.0, 0.3.1 → 0.7.0 | | | ✅ tested | No new fields. Who controls what isn't saved: loading gives player 1 the hero |
+| 0.10.0 → 0.11.0 | | | ✅ tested | Save made on the 0.10.0 build: gold and level intact, the hero keeps the original colours, no crest; `look` is written on the next save |
 
 ✅ tested means a save captured from that version was loaded in the newer build and checked (level, story, party, cleared dens). ☑️ by design means the change only added fields with defaults, but it wasn't loaded directly. See [TESTING](TESTING.md#save-compatibility-check).
