@@ -84,7 +84,7 @@ Animation names the game asks for: `idle`, `walk`, `attack`, `hurt`, `roll` (pla
 
 ## Making sheets with ComfyUI (0.11)
 
-The intended way to make these sheets is to **repaint the game's own pose guides** with a local ComfyUI: [art/README.md](../../art/README.md) and [ADR-0024](../../docs/adr/0024-pose-guides-and-sprite-forge.md). `node tools/pose-guides.mjs <key>` measures each key's frame size and anchor from the vector art and writes a guide for every frame; the comfyui-sprites skill's `sheets.py` paints and builds the sheet and writes its manifest entry, so you never type one by hand.
+The intended way to make these sheets is to **repaint the game's own pose guides** with a local ComfyUI: [art/README.md](../../art/README.md) and [ADR-0024](../../docs/adr/0024-pose-guides-and-sprite-forge.md). `node tools/pose-guides.mjs <key>` measures each key's frame size and anchor from the vector art and writes a guide for every frame; the comfyui-sprites skill's `guide_sheets.py` paints and builds the sheet and writes its manifest entry, so you never type one by hand.
 
 The **Sprite Workshop** (F9 in the game) shows any sheet in the live world, tunes `anchorX`, `anchorY`, `scale` and each animation's `fps` while you watch, touches up pixels, repaints a single frame with ComfyUI, and saves the PNG and entry into the repo. **Bake from vector** turns any key's vector art into a working sheet in a second, which is handy for testing the sprite path.
 
@@ -92,7 +92,7 @@ The **Sprite Workshop** (F9 in the game) shows any sheet in the live world, tune
 
 | Field | Meaning |
 | --- | --- |
-| `swap` | Hero only. `{ "base": { "cape": "#b8343a", … }, "colours": { "cape": ["#74483b", "#b8343a"], … } }`: the sheet's colours for each part the Wardrobe can recolour. Each colour keeps its distance in lightness and saturation from the part's base colour. `sheets.py build` finds them by checking which pixels the vector art draws as that part |
+| `swap` | Hero only. `{ "base": { "cape": "#b8343a", … }, "colours": { "cape": ["#74483b", "#b8343a"], … } }`: the sheet's colours for each part the Wardrobe can recolour. Each colour keeps its distance in lightness and saturation from the part's base colour. `guide_sheets.py build` finds them by checking which pixels the vector art draws as that part |
 | `sigil` | Hero only. `{ "size": 8.75, "at": { "walk": [[x, y], …], … } }`: the middle of the cape in each back-view (up) frame, in frame pixels, and the sigil's size. The player's sigil is stamped there. Written by the pose guides |
 
 ## Art styles and tools (0.8)

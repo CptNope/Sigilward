@@ -230,7 +230,7 @@ Pulled ahead of First Light II ([ADR-0023](docs/adr/0023-settings-offline-and-ci
 | Item | Shipped as |
 | --- | --- |
 | Pose guides | ✅ `src/guides.js` and `tools/pose-guides.mjs`: every frame of the cast from the vector art, 792 to paint |
-| ComfyUI pipeline | ✅ In the comfyui-sprites skill: `sheets.py` hero images, painting, build, queue job ([art/README.md](art/README.md)) |
+| ComfyUI pipeline | ✅ In the comfyui-sprites skill: `guide_sheets.py` hero images, painting, build, queue job ([art/README.md](art/README.md)) |
 | Sprite Workshop | ✅ F9: live preview, tuning, touch-up, one-frame repaint, save to the repo |
 | Wardrobe | ✅ Hero colours and a painted sigil, in every art style, saved with the journey |
 

@@ -75,7 +75,7 @@ for (const [k, m] of Object.entries(sprites)) {
   // v0.11: recolour ramps for the Wardrobe, and where the cape sits for the player's sigil
   if (m.swap) {
     const hex = /^#[0-9a-f]{6}$/i;
-    if (typeof m.swap !== 'object' || !m.swap.colours) err(k, 'swap needs "base" and "colours" (made by sheets.py build)');
+    if (typeof m.swap !== 'object' || !m.swap.colours) err(k, 'swap needs "base" and "colours" (made by guide_sheets.py build)');
     else for (const [part, ramp] of Object.entries(m.swap.colours)) {
       if (!hex.test(m.swap.base?.[part] || '')) err(k, `swap: no base colour for "${part}"`);
       if (!Array.isArray(ramp) || !ramp.every((c) => hex.test(c))) err(k, `swap: "${part}" must be a list of #rrggbb colours`);

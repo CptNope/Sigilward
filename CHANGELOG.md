@@ -42,6 +42,14 @@ timeline
 
 ## [Unreleased]
 
+### Changed
+- The skill's script is **`guide_sheets.py`** (it was `sheets.py`, which clashed with the comic tools' script of the same name in `sprite-tools/`). Queued runs go through `pipeline.py` with a `.guides.json` job file, so the queue add-on needs no change ([art/README.md](art/README.md)).
+- Frames are painted from the **pose guide as image 1** and the **matching view** of the hero image as image 2. With the whole hero sheet as image 1, the first real run drew 2–4 copies of the character in most frames. A painting with copies is redrawn with a new seed, and painted ground shadows are removed.
+
+### Added
+- **The first AI-assisted sprites**, the slice's B half: `assets/sprites/hero.png` (64 × 64 frames: idle, walk, attack, hurt, roll and ride in 4 directions, 88 frames) and `assets/sprites/wolf.png` (80 × 48: idle, walk, attack, hurt, down, 17 frames), painted from the pose guides on the 8 GB laptop in about 30 minutes. They show in the **Sprites** style (V); the hero's sheet supports the Wardrobe's colours and sigil.
+- `art/refs/hero.png` and `art/refs/wolf.png`: the slice's chosen hero images (candidate 0 of each).
+
 ## [0.11.0] — 2026-12-12 · Sigil Forge
 
 The sprite pass gets its pipeline, and players get a look of their own ([ADR-0024](docs/adr/0024-pose-guides-and-sprite-forge.md)).
@@ -56,7 +64,7 @@ The sprite pass gets its pipeline, and players get a look of their own ([ADR-002
   - Save: download the PNG, copy the manifest entry, download a key's **guides as a zip**, or **write straight into the repo folder** (Chrome and Edge).
 - **Pose guides** (`src/guides.js`, `node tools/pose-guides.mjs <key> | --all`): every character, creature, mount and boss drawn frame by frame in every direction the game asks for, with a measured frame size and anchor, a 1024² guide per frame, a turnaround and a vector-baked sheet that works in the game as it is. Right-facing rows are mirrored and breathing-only frames reuse one painting, so the whole cast is 792 frames to paint instead of 1,587.
 - **`art/`**: the art bible (style, palette, models, words for each direction and animation, a line per character), a 107-colour starting palette taken from the vector cast, the hero and wolf guides for the slice, and the exact ComfyUI graphs (FLUX.2 klein 4B and Qwen-Image-Edit-2511). [art/README.md](art/README.md) walks through a character.
-- In the **comfyui-sprites** skill (outside this repo): `sheets.py` makes hero-image candidates, paints every frame from hero image + guide + previous frame, and builds the sheet and manifest entry; a `sheets` job for the unattended queue.
+- In the **comfyui-sprites** skill (outside this repo): `guide_sheets.py` makes hero-image candidates, paints every frame from hero image + guide + previous frame, and builds the sheet and manifest entry; a `sheets` job for the unattended queue.
 - Sprite manifest entries can carry **`swap`** (the hero's recolourable colour ramps) and **`sigil`** (where the cape is in each back-view frame). The linter checks both.
 - Smoke test steps for the Wardrobe, the Workshop and the pose guides.
 

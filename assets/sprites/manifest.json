@@ -1,4 +1,201 @@
 {
   "_readme": "Map a drawable key to a sprite sheet to replace its vector placeholder. See assets/sprites/SPRITES.md. Leave 'sprites' empty to use vector art everywhere.",
-  "sprites": {}
+  "sprites": {
+    "hero": {
+      "src": "hero.png",
+      "frameW": 64,
+      "frameH": 64,
+      "anchorX": 32,
+      "anchorY": 60,
+      "scale": 0.8,
+      "pixel": true,
+      "dirs": 4,
+      "anims": {
+        "idle": {
+          "row": 0,
+          "frames": 4,
+          "fps": 6
+        },
+        "walk": {
+          "row": 4,
+          "frames": 6,
+          "fps": 10
+        },
+        "attack": {
+          "row": 8,
+          "frames": 4,
+          "fps": 14,
+          "loop": false
+        },
+        "hurt": {
+          "row": 12,
+          "frames": 2,
+          "fps": 10,
+          "loop": false
+        },
+        "roll": {
+          "row": 16,
+          "frames": 4,
+          "fps": 14,
+          "loop": false
+        },
+        "ride": {
+          "row": 20,
+          "frames": 2,
+          "fps": 4
+        }
+      },
+      "sigil": {
+        "size": 8.75,
+        "at": {
+          "idle": [
+            [
+              32,
+              38.2
+            ],
+            [
+              32,
+              39.1
+            ],
+            [
+              32,
+              39.3
+            ],
+            [
+              32,
+              38.4
+            ]
+          ],
+          "walk": [
+            [
+              32.6,
+              38.7
+            ],
+            [
+              32.3,
+              37
+            ],
+            [
+              31.7,
+              37
+            ],
+            [
+              31.4,
+              38.7
+            ],
+            [
+              31.7,
+              37
+            ],
+            [
+              32.3,
+              37
+            ]
+          ],
+          "attack": [
+            [
+              32,
+              38.2
+            ],
+            [
+              32,
+              38.2
+            ],
+            [
+              32,
+              38.2
+            ],
+            [
+              32,
+              38.2
+            ]
+          ],
+          "hurt": [
+            [
+              27.3,
+              38.8
+            ],
+            [
+              29.8,
+              38.4
+            ]
+          ],
+          "ride": [
+            [
+              32,
+              38.2
+            ],
+            [
+              32,
+              39.2
+            ]
+          ]
+        }
+      },
+      "swap": {
+        "base": {
+          "tunic": "#2f6fb0",
+          "cape": "#b8343a",
+          "hair": "#5a3a22"
+        },
+        "colours": {
+          "tunic": [
+            "#244d7d",
+            "#2f5a7a",
+            "#2f6fb0",
+            "#5377a3",
+            "#5b90c2"
+          ],
+          "cape": [
+            "#85002c",
+            "#b8343a"
+          ],
+          "hair": [
+            "#514439",
+            "#5f352d"
+          ]
+        }
+      }
+    },
+    "wolf": {
+      "src": "wolf.png",
+      "frameW": 80,
+      "frameH": 48,
+      "anchorX": 40,
+      "anchorY": 44,
+      "scale": 0.8,
+      "pixel": true,
+      "dirs": 1,
+      "anims": {
+        "idle": {
+          "row": 0,
+          "frames": 4,
+          "fps": 6
+        },
+        "walk": {
+          "row": 1,
+          "frames": 6,
+          "fps": 10
+        },
+        "attack": {
+          "row": 2,
+          "frames": 4,
+          "fps": 14,
+          "loop": false
+        },
+        "hurt": {
+          "row": 3,
+          "frames": 2,
+          "fps": 10,
+          "loop": false
+        },
+        "down": {
+          "row": 4,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        }
+      }
+    }
+  }
 }
