@@ -325,3 +325,4 @@ body.piloting #abar .slot[data-slot="mount"] { opacity: .45; }
   body.touch #toasts { top: calc(max(8px, env(safe-area-inset-top)) + 176px); left: auto; right: 8px; transform: none; width: calc(100vw - 176px); }
   body.touch .toast { font-size: 13px; padding: 6px 9px; }
 }
+.artmodes button.on { background: rgba(201, 228, 255, .2); border-color: #c9e4ff; }

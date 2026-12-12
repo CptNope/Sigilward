@@ -4,7 +4,7 @@ import { G } from './state.js';
 import { TILE, WW, WH, YSQ, LVL, TAU } from './config.js';
 import { B, BIOME } from './data.js';
 import { hash2, shade } from './util.js';
-import { drawProp, drawEntity, drawOverhead, drawTelegraph, drawBuilding, drawDen, drawChest, drawShrine, drawProjectile, groundShadow, entityHeight, drawNode, tileSprite, drawEntrance, drawExit, drawTrap } from './art.js';
+import { artFrame, scaledTile, drawProp, drawEntity, drawOverhead, drawTelegraph, drawBuilding, drawDen, drawChest, drawShrine, drawProjectile, groundShadow, entityHeight, drawNode, tileSprite, drawEntrance, drawExit, drawTrap } from './art.js';
 import { MATS } from './data.js';
 import { nodeReady } from './game.js';
 
@@ -42,6 +42,7 @@ export function render(ctx) {
 
   ctx.fillStyle = '#1b4a75'; ctx.fillRect(0, 0, W, H);
   if (!Wd) return;
+  artFrame();
 
   const tw = TILE * z, th = TILE * z * YSQ;
   for (let b = 0; b < TILE_KEYS.length; b++) TEX[b] = tileSprite('tile_' + TILE_KEYS[b]);
@@ -80,7 +81,8 @@ export function render(ctx) {
       const tex = TEX[b];
       if (tex) {
         const m = tex.meta, n = m.variants || 1, vi = Math.floor(hash2(c, r, 4) * n);
-        ctx.drawImage(tex.img, vi * m.frameW, 0, m.frameW, m.frameH, x, y, w, h);
+        if (m.painted) { const sc = scaledTile(tex, w, h); ctx.drawImage(sc.cv, vi * w, 0, w, h, x, y, w, h); }
+        else ctx.drawImage(tex.img, vi * m.frameW, 0, m.frameW, m.frameH, x, y, w, h);
         if (lv) { ctx.fillStyle = `rgba(255,255,255,${lv * 0.035})`; ctx.fillRect(x, y, w, h); }
       } else {
         ctx.fillStyle = TOP[b][Math.max(0, Math.min(4, lv))][v];

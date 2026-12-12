@@ -26,6 +26,27 @@ flowchart LR
 | --- | --- | --- |
 | `window.__G` | The live state object | `__G.player.gold = 999` |
 | `window.__Game` | The `game.js` module | `__Game.recruit('mira')`, `__Game.makeEnemy('golem', x, y, 5)` |
+| `__G.renderMs` (0.8) | Smoothed milliseconds spent in `render()` | Compare art styles on the same scene |
+
+### Profiling the art styles (0.8)
+
+Set the style before the page loads, so every run starts the same way, then read `__G.renderMs` after a few seconds:
+
+```js
+// Playwright init script
+localStorage.setItem('sigilward.settings.v1', JSON.stringify({ art: 'polished' }));
+```
+
+To find which part of Polished costs what, import `art.js` in the console and switch parts off: `ART.noOutline`, `ART.noTiles`, `ART.noBld`. Measured at 0.8.0 in headless Chrome at the village: Classic 1.7–2.2 ms, Polished 4.0 ms, Polished on a 390×844 phone viewport 6.3 ms.
+
+### Sprite tools (0.8)
+
+| Check | How |
+| --- | --- |
+| Manifest is valid | `node tools/lint-sprites.mjs`: exits 0 when clean, 1 with a list of errors |
+| Studio works | Open `tools/sprite-studio.html` over a local server, load a synthetic sheet (coloured blobs on #FF00FF), export; `window.__studio` exposes the last result for headless checks |
+| Sheets show in game | Add the sheet, reload: the style switches to Sprites by itself unless one was saved; V cycles Classic, Polished, Sprites with no console errors |
+
 
 ## World fingerprint check
 

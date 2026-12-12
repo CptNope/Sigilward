@@ -104,6 +104,13 @@ Everything is in `src/story.js`; no engine code needed for the existing step typ
 
 Write a new `placeX(W, seed)` that uses **its own** `rng(seed * K + C)` and call it **after** every existing placement step in `genWorld`. Check that `dens`, `chests` and `shrines` are byte-identical for a few seeds before and after (see [docs/TESTING.md](docs/TESTING.md#world-fingerprint-check)).
 
+### Add a sprite sheet
+
+1. Generate frames on a flat #FF00FF background ([prompts](docs/art/SLICE.md)). Check the tool's licence allows commercial use and a public repo.
+2. Open `tools/sprite-studio.html`, load the frames, set the kind and frame size, and export.
+3. Put the PNG in `assets/sprites/` and paste the manifest entry into `manifest.json`.
+4. Run `node tools/lint-sprites.mjs`, reload the game and press V until it says Sprites.
+
 ### Add a biome
 
 This is the largest change: there are biome indices in `data.js` (`B`, `BIOME`, `SPAWN`, `DEN_BY_BIOME`, `WEATHER_BY_BIOME`, `MATS.biomes`, `BEASTS.biomes`), in `world.js` (classification) and in `render.js` (colour tables). New biomes must take a **new index at the end**; never renumber. Classification changes shift the world, so they need a save-format bump. Write an ADR first.
@@ -116,5 +123,6 @@ This is the largest change: there are biome indices in `data.js` (`B`, `BIOME`, 
 - [ ] No new world RNG consumption in existing steps
 - [ ] Old save (from the previous release) still loads
 - [ ] No console errors in the playtest checklist
-- [ ] New drawables have a sprite key, listed in `assets/sprites/SPRITES.md`
+- [ ] New drawables have a sprite key, listed in `assets/sprites/SPRITES.md`, and look right in all three art styles (press V)
+- [ ] `node tools/lint-sprites.mjs` passes if any sheet or the manifest changed
 - [ ] ADR added or updated if the change is architectural

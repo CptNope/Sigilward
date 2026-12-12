@@ -73,6 +73,17 @@ Animation names the game asks for: `idle`, `walk`, `attack`, `hurt`, `roll` (pla
 "tile_grass": { "src": "tiles/grass.png", "frameW": 32, "frameH": 24, "variants": 4, "pixel": true }
 ```
 
+## Art styles and tools (0.8)
+
+Sheets show only in the **Sprites** art style. Press **V** to cycle Classic, Polished and Sprites; the game picks Sprites by itself when the manifest lists sheets and no style was saved. Any key without a sheet draws in Polished vector, so a half-finished set still looks consistent.
+
+| Tool | What it does |
+| --- | --- |
+| [`tools/sprite-studio.html`](../../tools/sprite-studio.html) | Background removal, baseline alignment, even scaling, palette reduction, 1 px outline, 4-direction preview; exports the PNG and its manifest entry. Kinds: `char` (4 directions), `side` (left/right, mirrored), `tile` (variants in a row), `single` (a building or prop) |
+| `node tools/lint-sprites.mjs` | Checks each entry: file exists, PNG size matches `frame × columns/rows`, every animation row is in range, anchor inside the frame. Errors exit 1; unknown keys or animation names, odd tile ratios and missing walk cycles are warnings |
+
+For the art slice, the exact sheets, prompts and Studio settings are in [docs/art/SLICE.md](../../docs/art/SLICE.md).
+
 ## Tips for AI-generated sheets
 
 - Ask for a fixed grid ("4 columns × 4 rows, 48×48 px cells, transparent background, character centred, feet on the bottom 4 px").

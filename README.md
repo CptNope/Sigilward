@@ -10,7 +10,7 @@ There is no build step and there are no runtime dependencies: plain ES modules, 
 
 | | |
 | --- | --- |
-| **Version** | 0.7.0 "Together" ([changelog](CHANGELOG.md)) |
+| **Version** | 0.8.0 "First Light: the slice" ([changelog](CHANGELOG.md)) |
 | **Status** | Playable prototype, vector placeholder art |
 | **Platforms** | Desktop and mobile browsers; keyboard and mouse, gamepad, touch |
 | **Engine** | Hand-written Canvas 2D renderer, no framework |
@@ -107,6 +107,7 @@ mindmap
 | **Dungeons** | Every den you break opens a generated dungeon: themed rooms, brood packs, spike traps and a Den Lord sealed behind a rune ward until its brood is dead. Its hoard is rare or better | 0.4 |
 | **Save backup** | Copy a save code from the menu and load it in another browser or device | 0.4 |
 | **Switching and co-op** | Press C to take control of an ally or your pet; whoever you leave runs on AI, the hero included. A second controller joins as Player 2 and plays an ally or the pet, with a shared camera, a P2 ring and their own HUD panel | 0.7 |
+| **Art styles** | Press V to switch between Classic vector, Polished vector (outlines, cel shading, painted ground, detailed buildings) and Sprites (your own sheets, Polished for anything without one). Saved per browser | 0.8 |
 | **Atmosphere** | Weather by biome (rain, storms with lightning, snow, sandstorms, fog) and a generated soundtrack per region, plus night and boss themes | 0.3 |
 
 Every stat, price and drop rate is listed in [docs/DATA-TABLES.md](docs/DATA-TABLES.md), which is generated from the game data.
@@ -162,6 +163,7 @@ journey
 | Zoom | Mouse wheel, + / − | | |
 | All sound · music | N · B | | |
 | **Switch who you control** (hero → allies → pet) | C | R3 (right stick click) | Swap |
+| Art style (Classic → Polished → Sprites) | V | | Menu → Art style |
 
 ### Local co-op (two players)
 
@@ -192,7 +194,7 @@ flowchart LR
   Game --> World[world.js<br/>generation and collision]
   Game --> Data[(data.js<br/>all tunables)]
   Game --> Audio[audio.js<br/>SFX and music]
-  Render --> Art[art.js<br/>vector art and sprite override]
+  Render --> Art[art.js<br/>art styles, caches, sprite override]
   Art -. reads .-> Manifest[(assets/sprites/manifest.json)]
   Game & Render & UI --> State[(state.js<br/>shared G object)]
   Game -. saves .-> LS[(localStorage)]
@@ -240,36 +242,45 @@ Sigilward/
 │   ├── world.js            seeded overworld and dungeon generation, collision (blockedAt)
 │   ├── game.js             actors, combat, AI, party, bosses, quests, bounties, crafting, weather, saves
 │   ├── render.js           camera, row renderer, markers, night lighting, weather overlay
-│   ├── art.js              vector drawings and the sprite override layer
+│   ├── art.js              vector drawings, art styles (classic, polished, sprites), render caches, sprite override
 │   ├── ui.js               HUD, minimap, panels, world map, Journal, dialogue with choices
 │   ├── input.js            keyboard, mouse, touch stick, gamepads (player 1 and player 2)
 │   ├── pilot.js            who drives which party member: switching, local co-op, hero AI, shared camera
 │   ├── audio.js            synth SFX, rain and wind beds, generated music
 │   └── util.js             RNG, noise, maths, colour helpers
 ├── assets/sprites/         manifest.json + SPRITES.md (sprite swap guide)
-├── docs/                   architecture, AI, world gen, gameplay, saves, testing, ADRs, data tables
-├── tools/                  gen-data-tables.mjs, world-fingerprint.mjs
+├── docs/                   architecture, AI, world gen, gameplay, saves, testing, ADRs, data tables, art/SLICE.md
+├── tools/                  sprite-studio.html, lint-sprites.mjs, gen-data-tables.mjs, world-fingerprint.mjs
 ├── CHANGELOG.md · ROADMAP.md · CONTRIBUTING.md · LICENSE
 ```
 
 | File | Lines | Owns |
 | --- | ---: | --- |
 | `src/game.js` | 2,116 | Rules, AI, party and loyalty, bosses, dungeons, quests, bounties, crafting, weather, saves |
-| `src/art.js` | 904 | Every vector drawing, sprite overrides |
-| `src/ui.js` | 549 | HUD, panels, map, Journal, dialogue choices, save backup |
-| `src/render.js` | 348 | 2.5D drawing, night, weather |
+| `src/art.js` | 1,092 | Every vector drawing, the three art styles and their caches, sprite overrides |
+| `src/ui.js` | 563 | HUD, panels, map, Journal, dialogue choices, save backup |
+| `src/render.js` | 350 | 2.5D drawing, night, weather |
 | `src/world.js` | 438 | Overworld and dungeon generation, collision |
 | `src/data.js` | 313 | All tunables |
 | `src/pilot.js` | 212 | Switching, local co-op, hero AI, shared camera |
 | `src/story.js` | 356 | All story text: villagers, side and ally quests, banter |
 | `src/audio.js` | 139 | Sound and music |
-| `src/input.js` | 102 | All input devices |
+| `src/input.js` | 141 | All input devices |
 | `src/main.js` | 80 | Boot and frame loop |
 | `src/util.js` · `state.js` · `config.js` | 101 | Helpers and shared state |
 
 ## Moving to sprite art
 
-Every drawable has a key (`hero`, `horse`, `wolf`, `treant`, `prop_1`, `bld_inn`, `tile_grass`…). Drop a PNG into `assets/sprites/`, list it in `manifest.json`, and reload. Anything not listed keeps its vector art, so you can switch over one sprite at a time.
+Every drawable has a key (`hero`, `horse`, `wolf`, `treant`, `prop_1`, `bld_inn`, `tile_grass`…). Drop a PNG into `assets/sprites/`, list it in `manifest.json`, and reload. Anything not listed keeps its vector art, so you can switch over one sprite at a time. Sheets show in the **Sprites** art style (V), which the game picks by itself when the manifest lists any.
+
+Two tools help:
+
+| Tool | Use |
+| --- | --- |
+| [`tools/sprite-studio.html`](tools/sprite-studio.html) | Open in a browser. Turns AI-generated frames into a clean sheet: removes the background, aligns frames on one baseline, scales evenly, reduces the palette, outlines, previews in 4 directions, exports PNG plus manifest entry |
+| `node tools/lint-sprites.mjs` | Checks the manifest against the PNGs; exits 1 on any error |
+
+The art slice (AI-assisted sprites against polished vector) has its own kit with prompts and a scorecard: [docs/art/SLICE.md](docs/art/SLICE.md).
 
 ```mermaid
 flowchart LR
@@ -278,7 +289,7 @@ flowchart LR
   C --> D[Pick row by facing:<br/>down, left, right, up]
   D --> E[Frame from animClock × fps]
   E --> F[drawImage at anchor]
-  B -- no --> G[Vector placeholder]
+  B -- no --> G[Vector art<br/>Polished or Classic]
 ```
 
 The full spec, the key list and tips for AI-generated sheets are in [assets/sprites/SPRITES.md](assets/sprites/SPRITES.md).
@@ -298,12 +309,13 @@ The full spec, the key list and tips for AI-generated sheets are in [assets/spri
 | [docs/SAVE-FORMAT.md](docs/SAVE-FORMAT.md) | Save schema, compatibility rules, migration |
 | [docs/TESTING.md](docs/TESTING.md) | How the game is tested and the playtest checklist |
 | [docs/DATA-TABLES.md](docs/DATA-TABLES.md) | Generated stat tables for everything in `data.js` |
+| [docs/art/SLICE.md](docs/art/SLICE.md) | The art slice: what to make, prompts, Studio settings, scorecard |
 | [docs/adr/](docs/adr/README.md) | Architecture decision records |
 | [assets/sprites/SPRITES.md](assets/sprites/SPRITES.md) | Sprite manifest spec and key list |
 
 ## Roadmap
 
-0.7 "Together" (character switching and two-player local co-op) has shipped, and the art direction is decided: no paid art, and a vertical slice comparing AI-assisted sprites with the polished vector style. Next is **0.8 "First Light"**, starting with that slice. After that: 0.9 Under Stone (dungeons II), 0.10 Steady Hands (settings, accessibility, offline, CI), then 1.0. Online co-op is on the horizon after 1.0. [ROADMAP.md](ROADMAP.md) has the plan, the 1.0 release criteria, ideas past 1.0, budgets and risks.
+0.8 "First Light: the slice" has shipped: the polished vector style is in the game (press V), and the AI-assisted half of the slice has its tools and prompts, waiting on images. When the scorecard picks a winner, **0.9 "First Light II"** is the full art pass in that style. After that: 0.10 Under Stone (dungeons II), 0.11 Steady Hands (settings, accessibility, offline, CI), then 1.0. Online co-op is on the horizon after 1.0. [ROADMAP.md](ROADMAP.md) has the plan, the 1.0 release criteria, ideas past 1.0, budgets and risks.
 
 ## Contributing
 

@@ -29,9 +29,37 @@ timeline
                   : Ally quests, 3 new pets, mount upgrades, banter
     0.7.0 Together : Switch characters, 2-player local co-op
                    : Art direction decided
+    0.8.0 First Light I : Polished vector style, V to switch
+                        : Sprite Studio, sheet linter, slice kit
 ```
 
 ## [Unreleased]
+
+## [0.8.0] — 2026-12-11 · First Light: the slice
+
+The first half of the art slice. The polished vector style (D) is in the game; the AI-assisted sprite half (B) is ready for images.
+
+### Added
+- **Three art styles, switchable with V** (or the buttons in the menu): **Classic** (the original), **Polished** (outlined, cel-shaded characters and props, painted ground, detailed buildings) and **Sprites** (manifest sheets where they exist, Polished everywhere else). The choice is saved per browser ([ADR-0021](docs/adr/0021-art-styles-as-a-setting.md)).
+- **Painted ground**: 4 hand-tuned texture variants for each of 10 biomes, with water still animated.
+- **Detailed buildings** in Polished: shingled roofs, stone foundations, shutters, eave shadows and outlines.
+- **Sprite Studio** (`tools/sprite-studio.html`): open it in a browser, drop in AI-generated frames or a grid image, and it keys out the background, aligns every frame on a shared baseline, scales them evenly, reduces the palette, adds an outline, previews the animation in 4 directions and exports the PNG sheet plus its manifest entry.
+- **Sheet linter** (`node tools/lint-sprites.mjs`): checks every manifest entry against its PNG: size, rows, columns, anchor, known keys and animations. Exits 1 on errors.
+- **The slice kit** ([docs/art/SLICE.md](docs/art/SLICE.md)): the exact list of sheets to make, prompts in the hero's real colours, Studio settings, a licence check and a weighted scorecard for judging B against D.
+
+### Changed
+- Milestones renumbered: First Light splits in two. 0.8 is the slice (this release), 0.9 the full pass in the winning style, Under Stone 0.10, Steady Hands 0.11.
+- Without a saved choice, the game starts in Sprites if the manifest lists sheets (the old behaviour) and in Classic otherwise.
+
+### Performance
+- Polished renders through caches: each character's outlined image is redrawn at most every 66 ms, at most 4 per frame (the hero always); props are cached per variant, sway pose and day/night; ground tiles are pre-scaled. Measured in headless Chrome at the village: Classic about 1.7–2.2 ms per frame, Polished 4.0 ms (5.8 ms before caching).
+
+### Developer
+- `G.renderMs` (smoothed time spent in `render()`), and `ART.noOutline`, `noTiles` and `noBld` to switch parts of Polished off while profiling. See [TESTING](docs/TESTING.md).
+
+### Compatibility
+- No save changes. The art style lives under its own key, `sigilward.settings.v1`, and is never part of a save or save code. Saves from 0.7.0 load (tested).
+- No world-generation changes.
 
 ## [0.7.0] — 2026-12-11 · Together
 
@@ -274,6 +302,7 @@ timeline
 - Sprite override layer with `assets/sprites/manifest.json` and a written spec.
 
 [Unreleased]: https://github.com/CptNope/Sigilward/compare/main...HEAD
+[0.8.0]: https://github.com/CptNope/Sigilward/pull/7
 [0.7.0]: https://github.com/CptNope/Sigilward/pull/6
 [0.6.0]: https://github.com/CptNope/Sigilward/pull/5
 [0.5.0]: https://github.com/CptNope/Sigilward/pull/4

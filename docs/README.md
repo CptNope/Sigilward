@@ -8,7 +8,7 @@
 | Balancing | [GAMEPLAY.md](GAMEPLAY.md) and [DATA-TABLES.md](DATA-TABLES.md) |
 | Touching the map | [WORLD-GENERATION.md](WORLD-GENERATION.md), then the [world fingerprint check](TESTING.md#world-fingerprint-check) |
 | Touching saves | [SAVE-FORMAT.md](SAVE-FORMAT.md) |
-| Making sprites | [../assets/sprites/SPRITES.md](../assets/sprites/SPRITES.md) |
+| Making sprites | [../assets/sprites/SPRITES.md](../assets/sprites/SPRITES.md), then the [art slice kit](art/SLICE.md) |
 
 ```mermaid
 flowchart LR
@@ -26,6 +26,7 @@ flowchart LR
   R --> CL[CHANGELOG]
   R --> SP[SPRITES]
   CG --> ST[STORY]
+  SP --> SL[art/SLICE]
 ```
 
 | Doc | Kind | Kept current by |
@@ -39,3 +40,4 @@ flowchart LR
 | [TESTING.md](TESTING.md) | How-to | Hand |
 | [DATA-TABLES.md](DATA-TABLES.md) | Generated reference | `node tools/gen-data-tables.mjs` |
 | [adr/](adr/README.md) | Decisions | One new file per decision; never edited after acceptance |
+| [art/SLICE.md](art/SLICE.md) | How-to and scorecard | Hand, until the slice is judged |
