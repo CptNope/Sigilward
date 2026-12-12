@@ -72,6 +72,24 @@ for (const [k, m] of Object.entries(sprites)) {
     if (n > cols) err(k, `${a}: ${n} frames but the sheet has ${cols} columns`);
     if (!(an.fps > 0)) warn(k, `${a}: no fps, the game uses 8`);
   }
+  // v0.11: recolour ramps for the Wardrobe, and where the cape sits for the player's sigil
+  if (m.swap) {
+    const hex = /^#[0-9a-f]{6}$/i;
+    if (typeof m.swap !== 'object' || !m.swap.colours) err(k, 'swap needs "base" and "colours" (made by sheets.py build)');
+    else for (const [part, ramp] of Object.entries(m.swap.colours)) {
+      if (!hex.test(m.swap.base?.[part] || '')) err(k, `swap: no base colour for "${part}"`);
+      if (!Array.isArray(ramp) || !ramp.every((c) => hex.test(c))) err(k, `swap: "${part}" must be a list of #rrggbb colours`);
+    }
+    if (k !== 'hero') warn(k, 'swap is only used for the hero');
+  }
+  if (m.sigil) {
+    if (!(m.sigil.size > 0)) err(k, 'sigil.size must be positive');
+    for (const [a, pts] of Object.entries(m.sigil.at || {})) {
+      if (!anims[a]) warn(k, `sigil: animation "${a}" is not in the sheet`);
+      else if (!Array.isArray(pts) || pts.length !== (anims[a].frames || 1)) err(k, `sigil: "${a}" needs one point per frame`);
+      else if (pts.some((p) => !Array.isArray(p) || p[0] < 0 || p[0] > fw || p[1] < 0 || p[1] > fh)) err(k, `sigil: a point in "${a}" is outside the frame`);
+    }
+  }
   if (HUMANOID.test(k) && dirs !== 4) warn(k, 'characters look best with 4 directions');
   if (HUMANOID.test(k) && !anims.walk) warn(k, 'no "walk" animation: the character will slide');
 }

@@ -7,6 +7,7 @@
   "scripts": {
     "check": "node tools/check.mjs",
     "smoke": "node tools/smoke.mjs",
+    "guides": "node tools/pose-guides.mjs",
     "test": "node tools/check.mjs && node tools/smoke.mjs"
   },
   "devDependencies": {

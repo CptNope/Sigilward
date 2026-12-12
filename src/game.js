@@ -3,7 +3,7 @@ import { G } from './state.js';
 import { TILE, WW, WH, LVL, YSQ, DAY_LEN, SAVE_KEY, OLD_SAVE_KEYS, TAU } from './config.js';
 import { B, BIOME, ENEMIES, SPAWN, BEASTS, MOUNTS, ALLIES, DEN_TYPES, QUESTS, PROJ, PET_NAMES, TIPS, RAR, makeItem, bumpItemId, WARDENS, TALENTS, CAP_COST, ALLY_SKILLS, PET_SKILLS, bondLevel, MATS, NODE_REGROW_DAYS, ELIXIRS, RECIPES, REFORGE_MAX, reforgeCost, MARK_NAMES, BOUNTY_MAX, WEATHER, WEATHER_BY_BIOME, DEN_LORDS, DUNGEON_NAMES, HUNGER, LOYALTY_XP, loyaltyLevel, LOYALTY_GAIN, ALLY_SKILLS2, STANCES, MOUNT_UPGRADES } from './data.js';
 import { ELDER, STORY, ECHOES, NPCS, SIDE, RUMOURS, ALLY_TALK, BANTER } from './story.js';
-import { addLooks } from './art.js';
+import { addLooks, setHeroLook, LOOK_PARTS } from './art.js';
 import { genWorld, genDungeon, blockedAt, tileIndex, findPath, DEEP_DENS, HAZ } from './world.js';
 import { clamp, lerp, dist, angDiff, rng, pick } from './util.js';
 import { Input } from './input.js';
@@ -179,12 +179,22 @@ export function newGame(seed) {
   G.scene = 'world'; G.dungeon = null; G.delved = new Set();
   G.side = {}; G.flags = {}; G.lore = new Set(); G.stats = { bounties: 0 }; G.dlgQ = []; G.sayQ = []; G.banterT = 70; G.loyT = 0;
   G.harvested = {}; G.bounties = []; G.bountyTaken = new Set(); G.weather = { type: 'clear', k: 0, t: 0, dur: 90 }; G.flash = 0;
+  setLook({}); // v0.11: the Wardrobe's colours and sigil
   G.player = makePlayer(G.start.x, G.start.y); Object.assign(G.player, { ai: 'melee', range: 34, cdBase: 0.5 }); recalc(G.player);
   G.ctrl = G.player; Pilot.reset(); G.player.hp = G.player.maxHp; G.player.mp = G.player.maxMp;
   G.player.bag.push(makeItem(rng(G.seed), 1, 'weapon'));
   G.ents.push(G.player); G.mountEnt = null;
   G.cam.x = G.player.x; G.cam.y = G.player.y;
   syncParty();
+}
+// v0.11 Wardrobe: the player's colours (hex) and 16 × 16 sigil (256 digits), checked on the way in
+export function setLook(look) {
+  const ok = {};
+  for (const k of LOOK_PARTS) if (/^#[0-9a-f]{6}$/i.test(look?.[k] || '')) ok[k] = look[k].toLowerCase();
+  if (/^[0-8]{256}$/.test(look?.sigil || '')) ok.sigil = look.sigil;
+  G.look = ok; setHeroLook(ok);
+  if (G.player) G.player._oc = null; // the polished style's cached outline image
+  UI.refreshCrest?.();
 }
 export function migrateSave() {
   try {
@@ -209,6 +219,7 @@ export function saveGame(quiet = true) {
     mats: p.mats, elix: p.elix, harvested: G.harvested, bounties: G.bounties, bountyTaken: [...G.bountyTaken], buffs: G.buffs,
     delved: [...G.delved],
     side: G.side, flags: G.flags, lore: [...G.lore], stats: G.stats,
+    look: G.look,
   };
   if (dg) { data.dens = dg.surface.world.dens.filter((d) => d.hp != null).map((d) => [d.id, d.hp]); data.player.riding = null; }
   G.fog = fogNow;
@@ -235,6 +246,7 @@ export function loadGame() {
   if (d.buffs) Object.assign(G.buffs, { might: d.buffs.might || 0, ward: d.buffs.ward || 0, swift: d.buffs.swift || 0 });
   G.side = {}; for (const [id, st] of Object.entries(d.side || {})) if (SIDE.some((q) => q.id === id) && st) G.side[id] = st;
   G.flags = d.flags || {}; G.stats = Object.assign({ bounties: 0 }, d.stats);
+  setLook(d.look || {});
   G.lore = new Set([...(d.lore || []), ...G.wardensDown]); // Wardens broken before 0.5 can be re-read in the Journal
   try { G.fog = unpackFog(d.fog); } catch (e) { /* fog lost, fine */ }
   G.cam.x = p.x; G.cam.y = p.y; p.lvv = levelAtXY(p.x, p.y);

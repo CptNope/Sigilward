@@ -353,3 +353,46 @@ body.uiscaled #dialog { width: min(760px, calc((100vw - 24px) / var(--uiscale, 1
 body.uiscaled #toasts { width: clamp(220px, calc((100vw - 700px * var(--uiscale, 1)) / var(--uiscale, 1)), 520px); }
 /* phones: no room to grow the HUD; menus, dialogue, toasts and captions still scale */
 @media (max-width: 600px) { body.uiscaled #pf, body.uiscaled #mm, body.uiscaled #party, body.uiscaled #quests, body.uiscaled #buffs, body.uiscaled #abar, body.uiscaled #p2hud, body.uiscaled #bossbar, body.uiscaled #menubtns { zoom: 1; } }
+
+/* ---------- Wardrobe (v0.11) ---------- */
+.lvl { position: relative; }
+#crest { position: absolute; right: -6px; bottom: -6px; width: 24px; height: 24px; image-rendering: pixelated; background: #10181f; border: 1.5px solid var(--gold); border-radius: 6px; }
+.wardrobe #wpreview { width: 220px; height: 220px; display: block; margin: 0 auto; background: radial-gradient(circle at 50% 70%, #2d4a35, #18242c 70%); border-radius: 50%; border: 1px solid var(--edge); }
+.wrow { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 8px; margin: 6px 0; }
+.wrow > span { color: var(--mute); font-weight: 600; }
+.wsw { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.wsw button { width: 30px; height: 30px; min-height: 30px; padding: 0; border-radius: 7px; background: var(--c); border: 2px solid rgba(0, 0, 0, .5); }
+.wsw button.on { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(242, 193, 78, .4); }
+.wsw button.erase { width: auto; padding: 0 10px; background: linear-gradient(#2a3a46, #1e2a34); }
+.wsw input[type=color] { width: 36px; height: 30px; padding: 0; border: 1px solid var(--edge); border-radius: 7px; background: none; }
+.wardrobe #wsigil { width: 256px; height: 256px; max-width: 100%; display: block; image-rendering: pixelated; border: 1px solid var(--edge); border-radius: 8px; touch-action: none; cursor: crosshair; }
+.wsw.brush { margin: 8px 0; }
+
+/* ---------- Sprite Workshop (v0.11) ---------- */
+#workshop { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); overflow-y: auto; z-index: 40; background: var(--panel2); border-left: 1px solid var(--edge); padding: 10px 14px 24px; -webkit-user-select: none; user-select: none; box-shadow: -10px 0 30px rgba(0, 0, 0, .35); }
+#workshop header { display: flex; align-items: center; gap: 10px; position: sticky; top: -10px; background: var(--panel2); padding: 6px 0; z-index: 1; }
+#workshop h2 { font: 900 19px var(--disp); color: var(--gold); margin: 0; flex: 1; }
+#workshop h3 { font: 700 15px var(--disp); color: var(--gold); margin: 14px 0 6px; }
+#workshop h3 small, #workshop .muted { color: var(--mute); font: 400 13px var(--ui); }
+#workshop section { border-top: 1px solid rgba(242, 193, 78, .15); }
+#workshop .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+#workshop button { min-height: 32px; padding: 5px 10px; font-size: 13px; }
+#workshop button.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+#workshop button.primary { background: var(--gold); color: #1a1408; }
+#workshop select, #workshop input[type=number], #workshop input:not([type]) { background: #0d1319; color: var(--ink); border: 1px solid var(--edge); border-radius: 6px; padding: 4px 6px; font: 13px var(--ui); }
+#workshop input[type=number] { width: 64px; }
+#workshop .wrowx { display: flex; gap: 8px; align-items: center; }
+#workshop .wrowx input { flex: 1; }
+#workshop .chk { display: inline-flex; gap: 4px; align-items: center; font-size: 13px; color: var(--mute); }
+#workshop .file { display: inline-flex; align-items: center; min-height: 32px; padding: 5px 10px; font: 600 13px var(--ui); border: 1px solid var(--edge); border-radius: 8px; cursor: pointer; background: linear-gradient(#2a3a46, #1e2a34); }
+#workshop .tune { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--mute); }
+#workshop canvas { display: block; max-width: 100%; border-radius: 8px; image-rendering: pixelated; }
+#wstage { border: 1px solid var(--edge); }
+#wedit { touch-action: none; cursor: crosshair; outline: none; border: 1px solid var(--edge); background: #121a20; }
+#wedit:focus-visible { border-color: var(--gold); }
+#workshop .wpal div { display: flex; flex-wrap: wrap; gap: 3px; margin: 2px 0 6px; }
+#workshop .wpal small { color: var(--mute); font-size: 12px; }
+#workshop .wpal button { width: 20px; height: 20px; min-height: 20px; padding: 0; border-radius: 4px; background: var(--c); border: 1px solid rgba(0, 0, 0, .6); }
+#workshop .wpal button.on { outline: 2px solid var(--gold); }
+#workshop code { font-size: 12px; color: #cfe8ff; }
+#workshop kbd { margin-left: 3px; }

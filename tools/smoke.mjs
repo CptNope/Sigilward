@@ -68,9 +68,29 @@ try {
     const r = await E(() => { const G = __G, d = G.world.dens.find((d) => d.type === 'tomb' || d.type === 'pit' || d.type === 'crag'); G.cleared.add(d.id); G.player.x = d.x; G.player.y = d.y + 30; __Game.enterDungeon(d); const f1 = G.world.floor; __Game.doInteract({ type: 'ascend', kind: 'down' }); const out = [f1, G.world.floor, !!G.ents.find((e) => e.kind === 'boss')]; __Game.exitDungeon(true); return out; });
     await wait(300); expect(r[0] === 1 && r[1] === 2 && r[2], 'floors: ' + r); return 'floor 1 → 2, lord present';
   });
+  await step('Wardrobe (0.11)', async () => {
+    await page.keyboard.press('Escape'); await wait(150); await page.click('[data-a="openwardrobe"]'); await wait(200);
+    await page.click('[data-w="preset"][data-k="Crown"]'); await page.click('[data-w="col"][data-k="cape"][data-v="#2f5a94"]'); await wait(150);
+    const box = await page.locator('#wsigil').boundingBox(); await page.mouse.click(box.x + 8, box.y + box.height - 8); await wait(100);
+    const L = await E(() => __G.look); expect(L.cape === '#2f5a94' && /^[0-8]{256}$/.test(L.sigil) && L.sigil[15 * 16] !== '0' && L.sigil[15 * 16 + 15] !== '0', 'look: ' + JSON.stringify(L).slice(0, 80));
+    expect(await E(() => !document.getElementById('crest').hidden), 'no crest on the HUD'); await page.keyboard.press('Escape'); return 'cape, mirrored sigil, crest';
+  });
+  await step('Sprite Workshop (0.11)', async () => {
+    await page.keyboard.press('F9'); await page.waitForSelector('#workshop'); await wait(300);
+    const r = await E(async () => { const a = await import('./src/art.js'); return [a.getSprite('hero')?.meta.frameW, a.ART.mode]; });
+    expect(r[0] > 0 && r[1] === 'sprites', 'baked hero not in the world: ' + r);
+    await page.selectOption('[data-ws="anim"]', 'walk'); const ed = await page.locator('#wedit').boundingBox();
+    await page.mouse.click(ed.x + 20, ed.y + 20); await page.keyboard.press('Control+KeyZ'); await wait(100);
+    await page.keyboard.press('F9'); await wait(200); expect(!(await page.$('#workshop')), 'workshop did not close');
+    const after = await E(async () => (await import('./src/art.js')).ART.mode); expect(after !== 'sprites' || r[1] === after, 'art style not restored'); return `hero ${r[0]} px frames, edit + undo, closed`;
+  });
+  await step('Pose guides (0.11)', async () => {
+    const r = await E(async () => { const g = await import('./src/guides.js'); const out = {}; for (const k of ['hero', 'wolf', 'treant']) { const b = g.buildGuides(k, { hi: 128 }); out[k] = [b.frames.length, b.frames.filter((f) => f.hi).length, b.entry.frameW]; } return out; });
+    expect(r.hero[0] === 88 && r.wolf[0] === 17 && r.treant[2] >= 96, 'guides: ' + JSON.stringify(r)); return Object.entries(r).map(([k, v]) => `${k} ${v[1]}/${v[0]}`).join(', ');
+  });
   await step('Save and continue', async () => {
     await E(() => { __G.player.gold = 4321; __Game.saveGame(); }); await page.reload(); await page.waitForSelector('#continue', { state: 'visible' });
-    await page.click('#continue'); await wait(1000); const g = await E(() => __G.player.gold); expect(g === 4321, 'gold ' + g); return 'gold kept';
+    await page.click('#continue'); await wait(1000); const g = await E(() => [__G.player.gold, __G.look.cape]); expect(g[0] === 4321 && g[1] === '#2f5a94', 'after load: ' + g); return 'gold and look kept';
   });
   await step('Phone viewport', async () => {
     const m = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const p = await m.newPage(); watch(p);

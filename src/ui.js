@@ -11,7 +11,8 @@ import { isNight } from './render.js';
 import { sfx, toggleMute, toggleMusic, musicEnabled, muted, setCaptionHook } from './audio.js';
 import { S, setSetting, resetSettings, onSetting, danger } from './settings.js';
 import { Input, BINDABLE, P2_BINDABLE, keysFor, padFor, p2KeysFor, keyName, padName, bindKey, bindPad, bindP2Key, p2PadFor } from './input.js';
-import { drawEntity } from './art.js';
+import { drawEntity, sigilImage } from './art.js';
+import * as Wardrobe from './wardrobe.js';
 
 const $ = (s) => document.querySelector(s);
 let worldImg = null, fogCv = null, fogDirty = true, fogT = 0, hudT = 0, lastRegion = '', bannerT = 0;
@@ -66,6 +67,13 @@ export function initHUD() {
     ['potion', 'Draught', 'F'], ['mount', 'Mount', 'R'], ['cmd', 'Orders', '1 2 3'],
   ].map(([k, n, key]) => `<div class="slot" data-slot="${k}"><i class="ic ic-${k}"></i><em></em><span class="nm">${n}</span><kbd>${key}</kbd><b class="cnt"></b></div>`).join('');
   refreshKeyLabels();
+}
+// v0.11: the player's sigil on the level badge
+export function refreshCrest() {
+  const cv = $('#crest'); if (!cv) return;
+  const img = sigilImage(), x = cv.getContext('2d');
+  cv.hidden = !img; x.clearRect(0, 0, cv.width, cv.height);
+  if (img) { x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0, cv.width, cv.height); }
 }
 // v0.10: key caps follow the player's bindings
 export function refreshKeyLabels() {
@@ -220,7 +228,7 @@ function renderPanel() {
     case 'bag': {
       title = 'Pack'; sub = `${p.bag.length} / 24 items`;
       const gear = ['weapon', 'armor', 'charm'].map((s) => p.gear[s] ? itemCard(p.gear[s], '<span class="tag">Equipped</span>') : `<div class="item empty"><div><b>No ${s}</b><small>Equip one from your pack</small></div></div>`).join('');
-      body = `<div class="cols"><section><h3>Equipped</h3>${gear}<h3>Stats</h3><dl class="stats"><dt>Health</dt><dd>${p.maxHp}</dd><dt>Attack</dt><dd>${Math.round(p.atk)}</dd><dt>Defence</dt><dd>${Math.round(p.def)}</dd><dt>Mana</dt><dd>${p.maxMp}</dd><dt>Speed</dt><dd>${Math.round(p.spd)}</dd><dt>Gold</dt><dd>${p.gold}</dd><dt>Draughts</dt><dd>${p.potions}</dd><dt>Treats</dt><dd>${p.treats}</dd></dl></section>
+      body = `<div class="cols"><section><h3>Equipped</h3>${gear}<h3>Stats</h3><dl class="stats"><dt>Health</dt><dd>${p.maxHp}</dd><dt>Attack</dt><dd>${Math.round(p.atk)}</dd><dt>Defence</dt><dd>${Math.round(p.def)}</dd><dt>Mana</dt><dd>${p.maxMp}</dd><dt>Speed</dt><dd>${Math.round(p.spd)}</dd><dt>Gold</dt><dd>${p.gold}</dd><dt>Draughts</dt><dd>${p.potions}</dd><dt>Treats</dt><dd>${p.treats}</dd></dl><div class="row"><button data-a="openwardrobe">Wardrobe: colours and sigil</button></div></section>
       <section><h3>Elixirs</h3>${Object.keys(ELIXIRS).some((k) => p.elix[k]) ? Object.entries(ELIXIRS).filter(([k]) => p.elix[k]).map(([k, e]) => `<div class="card" style="--rc:${e.col}"><div><b>${e.name} ×${p.elix[k]}</b><span>${e.desc}</span></div><button data-a="elixir" data-k="${k}">Drink</button></div>`).join('') : '<p class="muted">Brew elixirs at any market’s Alchemy tab.</p>'}
       <h3>Materials</h3><p class="mats">${Object.entries(MATS).map(([k, m]) => `<span style="--mc:${m.col}"><i></i>${m.name} <b>${p.mats[k] || 0}</b></span>`).join('')}</p>
       <h3>Pack</h3>${G.party.allies.length ? '<p class="muted">Companions can carry a weapon and armour too: give them from the Party menu (P).</p>' : ''}${p.bag.length ? p.bag.map((it) => itemCard(it, `<button data-a="equip" data-id="${it.id}">Equip</button>`, compare(it))).join('') : '<p class="muted">Nothing yet. Monsters, dens and chests drop gear.</p>'}</section></div>`;
@@ -258,7 +266,7 @@ function renderPanel() {
         const have = G.party.allies.includes(key), on = G.party.active.includes(key);
         const btn = !have ? `<button data-a="recruit" data-k="${key}" ${p.gold < a.price ? 'disabled' : ''}>Recruit ${money(a.price)}</button>` : `<button data-a="ally" data-k="${key}">${on ? 'Send to rest' : 'Bring along'}</button>`;
         return `<div class="card hire ${on ? 'on' : ''}"><canvas class="por" data-art="${a.art}"></canvas><div><b>${a.name}</b><small>${a.cls}</small><span>${a.role}</span></div>${btn}</div>`;
-      }).join('')}</div><div class="row"><button data-a="rest" class="big">Rest until morning · heal party · save</button><span class="muted">Gold: ${money(p.gold)}</span></div>`;
+      }).join('')}</div><div class="row"><button data-a="rest" class="big">Rest until morning · heal party · save</button><button data-a="openwardrobe">Wardrobe</button><span class="muted">Gold: ${money(p.gold)}</span></div>`;
       break;
     }
     case 'stable': {
@@ -342,12 +350,18 @@ function renderPanel() {
       <div class="row"><button data-a="opensettings" class="big">Settings</button></div><p class="muted">Text size, screen shake, colour-blind telegraphs, captions, controls and co-op.</p>
       <h3>Art style <small>V</small></h3><div class="row artmodes">${ART_MODES.map((m) => `<button data-a="art" data-k="${m}" class="${ART.mode === m ? 'on' : ''}">${ART_NAMES[m]}</button>`).join('')}</div>
       <p class="muted">Comparing styles for the sprite pass. Sprites uses any sheets in the manifest${spriteCount() ? ` (${spriteCount()} loaded)` : ' (none yet)'} and polished vector for everything else.</p>
+      <div class="row"><button data-a="openwardrobe">Wardrobe</button><button data-a="workshop" title="For artists: preview, touch up and repaint sprite sheets (F9)">Sprite Workshop</button></div>
       <h3>Local co-op</h3>${G.p2 ? `<p>Player 2 is playing as <b>${esc(Pilot.bodyOf(G.p2.key)?.name || 'no one yet')}</b> ${G.p2.idx === 'kb' ? 'on the keyboard' : `on controller ${G.p2.idx + 1}`}.</p><div class="row"><button data-a="p2leave">Remove Player 2</button></div>` : `<p class="muted">${S.p2keys ? 'Player 2 is set to the keyboard: press <b>Enter</b> to join.' : 'Plug in a second controller and press <b>Start</b> on it to join as Player 2, or put Player 2 on the keyboard in Settings.'} Player 2 plays one of your allies or your pet; you keep the hero.</p>`}
       <p class="muted">${S.p2keys ? `Player 2 keys: ${p2Line()}` : 'Player 2: left stick move · right stick aim · A attack · X skill · Y second skill · B roll · LB revive · LT draught · RB switch · Back leave.'}</p>
       <h3>Backup</h3><p class="muted">Your journey lives in this browser. Copy a save code to keep it safe or move it to another device.</p>
       <div class="row"><button data-a="copysave">Copy save code</button><button data-a="loadsave">Load from code</button></div>
       <textarea id="savecode" rows="3" spellcheck="false" placeholder="Paste a save code here, then press Load from code"></textarea>
       <div class="row"><button data-a="save" class="big">Save now</button><button data-a="music">Music: ${musicEnabled() ? 'on' : 'off'}</button><button data-a="resume" class="big">Resume</button></div></section></div>`;
+      break;
+    }
+    case 'wardrobe': {
+      title = 'Wardrobe'; sub = 'Your colours and your sigil';
+      body = Wardrobe.body();
       break;
     }
     case 'settings': {
@@ -364,6 +378,7 @@ function renderPanel() {
   el.innerHTML = `<div class="sheet ${k}"><header><div><h2>${esc(title)}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}</div>${k !== 'dead' ? '<button class="x" data-a="close" aria-label="Close">Close <kbd>Esc</kbd></button>' : ''}</header><div class="body">${body}</div></div>`;
   for (const cv of el.querySelectorAll('canvas.por')) portrait(cv, cv.dataset.art);
   if (k === 'map') drawBigMap();
+  if (k === 'wardrobe') Wardrobe.init(el);
 }
 
 // tiny live portrait using the in-game vector art
@@ -455,6 +470,8 @@ export function initPanels() {
       case 'echo': Game.replayEcho(key); return;
       case 'p2leave': Pilot.leave(); break;
       case 'opensettings': openPanel('settings'); sfx('ui'); return;
+      case 'openwardrobe': openPanel('wardrobe'); sfx('ui'); return;
+      case 'workshop': closePanel(); import('./workshop.js').then((w) => w.openWorkshop()); return;
       case 'stab': settingsTab = key; break;
       case 'set': { const v = b.dataset.v; setSetting(key, v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v); if (key === 'textScale') applyTextScale(); break; }
       case 'bind': {

@@ -35,19 +35,89 @@ export async function loadSprites(base = 'assets/sprites/') {
     }));
   } catch (e) { /* no manifest: vector art only */ }
 }
+// v0.11: the Sprite Workshop swaps sheets in and out while the game runs (img may be a canvas)
+export function setSprite(key, img, meta) { SPR[key] = { img, meta }; }
+export function dropSprite(key) { delete SPR[key]; }
+export const getSprite = (key) => SPR[key];
 const dir4 = (f) => { const c = Math.cos(f), s = Math.sin(f); return Math.abs(c) > Math.abs(s) ? (c > 0 ? 2 : 1) : (s > 0 ? 0 : 3); }; // down,left,right,up
 function drawSprite(ctx, sp, e, x, y, s) {
   const m = sp.meta, anims = m.anims || {};
-  const an = anims[e.anim] || anims.idle || { row: 0, frames: 1, fps: 1 };
+  const name = anims[e.anim] ? e.anim : 'idle', an = anims[name] || { row: 0, frames: 1, fps: 1 };
   const fw = m.frameW, fh = m.frameH, sc = s * (m.scale || 1) * (e.size || 1);
-  let row = an.row || 0, flip = false;
-  if ((m.dirs || 1) === 4) row += dir4(e.face ?? Math.PI / 2);
+  let row = an.row || 0, flip = false, dir = 0;
+  if ((m.dirs || 1) === 4) { dir = dir4(e.face ?? Math.PI / 2); row += dir; }
   else { const left = Math.cos(e.face ?? 0) < 0; flip = m.facesLeft ? !left : left; }
   const t = e.animClock ?? 0, n = an.frames || 1;
   const fr = an.loop === false ? Math.min(n - 1, Math.floor(t * (an.fps || 8))) : Math.floor(t * (an.fps || 8)) % n;
+  const hero = e.art === 'hero';
   ctx.save(); ctx.imageSmoothingEnabled = !m.pixel; ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
-  ctx.drawImage(sp.img, fr * fw, row * fh, fw, fh, -(m.anchorX ?? fw / 2) * sc, -(m.anchorY ?? fh) * sc, fw * sc, fh * sc);
+  const ox = -(m.anchorX ?? fw / 2) * sc, oy = -(m.anchorY ?? fh) * sc;
+  ctx.drawImage(hero ? heroSheet(sp) : sp.img, fr * fw, row * fh, fw, fh, ox, oy, fw * sc, fh * sc);
+  // the player's sigil on the cape, where the pose guides say the cape is (seen from behind only)
+  const at = hero && dir === 3 && SIGIL && m.sigil && m.sigil.at?.[name]?.[fr];
+  if (at) { const z = m.sigil.size * sc; ctx.imageSmoothingEnabled = false; ctx.drawImage(SIGIL, ox + at[0] * sc - z / 2, oy + at[1] * sc - z / 2, z, z); }
   ctx.restore();
+}
+
+// ---------------- The player's look (v0.11 Wardrobe) ----------------
+// Colours and a 16 × 16 sigil, saved with the journey. Vector styles repaint the hero from HUM.hero; sprite
+// sheets are recoloured through the manifest's "swap" ramps (made by the ComfyUI build step).
+export const LOOK_PARTS = ['tunic', 'cape', 'hair', 'skin', 'trim', 'pants'];
+let HERO0 = null, LOOK = {}, lookSig = '', SIGIL = null;
+export const heroLookDefaults = () => ({ ...(HERO0 || HUM.hero) });
+export function setHeroLook(look = {}) {
+  HERO0 = HERO0 || { ...HUM.hero };
+  LOOK = look || {};
+  for (const k of LOOK_PARTS) HUM.hero[k] = /^#[0-9a-f]{6}$/i.test(LOOK[k] || '') ? LOOK[k] : HERO0[k];
+  SIGIL = sigilCanvas(LOOK.sigil);
+  HUM.hero.sigil = SIGIL;
+  lookSig = JSON.stringify(LOOK);
+}
+export const sigilImage = () => SIGIL;
+// A sigil is 16 rows of 16 cells, each a digit 0–8: 0 is clear, 1–8 index SIGIL_COLOURS
+export const SIGIL_COLOURS = ['#f2c14e', '#f4efe4', '#e04a3f', '#4fa3f0', '#7ef08a', '#b48cf0', '#1a1408', '#8a6238'];
+export function sigilCanvas(code) {
+  if (typeof code !== 'string' || !/^[0-8]{256}$/.test(code) || /^0+$/.test(code) || typeof document === 'undefined') return null;
+  const c = document.createElement('canvas'); c.width = c.height = 16;
+  const x = c.getContext('2d');
+  for (let i = 0; i < 256; i++) { const v = +code[i]; if (v) { x.fillStyle = SIGIL_COLOURS[v - 1]; x.fillRect(i % 16, i >> 4, 1, 1); } }
+  return c;
+}
+const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+function hsl([r, g, b]) {
+  r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1)), h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, s, l];
+}
+function rgbOf([h, s, l]) {
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return [r, g, b].map((v) => Math.round((v + m) * 255));
+}
+// Each colour of a part's ramp keeps its distance in lightness and saturation from the part's base colour
+function heroSheet(sp) {
+  const sw = sp.meta.swap;
+  if (!sw || !sw.colours || !Object.keys(LOOK).some((k) => LOOK_PARTS.includes(k) && LOOK[k])) return sp.img;
+  if (sp._lookSig === lookSig && sp._lookImg) return sp._lookImg;
+  const map = new Map();
+  for (const [part, ramp] of Object.entries(sw.colours)) {
+    const want = LOOK[part], base = sw.base?.[part]; if (!want || !base || want.toLowerCase() === base.toLowerCase()) continue;
+    const B = hsl(hexRgb(base)), T = hsl(hexRgb(want));
+    for (const c of ramp) {
+      const C = hsl(hexRgb(c)), clamp = (v) => Math.max(0, Math.min(1, v));
+      map.set(parseInt(c.slice(1), 16), rgbOf([T[0], clamp(T[1] * (B[1] > 0.05 ? 0.5 + 0.5 * C[1] / B[1] : 1)), clamp(T[2] + C[2] - B[2])]));
+    }
+  }
+  const w = sp.img.width, h = sp.img.height, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const x = cv.getContext('2d'); x.drawImage(sp.img, 0, 0);
+  if (map.size) {
+    const im = x.getImageData(0, 0, w, h), d = im.data;
+    for (let p = 0; p < d.length; p += 4) { if (!d[p + 3]) continue; const to = map.get((d[p] << 16) | (d[p + 1] << 8) | d[p + 2]); if (to) { d[p] = to[0]; d[p + 1] = to[1]; d[p + 2] = to[2]; } }
+    x.putImageData(im, 0, 0);
+  }
+  sp._lookSig = lookSig; sp._lookImg = cv;
+  return cv;
 }
 
 // ---------------- helpers ----------------
@@ -110,7 +180,7 @@ function weapon(ctx, e, o, H) {
   line(ctx, sh.x, sh.y, hx, hy, 3, C(o.tunic));
   const L = w === 'daggers' ? 8 : w === 'axe' ? 13 : 15;
   const tx = hx + Math.cos(ang) * L, ty = hy + Math.sin(ang) * L;
-  if (p >= 0 && p < 0.9) {
+  if (p >= 0 && p < 0.9 && !e.guide) { // the swoosh is an effect: pose guides leave it out
     ctx.beginPath(); ctx.arc(sh.x, sh.y, L + 6, -2.0, ang); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.stroke();
   }
   if (w === 'axe') {
@@ -170,7 +240,10 @@ function humanoid(ctx, e, o) {
     if (front) { ctx.fillRect(-2.6, hy - 0.8, 1.5, 1.8); ctx.fillRect(1.1, hy - 0.8, 1.5, 1.8); }
     else { ctx.fillRect(1.7, hy - 0.8, 1.5, 1.8); ctx.fillRect(3.9, hy - 0.8, 1.3, 1.8); }
   }
-  if (o.cape && back) poly(ctx, [-5, -24 + H, 5, -24 + H, 6 - run, -9 + H, -6 - run, -9 + H], C(o.cape));
+  if (o.cape && back) {
+    poly(ctx, [-5, -24 + H, 5, -24 + H, 6 - run, -9 + H, -6 - run, -9 + H], C(o.cape));
+    if (o.sigil && !FL) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(o.sigil, -3.5 - run * 0.5, -20.5 + H, 7, 7); ctx.restore(); } // v0.11: the player's sigil
+  }
   if (o.shield && !back) { rr(ctx, -9, -22 + H, 8, 11, 3); ctx.fillStyle = C(o.shield); ctx.fill(); circ(ctx, -5, -16.5 + H, 1.6, C('#d9c27a')); }
   weapon(ctx, e, o, H);
 }
@@ -464,6 +537,21 @@ function hollowmaw(ctx, e) {
 // ---------------- Entity dispatcher ----------------
 const ENTITY_H = { toad: 22, crab: 22, ram: 30, hollowmaw: 112, treant: 104, wyrm: 80, matriarch: 92, hydra: 74, titan: 100, gryphon: 36, slime: 22, owl: 34, imp: 34, golem: 52, lurker: 26, scorpion: 22, turtle: 22, horse: 34, goat: 30, boar: 22, wolf: 24, lynx: 24, den: 40 };
 export const entityHeight = (e) => (e.riding ? 50 : ENTITY_H[e.art] || 38) * (e.size || 1);
+
+// v0.11: pose guides (guides.js) and the Sprite Workshop draw the vector art on purpose, whatever the
+// art style or the manifest says. withVector() switches the style for one call and always restores it.
+export function withVector(mode, fn) { const keep = ART.mode; ART.mode = mode; try { return fn(); } finally { ART.mode = keep; } }
+export const isHumanoid = (k) => !!HUM[k];
+export const isQuad = (k) => !!QUAD[k];
+export const quadGait = (k) => QUAD[k]?.gait;
+export const humanoidKeys = () => Object.keys(HUM);
+export const lookOf = (k) => HUM[k];
+// A rider on its own (the mount is a separate sheet): the seated pose drawEntityRaw uses on a mount
+export function drawRider(ctx, e, x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(Math.cos(e.face) < 0 ? -s : s, s);
+  humanoid(ctx, { ...e, moving: false }, { ...HUM[e.art], seated: true });
+  ctx.restore();
+}
 
 const MOUNT_LOOK = { horse: ['#8a5a3b', '#2b1d14'], goat: ['#ddd6c6', '#6a6156'], turtle: ['#5f8f5a', '#8a6b3e'], gryphon: ['#c99a5a', '#f4efe4'] };
 const ALLY_HORSE = { knight: ['#e6e1d6', '#8a8070'], ranger: ['#6b4a30', '#2a1d12'], cleric: ['#f2ece0', '#c9b98e'], rogue: ['#2e2a30', '#151316'] };

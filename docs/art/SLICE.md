@@ -7,6 +7,21 @@ The sprite pass starts by making the same small set of art in two styles and jud
 | **D · Polished vector** | Built into the game (0.8) | Press **V** until it says *Polished vector* |
 | **B · AI-assisted sprites** | Jeremy generates; the [Sprite Studio](../../tools/sprite-studio.html) cuts and cleans them | Add the sheets, then press **V** until it says *Sprites* |
 
+## B the new way: repaint the pose guides (0.11)
+
+Since 0.11 the B half doesn't need the prompts below: the game draws its own pose guides and a local ComfyUI repaints them ([ADR-0024](../adr/0024-pose-guides-and-sprite-forge.md)). The guides for the slice's hero and wolf are already in [`art/guides/`](../../art/guides/). On the ComfyUI computer, with the comfyui-sprites skill:
+
+```bash
+python sheets.py ref  --repo . hero          # 4 hero-image candidates → art/refs/hero/candidates.png
+python sheets.py pick --repo . hero 2        # the one you like
+python sheets.py run  --repo . hero          # paints 51 frames (about 25 min on 8 GB) and builds the sheet
+# the same for wolf; then press V in the game until it says Sprites
+```
+
+The guides measure the frames from the vector art, so the sheets come out **64 × 64** for the hero (the sword swing needs the room) and **80 × 48** for the wolf (the lunge), not the 48 × 48 and 64 × 48 in the table below. The grass tiles and the inn still use the prompts and the Studio. Judge with the same scorecard.
+
+The rest of this page is the original kit, kept for tools that can't take a guide image.
+
 ## What to make (about 60 frames)
 
 | Sheet | Studio kind | Layout | Frames | Frame size |

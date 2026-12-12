@@ -29,6 +29,7 @@ ADRs capture *why* the code is the way it is: the context at the time, the optio
 | [0021](0021-art-styles-as-a-setting.md) | Make the art style a per-browser setting; render polished vector through caches | Accepted | 0.8.0 |
 | [0022](0022-floors-puzzles-and-fallback-pathing.md) | Grow dungeons inside the swapped-world scene: cached floors, puzzles as dungeon data, A* only as a fallback | Accepted | 0.9.0 |
 | [0023](0023-settings-offline-and-ci.md) | One settings module; offline play through a network-first service worker; CI with Node tooling but no build | Accepted | 0.10.0 |
+| [0024](0024-pose-guides-and-sprite-forge.md) | Make sprites by repainting the game's own pose guides with ComfyUI; a Sprite Workshop in the game; a Wardrobe for players | Accepted | 0.11.0 |
 
 ## How the decisions connect
 
@@ -67,6 +68,9 @@ flowchart TD
   A21 --> A23[0023 Settings, offline, CI]
   A1 --> A23
   A6 --> A23
+  A20 --> A24[0024 Pose guides, Workshop, Wardrobe]
+  A4 --> A24
+  A21 --> A24
 ```
 
 ## Proposed
@@ -76,7 +80,7 @@ Decisions we expect to need soon:
 | Topic | Trigger |
 | --- | --- |
 | Generator versioning | If a world-shape change is ever unavoidable ([ADR-0006](0006-separate-rng-streams.md)) |
-| Sprite sheet conventions | 0.11: once the [slice scorecard](../art/SLICE.md#scorecard) is filled in, record the winning style, frame size, anchor and palette ([ADR-0020](0020-art-direction-slice.md)) |
+| Sprite sheet conventions | 0.12: once the [slice scorecard](../art/SLICE.md#scorecard) is filled in, record the winning style, frame size, anchor and palette ([ADR-0020](0020-art-direction-slice.md), [ADR-0024](0024-pose-guides-and-sprite-forge.md)) |
 | Online sync model | Before any online co-op work ([ADR-0019](0019-any-player-drives-any-body.md)) |
 | Save slots | 0.12: how slots share one localStorage budget and migrate the current save |
 | A formal `Scene` interface | When a third scene type (interiors, sky) arrives ([ADR-0015](0015-dungeon-scene-swap.md)) |

@@ -80,6 +80,11 @@ addEventListener('visibilitychange', () => { if (document.hidden) Game.saveGame(
 addEventListener('pagehide', () => Game.saveGame());
 window.__G = G; window.__Game = Game; // handy in the console while developing
 
+// v0.11: the Sprite Workshop, for whoever makes the art (F9, the menu, or ?workshop[=key])
+const workshop = () => import('./workshop.js');
+addEventListener('keydown', (e) => { if (e.code === 'F9' && !e.repeat) { e.preventDefault(); workshop().then((w) => (document.getElementById('workshop') ? w.closeWorkshop() : w.openWorkshop())); } });
+if (new URLSearchParams(location.search).has('workshop')) workshop().then((w) => w.openWorkshop());
+
 // Offline play (v0.10): a service worker on GitHub Pages and localhost only. Artifact and preview hosts
 // block service workers, and ?nosw skips it while developing.
 const swHost = /\.github\.io$/.test(location.hostname) || ['localhost', '127.0.0.1'].includes(location.hostname);

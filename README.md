@@ -12,7 +12,7 @@ There is no build step and there are no runtime dependencies: plain ES modules, 
 
 | | |
 | --- | --- |
-| **Version** | 0.10.0 "Steady Hands" ([changelog](CHANGELOG.md)) |
+| **Version** | 0.11.0 "Sigil Forge" ([changelog](CHANGELOG.md)) |
 | **Status** | Playable prototype, vector placeholder art |
 | **Platforms** | Desktop and mobile browsers; keyboard and mouse, gamepad, touch |
 | **Engine** | Hand-written Canvas 2D renderer, no framework |
@@ -116,6 +116,8 @@ mindmap
 | **Switching and co-op** | Press C to take control of an ally or your pet; whoever you leave runs on AI, the hero included. A second controller joins as Player 2 and plays an ally or the pet, with a shared camera, a P2 ring and their own HUD panel | 0.7 |
 | **Art styles** | Press V to switch between Classic vector, Polished vector (outlines, cel shading, painted ground, detailed buildings) and Sprites (your own sheets, Polished for anything without one). Saved per browser | 0.8 |
 | **Settings** | Text size, screen shake, flashes, colour-blind danger markers, captions, hold to attack; rebind every key and controller button for both players; Player 2 on the keyboard. Saved per browser | 0.10 |
+| **Wardrobe** | Pick your hero's tunic, cape, hair, skin, trim and trouser colours and paint a 16 × 16 sigil (mirror drawing, five starting designs). It shows on your cape and your level badge, in every art style, and travels with your save | 0.11 |
+| **Sprite Workshop** | For artists (F9): preview any sheet in the live world, tune anchors and timing, touch up pixels, repaint a frame with your local ComfyUI, save into the repo | 0.11 |
 | **Atmosphere** | Weather by biome (rain, storms with lightning, snow, sandstorms, fog) and a generated soundtrack per region, plus night and boss themes | 0.3 |
 
 Every stat, price and drop rate is listed in [docs/DATA-TABLES.md](docs/DATA-TABLES.md), which is generated from the game data.
@@ -172,6 +174,8 @@ journey
 | All sound · music | N · B | | |
 | **Switch who you control** (hero → allies → pet) | C | R3 (right stick click) | Swap |
 | Art style (Classic → Polished → Sprites) | V | | Menu → Art style |
+| Wardrobe (colours, sigil) | Pack (I) → Wardrobe | | Inn, Menu |
+| Sprite Workshop (for artists) | F9 | | Menu → Sprite Workshop |
 
 These are the defaults. **Menu → Settings → Controls** rebinds any of them, on the keyboard and the controller, and the HUD shows your keys.
 
@@ -254,7 +258,10 @@ Sigilward/
 │   ├── world.js            seeded overworld and dungeon generation, collision (blockedAt), A* (findPath)
 │   ├── game.js             actors, combat, AI, party, bosses, quests, bounties, crafting, weather, saves
 │   ├── render.js           camera, row renderer, markers, night lighting, weather overlay
-│   ├── art.js              vector drawings, art styles (classic, polished, sprites), render caches, sprite override
+│   ├── art.js              vector drawings, art styles (classic, polished, sprites), render caches, sprite override, hero look
+│   ├── guides.js           pose guides: the vector art frame by frame, for ComfyUI and vector-baked sheets
+│   ├── wardrobe.js         the Wardrobe panel: hero colours and the sigil painter
+│   ├── workshop.js         the Sprite Workshop (loaded only when opened)
 │   ├── ui.js               HUD, minimap, panels, world map, Journal, dialogue with choices
 │   ├── input.js            keyboard, mouse, touch stick, gamepads (player 1 and player 2), bindings
 │   ├── settings.js         player settings (sigilward.settings.v1)
@@ -262,10 +269,11 @@ Sigilward/
 │   ├── audio.js            synth SFX, rain and wind beds, generated music
 │   └── util.js             RNG, noise, maths, colour helpers
 ├── assets/sprites/         manifest.json + SPRITES.md (sprite swap guide)
+├── art/                    the ComfyUI sprite pass: art bible, palette, pose guides, workflows (art/README.md)
 ├── assets/fonts/ · icons/  Alegreya SC and Sans (OFL) · app icons
 ├── sw.js · manifest.webmanifest   offline play and install
 ├── docs/                   architecture, AI, world gen, gameplay, saves, testing, ADRs, data tables, art/SLICE.md
-├── tools/                  check.mjs, smoke.mjs (CI), sprite-studio.html, lint-sprites.mjs, gen-data-tables.mjs, world-fingerprint.mjs
+├── tools/                  check.mjs, smoke.mjs (CI), pose-guides.mjs, sprite-studio.html, lint-sprites.mjs, gen-data-tables.mjs, world-fingerprint.mjs
 ├── .github/workflows/      ci.yml: checks and smoke test on every PR
 ├── CHANGELOG.md · ROADMAP.md · CONTRIBUTING.md · LICENSE
 ```
@@ -290,11 +298,14 @@ Sigilward/
 
 Every drawable has a key (`hero`, `horse`, `wolf`, `treant`, `prop_1`, `bld_inn`, `tile_grass`…). Drop a PNG into `assets/sprites/`, list it in `manifest.json`, and reload. Anything not listed keeps its vector art, so you can switch over one sprite at a time. Sheets show in the **Sprites** art style (V), which the game picks by itself when the manifest lists any.
 
-Two tools help:
+The art is made with a local ComfyUI by **repainting pose guides** that the game draws from its own vector art, so every direction matches and every animation really moves: [art/README.md](art/README.md) walks through it ([ADR-0024](docs/adr/0024-pose-guides-and-sprite-forge.md)).
 
 | Tool | Use |
 | --- | --- |
-| [`tools/sprite-studio.html`](tools/sprite-studio.html) | Open in a browser. Turns AI-generated frames into a clean sheet: removes the background, aligns frames on one baseline, scales evenly, reduces the palette, outlines, previews in 4 directions, exports PNG plus manifest entry |
+| `node tools/pose-guides.mjs hero` (or `--all`) | Writes `art/guides/<key>/`: a guide per frame, a turnaround, and a vector-baked sheet that already works in the game |
+| The comfyui-sprites skill's `sheets.py` | On the ComfyUI computer: hero-image candidates, then paints every frame from its guide and builds the sheet and manifest entry |
+| **Sprite Workshop** (F9 in the game) | Live preview in the world, anchor and fps tuning, pixel touch-up, repaint one frame with ComfyUI, save to the repo |
+| [`tools/sprite-studio.html`](tools/sprite-studio.html) | For images made elsewhere. Turns AI-generated frames into a clean sheet: removes the background, aligns frames on one baseline, scales evenly, reduces the palette, outlines, previews in 4 directions, exports PNG plus manifest entry |
 | `node tools/lint-sprites.mjs` | Checks the manifest against the PNGs; exits 1 on any error |
 
 The art slice (AI-assisted sprites against polished vector) has its own kit with prompts and a scorecard: [docs/art/SLICE.md](docs/art/SLICE.md).
@@ -332,7 +343,7 @@ The full spec, the key list and tips for AI-generated sheets are in [assets/spri
 
 ## Roadmap
 
-0.10 "Steady Hands" (settings, accessibility, offline play, CI) and 0.9 "Under Stone" (dungeons II) have shipped, both pulled ahead of the art pass. 0.8 put the polished vector style in the game (press V) and readied the tools and prompts for the AI-assisted half of the art slice, which waits on images. When the scorecard picks a winner, **0.11 "First Light II"** is the full art pass in that style. Then 0.12 Last Mile (save slots, phone performance), a human playtest, and 1.0. Online co-op is on the horizon after 1.0. [ROADMAP.md](ROADMAP.md) has the plan, the 1.0 release criteria, ideas past 1.0, budgets and risks.
+0.11 "Sigil Forge" has shipped: pose guides from the vector art, a ComfyUI pipeline that repaints them (in the comfyui-sprites skill), the Sprite Workshop, and the Wardrobe. 0.10 "Steady Hands" and 0.9 "Under Stone" came before it, pulled ahead of the art pass. Next, the slice's AI-assisted half is made with that pipeline and judged against polished vector; **0.12 "First Light II"** is the full art pass in the winning style. Then 0.13 Last Mile (save slots, phone performance), a human playtest, and 1.0. Online co-op is on the horizon after 1.0. [ROADMAP.md](ROADMAP.md) has the plan, the 1.0 release criteria, ideas past 1.0, budgets and risks.
 
 ## Contributing
 
