@@ -1,5 +1,6 @@
 // All placeholder art is vector, drawn in code. Every drawable has a string key.
 // If assets/sprites/manifest.json provides a sprite for that key, the sprite is drawn instead.
+import { S, setSetting, danger } from './settings.js';
 import { YSQ, TAU } from './config.js';
 import { shade, rng } from './util.js';
 import { BIOME } from './data.js';
@@ -7,14 +8,13 @@ import { BIOME } from './data.js';
 // ---------------- Art style (v0.8) ----------------
 // classic: the original vector art. polished: vector with outlines, cel shading, painted tiles and detailed
 // buildings (the "D" candidate). sprites: sheets from the manifest wherever they exist, polished elsewhere.
-const SETTINGS_KEY = 'sigilward.settings.v1';
 export const ART = { mode: 'classic', saved: false, noOutline: false, noTiles: false, noBld: false }; // no* flags: profiling only
 export const ART_MODES = ['classic', 'polished', 'sprites'];
-try { const st = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); if (ART_MODES.includes(st.art)) { ART.mode = st.art; ART.saved = true; } } catch (e) { /* no storage */ }
+if (ART_MODES.includes(S.art)) { ART.mode = S.art; ART.saved = true; }
 export function setArtMode(m) {
   if (!ART_MODES.includes(m)) return;
   ART.mode = m; ART.saved = true;
-  try { const st = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); st.art = m; localStorage.setItem(SETTINGS_KEY, JSON.stringify(st)); } catch (e) { /* no storage */ }
+  setSetting('art', m);
 }
 
 // ---------------- Sprite override layer ----------------
@@ -477,7 +477,7 @@ const SEAT = { horse: 22, goat: 19, turtle: 16, gryphon: 21 };
 function drawEntityRaw(ctx, e, x, y, s) {
   const sp = SP(e.art);
   if (sp && !e.riding) { drawSprite(ctx, sp, e, x, y, s); return; }
-  FL = e.hitT > 0 && Math.floor(e.hitT * 30) % 2 === 0;
+  FL = e.hitT > 0 && (S.flash ? Math.floor(e.hitT * 30) % 2 === 0 : e.hitT > 0.1);
   ctx.save(); ctx.translate(x, y);
   const sz = s * (e.size || 1);
   const left = Math.cos(e.face) < 0;
@@ -675,7 +675,7 @@ export function drawOverhead(ctx, e, x, y, s, t) {
 export function drawTelegraph(ctx, e, x, y, s) {
   const k = 1 - e.wind / (e.windMax || 0.4);
   ctx.save(); ctx.translate(x, y); ctx.scale(1, YSQ);
-  ctx.fillStyle = `rgba(255,60,40,${0.12 + k * 0.25})`; ctx.strokeStyle = 'rgba(255,90,60,.7)'; ctx.lineWidth = 1.5;
+  const dg = danger(); ctx.fillStyle = `rgba(${dg},${0.12 + k * 0.25})`; ctx.strokeStyle = `rgba(${dg},.75)`; ctx.lineWidth = 1.5; if (S.cbTelegraph) ctx.setLineDash([5, 3]);
   ctx.beginPath();
   if (e.windKind === 'slam') ctx.arc(0, 0, (e.range + 28) * s, 0, TAU);
   else if (e.windKind === 'charge') { ctx.rotate(e.face); ctx.rect(0, -e.r * s, (e.kind === 'boss' ? 270 : 190) * s, e.r * 2 * s); }
@@ -938,7 +938,7 @@ export function drawBuilding(ctx, b, x, y, s, t, night) {
 export function drawDen(ctx, e, x, y, s, t) {
   const sp = SP('den_' + e.denType);
   if (sp) { drawSprite(ctx, sp, e, x, y, s); return; }
-  FL = e.hitT > 0 && Math.floor(e.hitT * 30) % 2 === 0;
+  FL = e.hitT > 0 && (S.flash ? Math.floor(e.hitT * 30) % 2 === 0 : e.hitT > 0.1);
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   groundShadow(ctx, 0, 0, 30, 1, 0.25);
   switch (e.denType) {
@@ -1176,6 +1176,6 @@ export function drawTrap(ctx, x, y, s, t, firing, until) {
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) ell(ctx, i * 8, j * 8, 1.6, 1.6, '#1a181e');
   ctx.restore();
   if (firing) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) poly(ctx, [i * 8 - 2, j * 8 * YSQ, i * 8, j * 8 * YSQ - 12, i * 8 + 2, j * 8 * YSQ], '#cfd6dc');
-  else if (until < 0.9) { ctx.globalAlpha = 0.6; ell(ctx, 0, 0, 14, 10 * YSQ, 'rgba(255,80,60,.35)'); }
+  else if (until < 0.9) { ctx.globalAlpha = 0.6; ell(ctx, 0, 0, 14, 10 * YSQ, `rgba(${danger()},.35)`); }
   ctx.restore();
 }

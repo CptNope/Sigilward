@@ -1,16 +1,18 @@
 # Sigilward
 
+[![CI](https://github.com/CptNope/Sigilward/actions/workflows/ci.yml/badge.svg)](https://github.com/CptNope/Sigilward/actions/workflows/ci.yml)
+
 **Play it:** https://cptnope.github.io/Sigilward/
 
 Sigilward is a 2.5D open-world action RPG that runs in the browser. You ride out across a procedurally generated land with a party you build yourself: companions you hire, beasts you tame and mounts that take you where your feet can't. Together you break five corrupted Wardens and claim their sigils.
 
 All the art is placeholder vector graphics, drawn in code. Each piece can be swapped for a sprite sheet by adding one entry to a manifest, with no code changes.
 
-There is no build step and there are no runtime dependencies: plain ES modules, one `<canvas>`, about 5,700 lines of JavaScript.
+There is no build step and there are no runtime dependencies: plain ES modules, one `<canvas>`, about 6,600 lines of JavaScript. Node is used only to run the checks.
 
 | | |
 | --- | --- |
-| **Version** | 0.9.0 "Under Stone" ([changelog](CHANGELOG.md)) |
+| **Version** | 0.10.0 "Steady Hands" ([changelog](CHANGELOG.md)) |
 | **Status** | Playable prototype, vector placeholder art |
 | **Platforms** | Desktop and mobile browsers; keyboard and mouse, gamepad, touch |
 | **Engine** | Hand-written Canvas 2D renderer, no framework |
@@ -40,6 +42,10 @@ python3 -m http.server 8000        # or: npx serve, php -S localhost:8000, any s
 Serve the folder over HTTP. Opening `index.html` straight from disk (`file://`) won't work, because browsers block ES modules and `fetch` there.
 
 **GitHub Pages:** the repo is ready as-is. In *Settings → Pages*, set the source to *Deploy from a branch*, choose `main` and `/ (root)`. The `.nojekyll` file makes Pages serve every file untouched.
+
+**Offline:** after one visit to the Pages build, the game installs as an app and plays with no connection (a service worker on `*.github.io` and localhost; add `?nosw` to skip it while developing).
+
+**Checks:** `npm install`, then `npm test` runs the fast checks and a headless smoke test (the same ones CI runs on every pull request). Locally, `CHROME_PATH=/path/to/chrome npm run smoke` uses an installed Chrome.
 
 **World seeds:** type any text or number into the seed box on the title screen to get the same world every time. Seed `42` is the one used in the docs and tests.
 
@@ -109,6 +115,7 @@ mindmap
 | **Save backup** | Copy a save code from the menu and load it in another browser or device | 0.4 |
 | **Switching and co-op** | Press C to take control of an ally or your pet; whoever you leave runs on AI, the hero included. A second controller joins as Player 2 and plays an ally or the pet, with a shared camera, a P2 ring and their own HUD panel | 0.7 |
 | **Art styles** | Press V to switch between Classic vector, Polished vector (outlines, cel shading, painted ground, detailed buildings) and Sprites (your own sheets, Polished for anything without one). Saved per browser | 0.8 |
+| **Settings** | Text size, screen shake, flashes, colour-blind danger markers, captions, hold to attack; rebind every key and controller button for both players; Player 2 on the keyboard. Saved per browser | 0.10 |
 | **Atmosphere** | Weather by biome (rain, storms with lightning, snow, sandstorms, fog) and a generated soundtrack per region, plus night and boss themes | 0.3 |
 
 Every stat, price and drop rate is listed in [docs/DATA-TABLES.md](docs/DATA-TABLES.md), which is generated from the game data.
@@ -166,9 +173,13 @@ journey
 | **Switch who you control** (hero → allies → pet) | C | R3 (right stick click) | Swap |
 | Art style (Classic → Polished → Sprites) | V | | Menu → Art style |
 
+These are the defaults. **Menu → Settings → Controls** rebinds any of them, on the keyboard and the controller, and the HUD shows your keys.
+
 ### Local co-op (two players)
 
 Plug in a second controller and press **Start** on it. Player 2 plays one of your allies or your pet while you keep the hero (or switch to someone else). The camera frames you both and player 2 stays within reach of player 1.
+
+No second controller? Turn on **Settings → Co-op → Player 2 on the keyboard**, then Player 2 presses **Enter** to join: arrows move; `/` attack, `;` skill, `'` second skill, `.` roll, `,` draught, Enter revive, `]` switch, Backspace leave (or the numpad: 0 attack, 1 roll, 2 skill, 3 second skill, 5 switch, 6 draught). Player 2 picks up loot for the shared pack either way.
 
 | Player 2 action | Controller |
 | --- | --- |
@@ -233,7 +244,7 @@ The deep dives are [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/AI.md](do
 ```
 Sigilward/
 ├── index.html              page shell, HUD, title and touch markup
-├── css/style.css           all UI styling
+├── css/style.css           all UI styling · css/fonts.css: self-hosted fonts
 ├── src/
 │   ├── main.js             boot, resize, frame loop, title-screen drift
 │   ├── config.js           tile size, world size, 2.5D tilt, day length, save key
@@ -245,29 +256,34 @@ Sigilward/
 │   ├── render.js           camera, row renderer, markers, night lighting, weather overlay
 │   ├── art.js              vector drawings, art styles (classic, polished, sprites), render caches, sprite override
 │   ├── ui.js               HUD, minimap, panels, world map, Journal, dialogue with choices
-│   ├── input.js            keyboard, mouse, touch stick, gamepads (player 1 and player 2)
+│   ├── input.js            keyboard, mouse, touch stick, gamepads (player 1 and player 2), bindings
+│   ├── settings.js         player settings (sigilward.settings.v1)
 │   ├── pilot.js            who drives which party member: switching, local co-op, hero AI, shared camera
 │   ├── audio.js            synth SFX, rain and wind beds, generated music
 │   └── util.js             RNG, noise, maths, colour helpers
 ├── assets/sprites/         manifest.json + SPRITES.md (sprite swap guide)
+├── assets/fonts/ · icons/  Alegreya SC and Sans (OFL) · app icons
+├── sw.js · manifest.webmanifest   offline play and install
 ├── docs/                   architecture, AI, world gen, gameplay, saves, testing, ADRs, data tables, art/SLICE.md
-├── tools/                  sprite-studio.html, lint-sprites.mjs, gen-data-tables.mjs, world-fingerprint.mjs
+├── tools/                  check.mjs, smoke.mjs (CI), sprite-studio.html, lint-sprites.mjs, gen-data-tables.mjs, world-fingerprint.mjs
+├── .github/workflows/      ci.yml: checks and smoke test on every PR
 ├── CHANGELOG.md · ROADMAP.md · CONTRIBUTING.md · LICENSE
 ```
 
 | File | Lines | Owns |
 | --- | ---: | --- |
-| `src/game.js` | 2,266 | Rules, AI, party and loyalty, bosses, dungeons and their floors, puzzles and hazards, quests, bounties, crafting, weather, saves |
+| `src/game.js` | 2,272 | Rules, AI, party and loyalty, bosses, dungeons and their floors, puzzles and hazards, quests, bounties, crafting, weather, saves |
 | `src/art.js` | 1,181 | Every vector drawing, the three art styles and their caches, sprite overrides |
-| `src/ui.js` | 563 | HUD, panels, map, Journal, dialogue choices, save backup |
-| `src/render.js` | 366 | 2.5D drawing, night, weather |
+| `src/ui.js` | 679 | HUD, panels, map, Journal, dialogue choices, save backup |
+| `src/render.js` | 367 | 2.5D drawing, night, weather |
 | `src/world.js` | 623 | Overworld and dungeon generation (floors, vaults, secrets, hazards), collision, A* |
 | `src/data.js` | 313 | All tunables |
 | `src/pilot.js` | 213 | Switching, local co-op, hero AI, shared camera |
 | `src/story.js` | 356 | All story text: villagers, side and ally quests, banter |
-| `src/audio.js` | 139 | Sound and music |
-| `src/input.js` | 141 | All input devices |
-| `src/main.js` | 80 | Boot and frame loop |
+| `src/audio.js` | 145 | Sound, music, caption hook |
+| `src/input.js` | 238 | All input devices, bindings, Player 2 on the keyboard |
+| `src/settings.js` | 43 | Player settings |
+| `src/main.js` | 88 | Boot and frame loop |
 | `src/util.js` · `state.js` · `config.js` | 101 | Helpers and shared state |
 
 ## Moving to sprite art
@@ -316,7 +332,7 @@ The full spec, the key list and tips for AI-generated sheets are in [assets/spri
 
 ## Roadmap
 
-0.9 "Under Stone" (dungeons II) has shipped, pulled ahead of the art pass. 0.8 put the polished vector style in the game (press V) and readied the tools and prompts for the AI-assisted half of the art slice, which waits on images. When the scorecard picks a winner, **0.10 "First Light II"** is the full art pass in that style. After that: 0.11 Steady Hands (settings, accessibility, offline, CI), then 1.0. Online co-op is on the horizon after 1.0. [ROADMAP.md](ROADMAP.md) has the plan, the 1.0 release criteria, ideas past 1.0, budgets and risks.
+0.10 "Steady Hands" (settings, accessibility, offline play, CI) and 0.9 "Under Stone" (dungeons II) have shipped, both pulled ahead of the art pass. 0.8 put the polished vector style in the game (press V) and readied the tools and prompts for the AI-assisted half of the art slice, which waits on images. When the scorecard picks a winner, **0.11 "First Light II"** is the full art pass in that style. Then 0.12 Last Mile (save slots, phone performance), a human playtest, and 1.0. Online co-op is on the horizon after 1.0. [ROADMAP.md](ROADMAP.md) has the plan, the 1.0 release criteria, ideas past 1.0, budgets and risks.
 
 ## Contributing
 

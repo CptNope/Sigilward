@@ -29,7 +29,12 @@ function noise(dur, vol = 0.3, freq = 1200, delay = 0) {
   s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + dur);
 }
 let last = {};
+// v0.10: a hook so the UI can caption important sounds; it runs even when sound is off
+export const CAPTIONS = { den: 'Rumbling', level: 'Fanfare', boom: 'Explosion', whistle: 'Whistle', tame: 'A beast bonds with you', heal: 'Healing chime', hurt: 'You’re hit', crit: 'Critical hit', open: 'Something opens', deny: 'Can’t do that' };
+let captionHook = null;
+export function setCaptionHook(fn) { captionHook = fn; }
 export function sfx(k) {
+  if (captionHook && CAPTIONS[k]) captionHook(k, CAPTIONS[k]);
   if (!ac || muted) return;
   const now = performance.now(); if (last[k] && now - last[k] < 40) return; last[k] = now;
   switch (k) {
@@ -131,6 +136,7 @@ export function setRain(rain, sand) {
   sandGain.gain.setTargetAtTime(muted ? 0 : sand * 0.3, ac.currentTime, 0.5);
 }
 export function thunder() {
+  if (captionHook) captionHook('thunder', 'Thunder');
   if (!ac || muted) return;
   const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
   s.buffer = nbuf; s.loop = true; f.type = 'lowpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(80, t + 2.2);

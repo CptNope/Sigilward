@@ -7,6 +7,7 @@ import { hash2, shade } from './util.js';
 import { artFrame, scaledTile, drawProp, drawEntity, drawOverhead, drawTelegraph, drawBuilding, drawDen, drawChest, drawShrine, drawProjectile, groundShadow, entityHeight, drawNode, tileSprite, drawEntrance, drawExit, drawTrap, drawGate, drawLever, drawPlate, drawCrackFace, drawHazardTile } from './art.js';
 import { MATS } from './data.js';
 import { nodeReady } from './game.js';
+import { S, danger } from './settings.js';
 
 // Precomputed tile colours: [biome][level][variant]
 const TOP = [], FACE = [], FACE2 = [];
@@ -36,7 +37,7 @@ const teleQ = [];
 export function render(ctx) {
   const Wd = G.world, z = G.cam.z, W = G.W, H = G.H, t = G.t;
   let cx = G.cam.x, cy = G.cam.y;
-  if (G.shake > 0) { cx += (Math.random() - 0.5) * G.shake / z; cy += (Math.random() - 0.5) * G.shake / z; }
+  if (G.shake > 0 && S.shake > 0) { const k = G.shake * S.shake; cx += (Math.random() - 0.5) * k / z; cy += (Math.random() - 0.5) * k / z; }
   const ox = W / 2 - cx * z, oy = H / 2 - cy * z * YSQ;
   const SX = (x) => x * z + ox, SY = (y, h) => y * z * YSQ + oy - h * z;
 
@@ -189,9 +190,9 @@ export function render(ctx) {
   for (const m of G.marks || []) {
     const k = 1 - m.t / m.max, x = SX(m.x), y = SY(m.y, (m.lv || 0) * LVL);
     ctx.save(); ctx.translate(x, y); ctx.scale(1, YSQ);
-    const rgb = m.hero ? '255,214,110' : '255,70,45';
+    const rgb = m.hero ? '255,214,110' : danger();
     ctx.beginPath(); ctx.arc(0, 0, m.r * z, 0, TAU); ctx.fillStyle = `rgba(${rgb},${m.hero ? 0.1 : 0.14})`; ctx.fill();
-    ctx.lineWidth = 2 * z; ctx.strokeStyle = `rgba(${rgb},.75)`; ctx.stroke();
+    ctx.lineWidth = 2 * z; ctx.strokeStyle = `rgba(${rgb},.75)`; if (S.cbTelegraph && !m.hero) ctx.setLineDash([6 * z, 4 * z]); ctx.stroke(); ctx.setLineDash([]);
     ctx.beginPath(); ctx.arc(0, 0, m.r * z * k, 0, TAU); ctx.fillStyle = `rgba(${rgb},${0.18 + k * 0.3})`; ctx.fill();
     ctx.restore();
   }
@@ -229,7 +230,7 @@ export function render(ctx) {
   // ---- night
   if (night > 0.02) drawNight(ctx, SX, SY, night, z);
   if (G.weather && G.weather.k > 0.02 && !Wd.isDungeon) drawWeather(ctx, W, H, z, t);
-  if (G.flash > 0) { ctx.fillStyle = `rgba(235,240,255,${G.flash * 0.55})`; ctx.fillRect(0, 0, W, H); }
+  if (G.flash > 0 && S.flash) { ctx.fillStyle = `rgba(235,240,255,${G.flash * 0.55})`; ctx.fillRect(0, 0, W, H); }
   // vignette
   const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
   g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.35)');

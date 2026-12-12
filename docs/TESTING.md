@@ -1,6 +1,36 @@
 # Testing
 
-Sigilward has no automated test suite in CI yet ([roadmap](../ROADMAP.md#backlog)). Releases have been checked with scripted headless-browser playtests, a balance bot, save-compatibility loads and a world fingerprint. This page documents all four so anyone can repeat them.
+From 0.10, every pull request runs two scripts in GitHub Actions ([ADR-0023](adr/0023-settings-offline-and-ci.md)). Deeper checks (controllers, co-op, quests, balance, save compatibility) are still scripted headless playtests run by hand before a release. This page documents both.
+
+## CI: `npm test`
+
+```bash
+npm install            # Playwright, for the smoke test only
+npm run check          # about 2 s, no browser
+npm run smoke          # about 12 s, headless Chromium (CHROME_PATH=... to use an installed Chrome)
+```
+
+| `tools/check.mjs` step | Fails when |
+| --- | --- |
+| JavaScript parses | Any `src/*.js`, `sw.js` or `tools/*.mjs` has a syntax error |
+| World fingerprint | Generation output differs from `tools/fingerprint.expected.txt` (refresh it only for a deliberate change, see [ADR-0006](adr/0006-separate-rng-streams.md)) |
+| `DATA-TABLES.md` current | `data.js` changed without `node tools/gen-data-tables.mjs` |
+| Sprite manifest | `tools/lint-sprites.mjs` finds an error |
+| Dungeon invariants | Over 144 floors: no path to the deepest room; a barred vault reachable, or unreachable when open; floor 1 of 2 with a lord or without stairs |
+| Offline shell | `sw.js` caches a missing file, misses a module or font, or the page loads anything from another origin |
+
+| `tools/smoke.mjs` step | Checks |
+| --- | --- |
+| Title, new game (seed 42) | 6 villages, 34 dens |
+| Walk and fight | The hero moves; slash and roll don't error |
+| Every panel, Settings tabs | Each opens; a setting is saved |
+| Art styles | V cycles all three |
+| Dungeon | A two-floor dungeon goes down to the lord |
+| Save and continue | Gold survives a reload |
+| Phone viewport | Touch controls show |
+| Throughout | No page error and no console error |
+
+The rest of this page covers the manual checks.
 
 ```mermaid
 flowchart LR

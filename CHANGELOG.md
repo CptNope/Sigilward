@@ -34,9 +34,41 @@ timeline
   section 2026-12-12
     0.9.0 Under Stone : Vaults with levers and pressure plates
                       : Secret rooms, hazards, two-floor dungeons, A* companions
+    0.10.0 Steady Hands : Settings, rebinding, accessibility, keyboard co-op
+                        : Offline play, self-hosted fonts, CI
 ```
 
 ## [Unreleased]
+
+## [0.10.0] — 2026-12-12 · Steady Hands
+
+Polish, accessibility and reliability. Pulled ahead of First Light II, which still waits on the slice images ([ADR-0023](docs/adr/0023-settings-offline-and-ci.md)).
+
+### Added
+- **Settings** (Menu → Settings, or Settings on the title screen), in four tabs, saved per browser and never in your save:
+  - **Display:** art style; **text size** 85–150% for the HUD, menus and dialogue; **screen shake** full, reduced or off; **flashes** on or off (off removes lightning flashes, and a hit shows as one short flash instead of a flicker); **danger colour** red, or violet with dashed edges for red–green colour blindness; **captions**.
+  - **Controls:** **rebind every action** on the keyboard and the controller (click, then press); **hold to keep swinging**; reset.
+  - **Co-op:** **Player 2 on the keyboard** (arrows to move; `/ ; ' . , Enter ]` or the numpad to act; Enter joins, Backspace leaves); rebind Player 2's keys and controller buttons.
+  - **Sound:** sound and music toggles, captions.
+- **Captions** for important sounds (thunder, a den collapsing, a level-up, a hit, a whistle), shown even with the sound off.
+- **Player 2 picks up loot** for the shared pack, and so does whoever Player 1 is playing.
+- The title screen says how a second player joins, and notices a second controller.
+- The ability bar, interact prompt and menu buttons show **your** keys after rebinding.
+- **Plays offline** after one visit on GitHub Pages, and can be installed as an app (manifest, icons, a service worker). Fonts are now **self-hosted** (Alegreya SC and Sans, SIL Open Font License), so no request leaves the page.
+- **CI on every pull request:** `npm run check` (every file parses, the world fingerprint, data tables, sprite manifest, dungeon invariants over 144 floors, the offline cache list) and `npm run smoke` (a headless Chromium session through the title, a new game, every panel, the settings, art styles, a two-floor dungeon, save and continue, and a phone screen).
+
+### Changed
+- Milestones renumbered: Steady Hands ships as 0.10; First Light II (the full art pass) is 0.11, still waiting on the slice images. Save slots and ground-chunk caching moved to a pre-1.0 list.
+- `src/settings.js` owns the settings key; `art.js` no longer writes it directly.
+- `tools/gen-data-tables.mjs --check` reports a stale `DATA-TABLES.md` without rewriting it.
+
+### Fixed
+- The Settings panel opened from the title screen sat under it (caught in testing, never released).
+
+### Compatibility
+- No save changes. Saves from 0.9.0 load (tested). Settings from 0.8 and 0.9 (the art style) carry over.
+- No world-generation changes (fingerprint identical, now checked in CI).
+- Text size uses CSS `zoom`: Chrome, Edge, Safari and Firefox 126+.
 
 ## [0.9.0] — 2026-12-12 · Under Stone
 
@@ -337,6 +369,7 @@ The first half of the art slice. The polished vector style (D) is in the game; t
 - Sprite override layer with `assets/sprites/manifest.json` and a written spec.
 
 [Unreleased]: https://github.com/CptNope/Sigilward/compare/main...HEAD
+[0.10.0]: https://github.com/CptNope/Sigilward/pull/9
 [0.9.0]: https://github.com/CptNope/Sigilward/pull/8
 [0.8.0]: https://github.com/CptNope/Sigilward/pull/7
 [0.7.0]: https://github.com/CptNope/Sigilward/pull/6

@@ -1,0 +1,27 @@
+# Checks every pull request and every push to main (v0.10, ADR-0023).
+# The game itself has no build step; Node is only here to run the checks.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    name: Checks and smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Fast checks (syntax, world fingerprint, data tables, sprites, dungeons, offline shell)
+        run: npm run check
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Smoke test (headless Chromium)
+        run: npm run smoke

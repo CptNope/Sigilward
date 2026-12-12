@@ -274,7 +274,35 @@ flowchart LR
   RS[Right stick] --> AIM[Input.aimStick]
 ```
 
-Every action maps to a list of codes, so supporting a new device means adding codes to `KEYMAP`. Edge presses are cleared at the end of each frame.
+Every action maps to a list of codes, so supporting a new device means adding codes to `DEFAULT_MAP`. Edge presses are cleared at the end of each frame.
+
+### Bindings and Player 2 on the keyboard (0.10)
+
+`KEYMAP` is rebuilt by `rebuildKeymap()` from `DEFAULT_MAP` plus the player's overrides in settings (`keys`, `pad`), whenever one changes ([ADR-0023](adr/0023-settings-offline-and-ci.md)). Player 2's controller buttons (`P2MAP`) and keyboard keys (`P2KB`) are rebuilt the same way from `pad2` and `p2kb`.
+
+| Piece | Does |
+| --- | --- |
+| `bindKey`, `bindPad`, `bindP2Key` | Set one action's binding and take it away from any other action |
+| `Input.capture` | `{ kind, fn }`: the next key or controller button goes to `fn` instead of the game (the Settings panel uses it) |
+| `S.p2keys` | Player 2's keys are routed to `P2Input` (as button numbers and a move vector) and removed from player 1's map; Enter joins as `p2pad = 'kb'` |
+| `Input.labelFor(action)` | The first keyboard key, for HUD key caps |
+
+## Settings (0.10)
+
+`src/settings.js` is the only reader and writer of `sigilward.settings.v1`. Modules read the live object `S`; the UI calls `setSetting(k, v)`, which saves and notifies `onSetting` listeners (input rebuilds its map; the UI refreshes key caps and the title hint).
+
+| Setting | Used by |
+| --- | --- |
+| `art` | `art.js` |
+| `textScale` | `ui.js`: CSS `zoom` on HUD pieces, panels and dialogue through `--uiscale` (HUD unscaled under 600 px wide) |
+| `shake`, `flash`, `cbTelegraph` | `render.js` and `art.js`: shake multiplier, lightning and hit flicker, `danger()` colour plus dashed edges |
+| `holdAttack` | `game.js`: the hero's attack repeats while held |
+| `captions` | `ui.js` via `audio.js`'s caption hook |
+| `p2keys`, `keys`, `pad`, `pad2`, `p2kb` | `input.js` |
+
+## Offline (0.10)
+
+`sw.js` precaches the app shell and serves same-origin requests network-first, falling back to the cache. `main.js` registers it only on `*.github.io` and localhost (not with `?nosw`). Adding a module means adding it to `SHELL`; `tools/check.mjs` fails CI otherwise.
 
 ## Scenes
 

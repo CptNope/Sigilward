@@ -8,7 +8,9 @@ import { ART, ART_MODES, setArtMode, spriteCount } from './art.js';
 import { esc, fmtTime, shade } from './util.js';
 import * as Game from './game.js';
 import { isNight } from './render.js';
-import { sfx, toggleMute, toggleMusic, musicEnabled } from './audio.js';
+import { sfx, toggleMute, toggleMusic, musicEnabled, muted, setCaptionHook } from './audio.js';
+import { S, setSetting, resetSettings, onSetting, danger } from './settings.js';
+import { Input, BINDABLE, P2_BINDABLE, keysFor, padFor, p2KeysFor, keyName, padName, bindKey, bindPad, bindP2Key, p2PadFor } from './input.js';
 import { drawEntity } from './art.js';
 
 const $ = (s) => document.querySelector(s);
@@ -63,6 +65,14 @@ export function initHUD() {
     ['attack', 'Slash', 'J'], ['bolt', 'Firebolt', 'K'], ['whirl', 'Whirlwind', 'Q'], ['roll', 'Roll', 'Space'],
     ['potion', 'Draught', 'F'], ['mount', 'Mount', 'R'], ['cmd', 'Orders', '1 2 3'],
   ].map(([k, n, key]) => `<div class="slot" data-slot="${k}"><i class="ic ic-${k}"></i><em></em><span class="nm">${n}</span><kbd>${key}</kbd><b class="cnt"></b></div>`).join('');
+  refreshKeyLabels();
+}
+// v0.10: key caps follow the player's bindings
+export function refreshKeyLabels() {
+  const L = (a) => Input.labelFor(a);
+  for (const k of ['attack', 'bolt', 'whirl', 'roll', 'potion', 'mount']) { const el = document.querySelector(`[data-slot="${k}"] kbd`); if (el) el.textContent = L(k); }
+  const c = document.querySelector('[data-slot="cmd"] kbd'); if (c) c.textContent = ['cmd1', 'cmd2', 'cmd3'].map(L).join(' ');
+  for (const b of document.querySelectorAll('#menubtns [data-open]')) { const kb = b.querySelector('kbd'), a = { talents: 'talents', party: 'party', bag: 'bag', journal: 'journal', map: 'map' }[b.dataset.open]; if (kb && a) kb.textContent = L(a); }
 }
 export function updateHUD(dt) {
   hudT -= dt; if (hudT > 0) return; hudT = 0.08;
@@ -126,7 +136,7 @@ export function updateHUD(dt) {
   for (const el of document.querySelectorAll('.tpbadge')) { el.textContent = p.tp; el.hidden = !p.tp; }
   // prompt
   const pr = $('#prompt');
-  if (G.prompt && G.mode === 'play') { pr.innerHTML = `<kbd>E</kbd>${esc(G.prompt.label)}`; pr.hidden = false; } else pr.hidden = true;
+  if (G.prompt && G.mode === 'play') { pr.innerHTML = `<kbd>${esc(Input.labelFor('interact'))}</kbd>${esc(G.prompt.label)}`; pr.hidden = false; } else pr.hidden = true;
   // quests
   // tracker: main quest, then side quests you touched most recently, bounties, starter quests; three rows at most
   if (G.t - (hud.jT || -9) > 0.5) { hud.jT = G.t; hud.j = Game.journal(); }
@@ -138,6 +148,7 @@ export function updateHUD(dt) {
   for (const b of G.bounties.slice(0, 2)) rows.push(`<div class="q bounty"><b>${esc(b.title)}</b><span>${b.goal > 1 ? `<em>${b.n}/${b.goal}</em>` : b.type === 'den' || b.type === 'mark' ? 'Marked on your map' : ''}</span></div>`);
   for (const q of QUESTS.filter((x) => !G.quests[x.id].done)) { const g = Game.questGoal(q), n = Math.min(g, G.quests[q.id].n); rows.push(`<div class="q"><b>${esc(q.name)}</b><span>${esc(q.desc)}${g > 1 ? ` <em>${n}/${g}</em>` : ''}</span></div>`); }
   $('#quests').innerHTML = rows.length ? rows.slice(0, 3).join('') : '<div class="q"><b>Free roam</b><span>Every quest done. The wilds are yours.</span></div>';
+  fitQuests();
   const ready = hud.j.filter((r) => r.state === 'active' && r.ready).length;
   for (const el of document.querySelectorAll('.jbadge')) { el.textContent = ready; el.hidden = !ready; }
   // clock & region
@@ -189,6 +200,7 @@ export function openPanel(kind, ctx) {
 }
 export function closePanel() {
   if (G.panel === 'dead') return;
+  if (Input.capture) { Input.capture = null; capturing = null; }
   G.panel = null; $('#panel').hidden = true; sfx('ui');
 }
 const money = (n) => `<span class="g">${n}g</span>`;
@@ -324,17 +336,23 @@ function renderPanel() {
     }
     case 'help': {
       title = 'Paused'; sub = 'How to play';
-      body = `<div class="cols"><section><h3>Controls</h3><dl class="keys">
+      body = `<div class="cols"><section><h3>Controls</h3><p class="muted">The defaults; change any of them in Settings → Controls.</p><dl class="keys">
       <dt>WASD / arrows</dt><dd>Move</dd><dt>Mouse</dt><dd>Aim</dd><dt>J / left click</dt><dd>Slash (three-hit combo)</dd><dt>K / right click</dt><dd>Firebolt, 10 mana</dd><dt>Q</dt><dd>Whirlwind, 20 mana</dd><dt>Space</dt><dd>Roll (on a mount: gallop and trample)</dd><dt>F</dt><dd>Healing Draught</dd><dt>R</dt><dd>Mount, dismount, or whistle your mount</dd><dt>E</dt><dd>Interact, revive, tame</dd><dt>1 2 3</dt><dd>Party: follow, engage, hold</dd><dt>C</dt><dd>Switch who you control: you, your allies, your pet</dd><dt>V</dt><dd>Art style: classic, polished, sprites</dd><dt>I · P · T · O · M</dt><dd>Pack · Party · Skills · Journal · Map</dd><dt>Wheel / + −</dt><dd>Zoom</dd><dt>N · B</dt><dd>All sound · music on/off</dd><dt>Gamepad</dt><dd>Supported</dd></dl></section>
       <section><h3>The journey</h3><p>Buy a horse at the stable, hire companions at the inn and tame a wild beast as a pet. They all fight beside you, and your companions ride with you whenever you are mounted.</p><p>Red flashes on the ground mean an attack is coming. Roll through it.</p><p>A Craghorn goat climbs the Skyspire Peaks. A Shellback swims the open sea. Both lead to rare chests.</p>
+      <div class="row"><button data-a="opensettings" class="big">Settings</button></div><p class="muted">Text size, screen shake, colour-blind telegraphs, captions, controls and co-op.</p>
       <h3>Art style <small>V</small></h3><div class="row artmodes">${ART_MODES.map((m) => `<button data-a="art" data-k="${m}" class="${ART.mode === m ? 'on' : ''}">${ART_NAMES[m]}</button>`).join('')}</div>
       <p class="muted">Comparing styles for the sprite pass. Sprites uses any sheets in the manifest${spriteCount() ? ` (${spriteCount()} loaded)` : ' (none yet)'} and polished vector for everything else.</p>
-      <h3>Local co-op</h3>${G.p2 ? `<p>Player 2 is playing as <b>${esc(Pilot.bodyOf(G.p2.key)?.name || 'no one yet')}</b> on controller ${G.p2.idx + 1}.</p><div class="row"><button data-a="p2leave">Remove Player 2</button></div>` : '<p class="muted">Plug in a second controller and press <b>Start</b> on it to join as Player 2. Player 2 plays one of your allies or your pet; you keep the hero.</p>'}
-      <p class="muted">Player 2: left stick move · right stick aim · A attack · X skill · Y second skill · B roll · LB revive · LT draught · RB switch · Back leave.</p>
+      <h3>Local co-op</h3>${G.p2 ? `<p>Player 2 is playing as <b>${esc(Pilot.bodyOf(G.p2.key)?.name || 'no one yet')}</b> ${G.p2.idx === 'kb' ? 'on the keyboard' : `on controller ${G.p2.idx + 1}`}.</p><div class="row"><button data-a="p2leave">Remove Player 2</button></div>` : `<p class="muted">${S.p2keys ? 'Player 2 is set to the keyboard: press <b>Enter</b> to join.' : 'Plug in a second controller and press <b>Start</b> on it to join as Player 2, or put Player 2 on the keyboard in Settings.'} Player 2 plays one of your allies or your pet; you keep the hero.</p>`}
+      <p class="muted">${S.p2keys ? `Player 2 keys: ${p2Line()}` : 'Player 2: left stick move · right stick aim · A attack · X skill · Y second skill · B roll · LB revive · LT draught · RB switch · Back leave.'}</p>
       <h3>Backup</h3><p class="muted">Your journey lives in this browser. Copy a save code to keep it safe or move it to another device.</p>
       <div class="row"><button data-a="copysave">Copy save code</button><button data-a="loadsave">Load from code</button></div>
       <textarea id="savecode" rows="3" spellcheck="false" placeholder="Paste a save code here, then press Load from code"></textarea>
       <div class="row"><button data-a="save" class="big">Save now</button><button data-a="music">Music: ${musicEnabled() ? 'on' : 'off'}</button><button data-a="resume" class="big">Resume</button></div></section></div>`;
+      break;
+    }
+    case 'settings': {
+      title = 'Settings'; sub = 'Saved in this browser, never in your save';
+      body = settingsBody();
       break;
     }
     case 'dead': {
@@ -436,6 +454,23 @@ export function initPanels() {
       case 'reforge': Game.reforge(key); break;
       case 'echo': Game.replayEcho(key); return;
       case 'p2leave': Pilot.leave(); break;
+      case 'opensettings': openPanel('settings'); sfx('ui'); return;
+      case 'stab': settingsTab = key; break;
+      case 'set': { const v = b.dataset.v; setSetting(key, v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v); if (key === 'textScale') applyTextScale(); break; }
+      case 'bind': {
+        const kind = b.dataset.s; capturing = { k: key, s: kind };
+        Input.capture = { kind: kind === 'pad' || kind === 'pad2' ? kind : 'key', fn: (code) => {
+          capturing = null;
+          if (code != null) { if (kind === 'key') bindKey(key, code); else if (kind === 'p2key') bindP2Key(key, code); else bindPad(key, code, kind === 'pad2'); sfx('ui'); }
+          if (G.panel === 'settings') renderPanel();
+        } };
+        break;
+      }
+      case 'unbind': capturing = null; Input.capture = null; break;
+      case 'resetp2': resetSettings(['pad2', 'p2kb']); toast('Player 2 controls reset', '#cfe8ff'); break;
+      case 'resetcontrols': resetSettings(['keys', 'pad', 'pad2', 'p2kb', 'holdAttack']); toast('Controls reset', '#cfe8ff'); break;
+      case 'resetdisplay': resetSettings(['textScale', 'shake', 'flash', 'cbTelegraph', 'captions']); applyTextScale(); toast('Display settings reset', '#cfe8ff'); break;
+      case 'mute': toggleMute(); break;
       case 'art': applyArt(key); break;
       case 'allypick': allyPick = key ? { key, slot: b.dataset.s } : null; break;
       case 'allygive': Game.giveAllyItem(key, +b.dataset.id); allyPick = null; break;
@@ -470,6 +505,16 @@ export function showTitle(hasSave, onStart) {
   $('#continue').onclick = () => onStart('continue');
   $('#newgame').onclick = () => onStart('new', $('#seed').value.trim());
   $('#howto').onclick = () => { $('#howtobox').hidden = !$('#howtobox').hidden; };
+  $('#tsettings').onclick = () => { openPanel('settings'); sfx('ui'); };
+  updateTitleCoop();
+}
+// v0.10: tell a second player how to join before the game starts
+export function updateTitleCoop() {
+  const el = $('#tcoop'); if (!el) return;
+  const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean).length : 0;
+  el.innerHTML = S.p2keys ? 'Two players on one keyboard: once you’re in, Player 2 presses <b>Enter</b> to join (arrows to move).'
+    : pads >= 2 ? `${pads} controllers found. Once you’re in, press <b>Start</b> on the second one to join as Player 2.`
+    : 'Two players? Once you’re in, press <b>Start</b> on a second controller, or put Player 2 on the keyboard in Settings.';
 }
 export function hideTitle() { $('#title').hidden = true; $('#hud').hidden = false; }
 
@@ -496,13 +541,84 @@ export function handleMenuKeys(Input) {
   if (Input.pressed('art')) cycleArt();
 }
 
+// ---------------- Settings (v0.10) ----------------
+let settingsTab = 'display', capturing = null;
+const opt = (key, val, label, cur = S[key]) => `<button data-a="set" data-k="${key}" data-v="${val}" class="${String(cur) === String(val) ? 'on' : ''}" aria-pressed="${String(cur) === String(val)}">${label}</button>`;
+const bindBtn = (k, kind, label) => capturing && capturing.k === k && capturing.s === kind
+  ? `<button data-a="unbind" class="on capture">${kind === 'pad' || kind === 'pad2' ? 'Press a button… (click to cancel)' : 'Press a key… (Esc cancels)'}</button>`
+  : `<button data-a="bind" data-k="${k}" data-s="${kind}">${esc(label)}</button>`;
+function p2Line() { return P2_BINDABLE.map(([a, n]) => `${n} ${esc(p2KeysFor(a).map(keyName).join('/'))}`).join(' · '); }
+function settingsBody() {
+  const tabs = [['display', 'Display'], ['controls', 'Controls'], ['coop', 'Co-op'], ['sound', 'Sound']]
+    .map(([k, n]) => `<button data-a="stab" data-k="${k}" class="${settingsTab === k ? 'on' : ''}">${n}</button>`).join('');
+  let out = `<div class="row tabs settabs">${tabs}</div>`;
+  if (settingsTab === 'display') {
+    out += `<div class="cols"><section>
+      <h3>Art style <small>V</small></h3><div class="row artmodes">${ART_MODES.map((m) => `<button data-a="art" data-k="${m}" class="${ART.mode === m ? 'on' : ''}">${ART_NAMES[m]}</button>`).join('')}</div>
+      <h3>Text size</h3><div class="row">${[0.85, 1, 1.15, 1.3, 1.5].map((v) => opt('textScale', v, Math.round(v * 100) + '%')).join('')}</div>
+      <p class="muted">Scales the HUD, menus and dialogue. On narrow phone screens the HUD keeps its size and only menus, dialogue and messages scale.</p>
+      <h3>Screen shake</h3><div class="row">${opt('shake', 1, 'Full')}${opt('shake', 0.5, 'Reduced')}${opt('shake', 0, 'Off')}</div></section>
+      <section><h3>Flashes</h3><div class="row">${opt('flash', true, 'On')}${opt('flash', false, 'Off')}</div>
+      <p class="muted">Off: no lightning flash, and a hit shows as one short flash instead of flickering.</p>
+      <h3>Danger colour</h3><div class="row">${opt('cbTelegraph', false, '<i class="sw" style="--c:rgb(255,70,45)"></i>Red')}${opt('cbTelegraph', true, '<i class="sw" style="--c:rgb(186,90,255)"></i>Violet, dashed')}</div>
+      <p class="muted">Violet with dashed edges stands apart from your own gold markers for red–green colour blindness.</p>
+      <h3>Captions</h3><div class="row">${opt('captions', false, 'Off')}${opt('captions', true, 'On')}</div>
+      <p class="muted">Short captions for important sounds: thunder, a den collapsing, a level-up, a hit.</p>
+      <div class="row"><button data-a="resetdisplay">Reset display</button></div></section></div>`;
+  } else if (settingsTab === 'controls') {
+    const rows = BINDABLE.map(([a, n]) => `<tr><th>${n}</th><td>${bindBtn(a, 'key', keysFor(a).map(keyName).join(' / ') || '—')}</td><td>${bindBtn(a, 'pad', padFor(a).map(padName).join(' / ') || '—')}</td></tr>`).join('');
+    out += `<h3>Attacking</h3><div class="row">${opt('holdAttack', false, 'Press for each swing')}${opt('holdAttack', true, 'Hold to keep swinging')}</div>
+      <h3>Player 1</h3><p class="muted">Click a binding, then press the new key or controller button. A key you take from another action is removed from it.${S.p2keys ? ' Player 2’s keyboard keys are reserved while Player 2 is on the keyboard.' : ''}</p>
+      <table class="binds"><thead><tr><th>Action</th><th>Keyboard</th><th>Controller</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="muted">Mouse buttons, touch buttons, Esc (menu), N and B (sound) always work.</p>
+      <div class="row"><button data-a="resetcontrols">Reset all controls</button></div>`;
+  } else if (settingsTab === 'coop') {
+    const p2pad = P2_BINDABLE.filter(([a]) => !['up', 'down', 'left', 'right'].includes(a))
+      .map(([a, n]) => `<tr><th>${n}</th><td>${bindBtn(a, 'p2key', p2KeysFor(a).map(keyName).join(' / ') || '—')}</td><td>${bindBtn(a, 'pad2', p2PadLabel(a))}</td></tr>`).join('');
+    const moves = P2_BINDABLE.filter(([a]) => ['up', 'down', 'left', 'right'].includes(a)).map(([a, n]) => `<tr><th>${n}</th><td>${bindBtn(a, 'p2key', p2KeysFor(a).map(keyName).join(' / '))}</td><td class="muted">Left stick</td></tr>`).join('');
+    out += `<h3>Player 2 on the keyboard</h3><div class="row">${opt('p2keys', false, 'Off: controller only')}${opt('p2keys', true, 'On: share the keyboard')}</div>
+      <p class="muted">${S.p2keys ? 'Player 2 presses <b>Enter</b> to join. Player 1 keeps WASD, J, K, Q, Space and the mouse; the arrow keys move Player 2.' : 'Player 2 joins by pressing Start on a second controller.'}</p>
+      ${G.p2 ? `<p>Player 2 is in, ${G.p2.idx === 'kb' ? 'on the keyboard' : `on controller ${G.p2.idx + 1}`}.</p><div class="row"><button data-a="p2leave">Remove Player 2</button></div>` : ''}
+      <h3>Player 2 controls</h3><table class="binds"><thead><tr><th>Action</th><th>Keyboard</th><th>Controller</th></tr></thead><tbody>${moves}${p2pad}</tbody></table>
+      <p class="muted">Player 2 picks up loot for the shared pack, plays an ally or the pet, and stays within reach of Player 1.</p>
+      <div class="row"><button data-a="resetp2">Reset Player 2 controls</button></div>`;
+  } else {
+    out += `<h3>Sound</h3><div class="row"><button data-a="mute" class="${muted ? '' : 'on'}">All sound: ${muted ? 'off' : 'on'} <kbd>N</kbd></button><button data-a="music" class="${musicEnabled() ? 'on' : ''}">Music: ${musicEnabled() ? 'on' : 'off'} <kbd>B</kbd></button></div>
+      <h3>Captions</h3><div class="row">${opt('captions', false, 'Off')}${opt('captions', true, 'On')}</div><p class="muted">Captions show even with the sound off.</p>`;
+  }
+  return out;
+}
+function p2PadLabel(a) { const m = p2PadFor(a); return m.length ? m.map(padName).join(' / ') : '—'; }
+
+// Hide quest rows that would run into the menu buttons (large text sizes, short screens)
+function fitQuests() {
+  const q = $('#quests'), mb = $('#menubtns'); if (!q || !mb || !q.children.length) return;
+  for (const c of q.children) c.style.display = '';
+  const lim = mb.getBoundingClientRect().top - 8;
+  for (const c of q.children) if (c.getBoundingClientRect().bottom > lim) c.style.display = 'none';
+}
+// Text size: CSS zoom on the HUD pieces, menus and dialogue (the canvas is never scaled)
+export function applyTextScale() { document.documentElement.style.setProperty('--uiscale', S.textScale); document.body.classList.toggle('uiscaled', S.textScale !== 1); }
+
+// Captions: one line above the ability bar; each sound at most once every two seconds
+const capLast = {};
+setCaptionHook((k, text) => {
+  if (!S.captions || G.mode === 'title') return;
+  const now = performance.now(); if (capLast[k] && now - capLast[k] < 2000) return; capLast[k] = now;
+  let el = $('#captions'); if (!el) { el = document.createElement('div'); el.id = 'captions'; el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+  const line = document.createElement('div'); line.textContent = `[${text}]`; el.appendChild(line);
+  while (el.children.length > 3) el.firstChild.remove();
+  setTimeout(() => line.remove(), 2600);
+});
+onSetting((k) => { if (k === 'p2keys') updateTitleCoop(); if (['keys', 'pad', 'p2keys'].includes(k)) refreshKeyLabels(); });
+
 // ---------------- Art style (v0.8) ----------------
 const ART_NAMES = { classic: 'Classic vector', polished: 'Polished vector', sprites: 'Sprites' };
 export function cycleArt() { const i = ART_MODES.indexOf(ART.mode); applyArt(ART_MODES[(i + 1) % ART_MODES.length]); }
 function applyArt(m) {
   setArtMode(m);
   toast(`Art style: ${ART_NAMES[m]}${m === 'sprites' && !spriteCount() ? ' (no sprite sheets yet, so polished vector shows)' : m === 'sprites' ? ` (${spriteCount()} sheets, polished vector elsewhere)` : ''}`, '#c9e4ff');
-  if (G.panel === 'help') renderPanel();
+  if (G.panel === 'help' || G.panel === 'settings') renderPanel();
 }
 
 // ---------------- Dialogue ----------------

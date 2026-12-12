@@ -326,3 +326,30 @@ body.piloting #abar .slot[data-slot="mount"] { opacity: .45; }
   body.touch .toast { font-size: 13px; padding: 6px 9px; }
 }
 .artmodes button.on { background: rgba(201, 228, 255, .2); border-color: #c9e4ff; }
+
+/* ---- v0.10 Steady Hands: settings, text size, captions ---- */
+body.uiscaled #pf, body.uiscaled #buffs, body.uiscaled #party, body.uiscaled #mm, body.uiscaled #quests, body.uiscaled #abar, body.uiscaled #p2hud,
+body.uiscaled #prompt, body.uiscaled #toasts, body.uiscaled #banner, body.uiscaled #bossbar, body.uiscaled #menubtns,
+body.uiscaled #panel .sheet, body.uiscaled #dialog, body.uiscaled #title .tbox, body.uiscaled #captions { zoom: var(--uiscale, 1); }
+.settabs { margin-bottom: 10px; }
+.settabs button.on, .sheet.settings .row button.on { background: #2c4a5c; border-color: #7fc8ff; color: #fff; }
+.sheet.settings .row button { min-width: 64px; }
+.sw { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--c); margin-right: 6px; vertical-align: -1px; }
+table.binds { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.binds th, table.binds td { text-align: left; padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,.06); }
+table.binds thead th { color: var(--mute); font-weight: 500; font-size: 12px; }
+table.binds td button { min-width: 96px; padding: 3px 8px; font-size: 13px; }
+table.binds button.capture { border-color: #f2c14e; color: #f2c14e; animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: .55; } }
+#title .coop { color: var(--mute); font-size: 14px; max-width: 460px; margin: 8px auto 0; }
+#captions { position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; z-index: 30; }
+#captions div { background: rgba(10,14,18,.82); color: #f4ecd8; padding: 3px 10px; border-radius: 6px; font-size: 15px; letter-spacing: .02em; }
+@media (prefers-reduced-motion: reduce) { table.binds button.capture { animation: none; } }
+/* Settings opened from the title screen sits above it */
+#panel:has(.sheet.settings) { z-index: 8; }
+/* zoom scales the sheet's own limits too, so divide them back out */
+body.uiscaled #panel .sheet { max-height: calc((100vh - 32px) / var(--uiscale, 1)); width: min(980px, calc((100vw - 32px) / var(--uiscale, 1))); }
+body.uiscaled #dialog { width: min(760px, calc((100vw - 24px) / var(--uiscale, 1))); }
+body.uiscaled #toasts { width: clamp(220px, calc((100vw - 700px * var(--uiscale, 1)) / var(--uiscale, 1)), 520px); }
+/* phones: no room to grow the HUD; menus, dialogue, toasts and captions still scale */
+@media (max-width: 600px) { body.uiscaled #pf, body.uiscaled #mm, body.uiscaled #party, body.uiscaled #quests, body.uiscaled #buffs, body.uiscaled #abar, body.uiscaled #p2hud, body.uiscaled #bossbar, body.uiscaled #menubtns { zoom: 1; } }

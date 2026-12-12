@@ -28,6 +28,7 @@ ADRs capture *why* the code is the way it is: the context at the time, the optio
 | [0020](0020-art-direction-slice.md) | Slice AI-assisted sprites against polished vector, with no paid art | Accepted | 0.7.0 |
 | [0021](0021-art-styles-as-a-setting.md) | Make the art style a per-browser setting; render polished vector through caches | Accepted | 0.8.0 |
 | [0022](0022-floors-puzzles-and-fallback-pathing.md) | Grow dungeons inside the swapped-world scene: cached floors, puzzles as dungeon data, A* only as a fallback | Accepted | 0.9.0 |
+| [0023](0023-settings-offline-and-ci.md) | One settings module; offline play through a network-first service worker; CI with Node tooling but no build | Accepted | 0.10.0 |
 
 ## How the decisions connect
 
@@ -63,6 +64,9 @@ flowchart TD
   A15 --> A22[0022 Floors, puzzles, A*]
   A6 --> A22
   A8 --> A22
+  A21 --> A23[0023 Settings, offline, CI]
+  A1 --> A23
+  A6 --> A23
 ```
 
 ## Proposed
@@ -72,10 +76,9 @@ Decisions we expect to need soon:
 | Topic | Trigger |
 | --- | --- |
 | Generator versioning | If a world-shape change is ever unavoidable ([ADR-0006](0006-separate-rng-streams.md)) |
-| Automated tests in CI | Before content lock |
-| Sprite sheet conventions | 0.10: once the [slice scorecard](../art/SLICE.md#scorecard) is filled in, record the winning style, frame size, anchor and palette ([ADR-0020](0020-art-direction-slice.md)) |
+| Sprite sheet conventions | 0.11: once the [slice scorecard](../art/SLICE.md#scorecard) is filled in, record the winning style, frame size, anchor and palette ([ADR-0020](0020-art-direction-slice.md)) |
 | Online sync model | Before any online co-op work ([ADR-0019](0019-any-player-drives-any-body.md)) |
-| Settings panel | 0.11: key remapping and accessibility options join the art style in `sigilward.settings.v1` ([ADR-0021](0021-art-styles-as-a-setting.md)) |
+| Save slots | 0.12: how slots share one localStorage budget and migrate the current save |
 | A formal `Scene` interface | When a third scene type (interiors, sky) arrives ([ADR-0015](0015-dungeon-scene-swap.md)) |
 
 ## Writing a new ADR

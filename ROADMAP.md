@@ -6,7 +6,7 @@ This is the plan, not a promise. Milestones are themed content updates, as the [
 
 ## Where things stand
 
-After 0.9.0 "Under Stone":
+After 0.10.0 "Steady Hands":
 
 | Area | State | Notes |
 | --- | --- | --- |
@@ -18,25 +18,27 @@ After 0.9.0 "Under Stone":
 | Dungeons | ✅ One per den (34 per world) | Rooms, traps and a rune ward; vaults behind levers or pressure plates, secret rooms, a hazard for 4 den types, two floors for 3; can be revisited |
 | Art | 🟡 Slice half-built | **Polished vector (D) is in the game** (press V); the AI-assisted half (B) waits on Jeremy's images, with prompts, a Sprite Studio and a sheet linter ready ([SLICE](docs/art/SLICE.md)) |
 | Audio | 🟡 Placeholder | Synth SFX and generated music |
-| Multiplayer | ✅ Local, 2 players | A second controller plays an ally or the pet; shared camera with a leash. Online is a later horizon |
+| Multiplayer | ✅ Local, 2 players | Player 2 on a second controller or the keyboard plays an ally or the pet and picks up loot; shared camera with a leash. Online is a later horizon |
 | Control | ✅ Switch characters | One player can cycle through the hero, allies and pet; whoever isn't driven runs on AI |
-| Saves | ✅ Versioned, with backup codes | localStorage plus copy/paste codes; no cloud sync |
-| Tests | 🔴 Manual | Scripted headless playtests per release; the world fingerprint guards stability; nothing runs in CI |
-| Accessibility | 🟡 Partial | Keyboard, pad and touch; no remapping (player 2's buttons are fixed too), colour-blind mode, text scaling or reduced motion |
-| Performance | 🟡 Untested on low-end phones | Fine on a laptop; no profiling on a budget Android phone yet |
+| Saves | ✅ Versioned, with backup codes | localStorage plus copy/paste codes; one slot; no cloud sync |
+| Tests | ✅ CI on every PR | `npm run check` (2 s) and a headless Chromium smoke test (12 s); controllers and co-op still tested by hand-run scripts |
+| Accessibility | ✅ Settings | Rebinding for both players, text size, reduced shake and flashes, colour-blind danger markers, hold to attack, captions. No screen-reader support for the canvas |
+| Performance | 🟡 Untested on low-end phones | Fine on a laptop (Classic 1.7–2.2 ms, Polished 4 ms per frame); no profiling on a budget Android phone yet |
+| Offline | ✅ PWA | Installs and plays offline from GitHub Pages; fonts self-hosted |
 
 ```mermaid
 pie showData
-  title Where the 0.9 code lives (lines)
-  "game.js: rules, AI, quests, party, dungeons" : 2266
+  title Where the 0.10 code lives (lines)
+  "game.js: rules, AI, quests, party, dungeons" : 2272
   "art.js: vector art, styles, caches" : 1181
+  "ui.js: HUD, panels, Journal, Settings" : 679
   "world.js: generation, pathing" : 623
-  "ui.js: HUD, panels, Journal" : 563
-  "render.js" : 366
+  "render.js" : 367
   "story.js: all story text" : 356
   "data.js: tunables" : 313
+  "input.js: devices, bindings" : 238
   "pilot.js: switching and co-op" : 213
-  "other modules" : 461
+  "other modules" : 377
 ```
 
 ## Milestones
@@ -56,16 +58,17 @@ gantt
   0.7 Together (co-op, switching) :done, m7, 2026-12-11, 1d
   0.8 First Light I (the slice)   :done, m8, 2026-12-11, 1d
   0.9 Under Stone (dungeons II)   :done, m9, 2026-12-12, 1d
+  0.10 Steady Hands (polish, a11y):done, m10, 2026-12-12, 1d
   section Next
   B images + scorecard            :crit, d1, 2026-12-14, 7d
-  0.10 First Light II (full pass) :m10, after d1, 28d
+  0.11 First Light II (full pass) :m11, after d1, 28d
+  0.12 Last Mile (saves, perf)    :m12, after m11, 10d
   section Release
-  0.11 Steady Hands (polish, a11y):m10x, after m10, 14d
-  Human playtest and balance      :crit, pt, after m10x, 14d
-  1.0 Sigilward                   :milestone, m10, after pt, 0d
+  Human playtest and balance      :crit, pt, after m12, 14d
+  1.0 Sigilward                   :milestone, r1, after pt, 0d
   section After 1.0
-  Online co-op spike              :h0, after m10, 14d
-  1.1 Ascension (New Game+)       :h1, after m10, 21d
+  Online co-op spike              :h0, after r1, 14d
+  1.1 Ascension (New Game+)       :h1, after r1, 21d
   1.2 Seasons                     :h2, after h1, 21d
 ```
 
@@ -80,8 +83,9 @@ gantt
 | 0.7 | Together | Play | Switch who you control; a second player on a controller | ✅ |
 | 0.8 | First Light I | Art | The slice: polished vector in-game, tools and prompts for the AI-assisted half | ✅ |
 | 0.9 | Under Stone | Dungeons II | Puzzles, depth, secrets | ✅ |
-| **0.10** | **First Light II** | **Art** | **The full sprite pass in the winning style** | ⏳ waits on the B images and the scorecard |
-| 0.11 | Steady Hands | Polish | Settings, accessibility, offline, CI | Planned |
+| 0.10 | Steady Hands | Polish | Settings, accessibility, offline, CI | ✅ |
+| **0.11** | **First Light II** | **Art** | **The full sprite pass in the winning style** | ⏳ waits on the B images and the scorecard |
+| 0.12 | Last Mile | Polish | Save slots, performance on phones, the `game.js` split | Planned |
 | 1.0 | Sigilward | Release | Content lock, human balance, release criteria met | Planned |
 
 ### What depends on what
@@ -93,10 +97,11 @@ flowchart LR
   SL --> SP[Full sprite pass]
   SP --> AG[Ally gear visible<br/>on sprites]
   SP --> PT[Human playtest]
-  ST[Settings panel] --> KR[Key remapping]
-  ST --> A11y[Colour-blind telegraphs,<br/>text scale, reduced motion]
-  CI[Smoke tests in CI] --> CL[Content lock]
-  PWA[PWA + self-hosted fonts] --> OFF[Offline play]
+  ST[Settings panel ✅] --> KR[Key remapping ✅]
+  ST --> A11y[Colour-blind telegraphs,<br/>text scale, reduced motion ✅]
+  CI[Smoke tests in CI ✅] --> CL[Content lock]
+  CI --> GS[game.js split]
+  PWA[PWA + self-hosted fonts ✅] --> OFF[Offline play ✅]
   LV[Lever doors ✅] --> MF[Multi-floor dungeons ✅]
   PT --> CL
   A11y --> R10((1.0))
@@ -201,7 +206,22 @@ Pulled ahead of First Light II, which waits on the slice images ([ADR-0022](docs
 | Hazards for camps, lairs, tombs | ⏭ Backlog (tombs got the second floor instead) |
 | Scene interface | ⏭ Still not needed: a floor is a dungeon world, not a new scene |
 
-### 0.10 First Light II: the full pass
+### ✅ 0.10 Steady Hands: polish, accessibility, reliability (shipped)
+
+Pulled ahead of First Light II ([ADR-0023](docs/adr/0023-settings-offline-and-ci.md)).
+
+| Item | Shipped as |
+| --- | --- |
+| Settings panel | ✅ Display, Controls, Co-op and Sound tabs; also on the title screen; `src/settings.js` owns the key |
+| Key remapping | ✅ Keyboard and controller, both players; HUD key caps follow |
+| Co-op polish | ✅ Player 2 on the keyboard; join hint on the title; Player 2 picks up loot |
+| Accessibility | ✅ Text size 85–150%, shake full/reduced/off, flashes off (no strobing), violet dashed danger markers, hold to attack, captions |
+| PWA and fonts | ✅ Manifest, icons, network-first service worker on Pages; self-hosted OFL fonts |
+| CI | ✅ `npm run check` and `npm run smoke` on every PR |
+| Performance | ⏭ 0.12: chunk caching and phone profiling |
+| Save slots | ⏭ 0.12 |
+
+### 0.11 First Light II: the full pass
 
 Starts when the scorecard picks a winner and a new ADR records the sheet conventions.
 
@@ -214,19 +234,14 @@ Starts when the scorecard picks a winner and a new ADR records the sheet convent
 | Fallback | Polished vector for any key without a sprite | A missing file never breaks the game |
 | Budget | Sprite atlas under 4 MB; first load under 3 s on 4G; polished under 8 ms per frame on a laptop | Measured |
 
-### 0.11 Steady Hands: polish, accessibility, reliability
+### 0.12 Last Mile: before the playtest
 
 | Item | Detail |
 | --- | --- |
-| Settings panel | Builds on `sigilward.settings.v1` (0.8 already stores the art style there) |
-| Key remapping | Keyboard and gamepad, for both players |
-| Co-op polish | Player 2 on the keyboard's right side as an option; a join prompt on the title screen; player 2 able to pick up loot |
-| Accessibility | Colour-blind telegraph palette, text scaling, reduced shake and flash, a toggle for held attack, captions for important sounds |
-| PWA | Manifest and service worker for offline play and install (on GitHub Pages; artifact hosts block service workers) |
-| Self-hosted fonts | No Google Fonts request; needed for offline |
-| Smoke tests in CI | The headless playtests in `tools/`, run on every PR with GitHub Actions |
-| Performance | Ground and cliffs cached per 16×16 chunk; profiled on a budget Android phone |
-| Save | Save slots (three) and an optional auto-backup code on the title screen |
+| Save slots | Three slots on the title screen; the current save becomes slot 1; an optional reminder to copy a backup code |
+| Performance | Ground and cliffs cached per 16×16 chunk; profiled on a budget Android phone in Classic and Polished |
+| Code health | Split quests, bosses and dungeons out of `game.js`, guarded by CI |
+| Smoke test | Controller and co-op steps with a fake gamepad |
 
 ### 1.0 Sigilward: release
 
@@ -294,10 +309,11 @@ mindmap
 | --- | --- | --- |
 | World generation | under 300 ms on a laptop | about 110 ms (median of 8 seeds, max 157) |
 | Frame time | under 8 ms laptop, under 16 ms budget phone | laptop fine; phone not yet measured |
-| JavaScript | under 500 KB unminified | 411 KB |
+| JavaScript | under 500 KB unminified | 432 KB |
 | Save size | under 64 KB | about 18 KB mid-game |
 | Frame time, polished (0.8) | under 8 ms laptop | 4.0 ms (headless, software rendering); 6.3 ms phone viewport |
-| Sprites (from 0.10) | under 4 MB total | none yet |
+| Sprites (from 0.11) | under 4 MB total | none yet |
+| Fonts | under 250 KB | 157 KB (6 Latin weights) |
 | First load on 4G | under 3 s | not measured |
 
 ## Value vs effort
@@ -331,16 +347,14 @@ quadrantChart
 
 | Idea | Value | Effort | Target | Notes |
 | --- | --- | --- | --- | --- |
-| Automated smoke tests in CI | High | Low-med | 0.11, sooner if possible | Port the headless playtests into `tools/`; GitHub Actions with headless Chrome |
-| PWA install and offline play | High | Low | 0.11 | Pages only; needs self-hosted fonts |
 | Seed links | Med | Low | 1.x | `?seed=42` in the URL starts that world |
 | Branching quest steps | Med | Med | When a quest needs it | `next` on choice options ([ADR-0016](docs/adr/0016-data-driven-side-quests.md)) |
-| Chunked ground rendering | Med | Med | 0.11 | 16×16-tile chunks in offscreen canvases; redraw on zoom |
+| Chunked ground rendering | Med | Med | 0.12 | 16×16-tile chunks in offscreen canvases; redraw on zoom |
 | Pet gear or collars | Low–Med | Low | After 1.0 | Same pattern as ally gear ([ADR-0018](docs/adr/0018-companion-progression-on-the-party.md)) |
 | More banter | Low | Low | Fill-in | Lines for three-way parties and for specific places (Warden lairs, dungeons) |
 | Per-boss music themes | Med | Low | Fill-in | New moods in `audio.js`; moved out of Under Stone |
 | Hazards for camps, lairs and tombs | Low | Low | Fill-in | E.g. tripwires, collapsing bones; one `DEN_HAZARD` entry and a tick rule each |
-| Foes path round corners | Low | Med | 0.11 if playtests ask | Reuse `followTo()` for chasing foes |
+| Foes path round corners | Low | Med | After the playtest, if asked for | Reuse `followTo()` for chasing foes |
 | Real music and SFX | Med | Med–High | Before 1.0 | Same decision shape as the art; can follow the art choice |
 | Localisation | Low–Med | Med | After 1.0 | All text is already in `story.js` and `data.js`, which makes this feasible |
 | Fishing | Low | Low-med | Fill-in | A coast activity; ties into alchemy |
@@ -354,13 +368,13 @@ quadrantChart
 | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- |
 | The slice doesn't settle the art | Low | High | D is built and is the fallback; B waits only on images |
-| Polished costs too much on phones | Medium | Medium | Classic stays one key away; caches already cut the cost from 5.8 to 4.0 ms; phone profiling in 0.11 |
+| Polished costs too much on phones | Medium | Medium | Classic stays one key away; caches already cut the cost from 5.8 to 4.0 ms; phone profiling in 0.12 |
 | Online co-op swallows the schedule | Medium | High | Kept after 1.0 and scoped to a spike first |
 | Content outgrows any art budget | High | Medium | Freeze the key list when 0.7 starts; new content after that reuses keys. 0.6 added 3 pet keys |
 | Balance never meets real players | Medium | High | Human playtest is a hard 1.0 gate, not a nice-to-have |
-| `game.js` keeps growing (2,266 lines) | High | Medium | Split quests, bosses and dungeons into modules during 0.11, guarded by smoke tests (0.7 already moved control into `pilot.js`) |
+| `game.js` keeps growing (2,272 lines) | High | Medium | Split quests, bosses and dungeons into modules in 0.12, guarded by CI (0.7 already moved control into `pilot.js`) |
 | A world-generation change breaks saves | Low | High | The fingerprint check on every PR; ADR-0006 rules |
-| localStorage is cleared | Medium | Medium | Save codes now; save slots and an auto-backup in 0.11 |
+| localStorage is cleared | Medium | Medium | Save codes now; save slots and a backup reminder in 0.12 |
 | Licences for packs or tools block an open repo | Medium | Medium | Read licences before buying; keep paid assets out of the public repo if needed |
 
 ## Known issues
@@ -372,12 +386,10 @@ quadrantChart
 | Hollowmaw and every boss balanced by bot only | Medium | Human playtest before 1.0 |
 | Named villagers have two idle lines each | Low | Allies now have 3–5 lines and banter; villagers next |
 | Items given to allies can't be reforged in place | Low | Take the item back, reforge, give it again |
-| Player 2 is leashed to 560 units and can't drive the hero, ride, or pick up loot | By design (for now) | Loot pickup for player 2 in 0.11 |
-| Player 2's buttons are fixed | Low | Remapping in 0.11 |
+| Player 2 is leashed to 560 units and can't drive the hero or ride | By design (for now) | Loot pickup shipped in 0.10 |
 | Choices are one level deep | Low | Branching steps when a quest needs them |
 | Generated music is thin | Low | Real audio before 1.0 |
 | localStorage can be cleared by the browser | Medium | Use *Copy save code* in the menu |
-| Fonts come from Google Fonts | Low | Self-host in 0.11 for offline play |
 
 ## How milestones are chosen
 

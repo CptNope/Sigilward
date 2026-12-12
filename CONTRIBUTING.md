@@ -6,7 +6,9 @@ Thanks for helping. This guide covers how the code is organised, the rules that 
 
 | Rule | Why |
 | --- | --- |
-| **No build step, no runtime dependencies** | The repo serves as-is from GitHub Pages or any static host ([ADR-0001](docs/adr/0001-vanilla-es-modules-no-build.md)) |
+| **No build step, no runtime dependencies** | The repo serves as-is from GitHub Pages or any static host ([ADR-0001](docs/adr/0001-vanilla-es-modules-no-build.md)); `package.json` only pins the tools CI runs ([ADR-0023](docs/adr/0023-settings-offline-and-ci.md)) |
+| **A new file the game loads goes in `sw.js`** | Offline play caches only what `SHELL` lists; CI fails if a module is missing |
+| **Nothing from another origin** | Fonts and everything else are self-hosted so the game works offline |
 | **Tunables live in `src/data.js`** | One place to balance; `docs/DATA-TABLES.md` is generated from it |
 | **Never change an existing world RNG stream** | Old saves must open on the same world ([ADR-0006](docs/adr/0006-separate-rng-streams.md)) |
 | **Saves only grow** | Add fields with defaults, never rename or drop them without a migration ([docs/SAVE-FORMAT.md](docs/SAVE-FORMAT.md)) |
@@ -112,6 +114,13 @@ Write a new `placeX(W, seed)` that uses **its own** `rng(seed * K + C)` and call
 3. Put the PNG in `assets/sprites/` and paste the manifest entry into `manifest.json`.
 4. Run `node tools/lint-sprites.mjs`, reload the game and press V until it says Sprites.
 
+### Add a setting
+
+1. Add it with its default to `DEFAULTS` in `src/settings.js`.
+2. Read `S.yourSetting` where it applies; if something must react when it changes, use `onSetting`.
+3. Add a row to the right tab in `settingsBody()` in `ui.js` (`opt(key, value, label)` makes the buttons).
+4. Document it in [SAVE-FORMAT](docs/SAVE-FORMAT.md) (the settings key) and the changelog.
+
 ### Add a dungeon hazard
 
 1. Add the den type and hazard name to `DEN_HAZARD` in `world.js`, and a number in `HAZ` if it's a new kind.
@@ -126,6 +135,7 @@ This is the largest change: there are biome indices in `data.js` (`B`, `BIOME`, 
 ## Pull request checklist
 
 - [ ] Branch is up to date with `main`
+- [ ] `npm test` passes (CI runs it too)
 - [ ] `CHANGELOG.md` updated under [Unreleased]
 - [ ] `docs/DATA-TABLES.md` regenerated if `data.js` changed
 - [ ] No new world RNG consumption in existing steps

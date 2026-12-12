@@ -1,0 +1,15 @@
+{
+  "name": "sigilward",
+  "private": true,
+  "type": "module",
+  "description": "Sigilward: a 2.5D open-world action RPG for the browser. No build step; this file only exists for the checks CI runs.",
+  "license": "MIT",
+  "scripts": {
+    "check": "node tools/check.mjs",
+    "smoke": "node tools/smoke.mjs",
+    "test": "node tools/check.mjs && node tools/smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
+}
