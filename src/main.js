@@ -23,6 +23,7 @@ initInput(cv);
 if (matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch')) initTouch(document.getElementById('touch'));
 UI.initHUD();
 UI.initPanels();
+UI.applyTextScale();
 UI.initDialog();
 
 const strSeed = (s) => { if (/^\d+$/.test(s)) return +s % 4294967295 || 1; let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0 || 1; };
@@ -78,3 +79,10 @@ requestAnimationFrame(frame);
 addEventListener('visibilitychange', () => { if (document.hidden) Game.saveGame(); });
 addEventListener('pagehide', () => Game.saveGame());
 window.__G = G; window.__Game = Game; // handy in the console while developing
+
+// Offline play (v0.10): a service worker on GitHub Pages and localhost only. Artifact and preview hosts
+// block service workers, and ?nosw skips it while developing.
+const swHost = /\.github\.io$/.test(location.hostname) || ['localhost', '127.0.0.1'].includes(location.hostname);
+if ('serviceWorker' in navigator && swHost && isSecureContext && !new URLSearchParams(location.search).has('nosw')) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch((e) => console.warn('[offline] service worker not registered:', e.message)));
+}

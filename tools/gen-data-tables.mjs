@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Regenerates docs/DATA-TABLES.md from src/data.js so the reference never drifts from the game.
 // Usage: node tools/gen-data-tables.mjs
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -117,5 +117,11 @@ out.push('', `You can carry up to ${D.BOUNTY_MAX} bounties at once. Each village
 h('## Names');
 out.push(table(['List', 'Entries'], [['Villages', D.VILLAGE_NAMES.join(', ')], ['Shrines', D.SHRINE_NAMES.join(', ')], ['Pets', D.PET_NAMES.join(', ')], ['Wanted marks', D.MARK_NAMES.join(', ')]]));
 
-writeFileSync(join(root, 'docs/DATA-TABLES.md'), out.join('\n') + '\n');
+const text = out.join('\n') + '\n', file = join(root, 'docs/DATA-TABLES.md');
+if (process.argv.includes('--check')) { // CI: fail if the doc drifted from data.js
+  const same = readFileSync(file, 'utf8') === text;
+  console.log(same ? 'DATA-TABLES.md is up to date' : 'DATA-TABLES.md is stale: run node tools/gen-data-tables.mjs');
+  process.exit(same ? 0 : 1);
+}
+writeFileSync(file, text);
 console.log('wrote docs/DATA-TABLES.md');

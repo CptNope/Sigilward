@@ -7,6 +7,7 @@ import { addLooks } from './art.js';
 import { genWorld, genDungeon, blockedAt, tileIndex, findPath, DEEP_DENS, HAZ } from './world.js';
 import { clamp, lerp, dist, angDiff, rng, pick } from './util.js';
 import { Input } from './input.js';
+import { S } from './settings.js';
 import { sfx, setMood, setRain, thunder } from './audio.js';
 import { isNight } from './render.js';
 import * as UI from './ui.js';
@@ -449,11 +450,16 @@ function collect(l) {
 }
 function updateLoot(dt) {
   const p = G.player, pet = G.ents.find((e) => e.kind === 'pet' && !e.downed);
+  // v0.10: whoever a player is driving picks loot up too; it all goes into the shared pack
+  const pickers = [p];
+  if (G.ctrl && G.ctrl !== p && !G.ctrl.removed) pickers.push(G.ctrl);
+  if (G.p2 && G.p2.key) { const b = Pilot.bodyOf(G.p2.key); if (b && !b.removed && !b.downed) pickers.push(b); }
   for (const l of G.loot) {
     l.t += dt;
-    const d = Math.hypot(p.x - l.x, p.y - l.y);
-    if (d < 26 && l.t > 0.35) collect(l);
-    else if (d < 95 && l.t > 0.35) { const a = Math.atan2(p.y - l.y, p.x - l.x), s = 300 * dt; l.x += Math.cos(a) * s; l.y += Math.sin(a) * s; }
+    let who = p, d = Infinity;
+    for (const b of pickers) { const db = Math.hypot(b.x - l.x, b.y - l.y); if (db < d) { d = db; who = b; } }
+    if (d < 26 && l.t > 0.35) { collect(l); if (who !== p && l.type !== 'gold') float(who, 'picked up', '#cfe8ff'); }
+    else if (d < 95 && l.t > 0.35) { const a = Math.atan2(who.y - l.y, who.x - l.x), s = 300 * dt; l.x += Math.cos(a) * s; l.y += Math.sin(a) * s; }
     else if (pet && Math.hypot(pet.x - l.x, pet.y - l.y) < 20 && l.t > 0.35) { collect(l); float(pet, 'fetched!', '#ffe0a0'); }
   }
   G.loot = G.loot.filter((l) => !l.done && l.t < 300);
@@ -510,7 +516,7 @@ function updatePlayer(p, dt) {
     for (const e of G.ents) { if (!hostileTo(p, e) || (e.team === 'wild' && !e.provoked)) continue; const d = Math.hypot(e.x - p.x, e.y - p.y) - e.r; if (d < bd && Math.abs(angDiff(p.face, Math.atan2(e.y - p.y, e.x - p.x))) < 2.2) { bd = d; best = e; } }
     if (best) p.face = Math.atan2(best.y - p.y, best.x - p.x);
   }
-  if (Input.pressed('attack') && p.cd <= 0 && p.rollT <= 0) {
+  if ((Input.pressed('attack') || (S.holdAttack && Input.down('attack'))) && p.cd <= 0 && p.rollT <= 0) {
     p.combo = p.comboT > 0 ? (p.combo % 3) + 1 : 1; p.comboT = 0.8;
     const big = p.combo === 3, reach = (m ? 64 : 50) + (big ? 10 : 0);
     p.atkDur = big ? 0.3 : 0.24; p.atkT = p.atkDur; p.cd = big ? 0.6 : 0.36;
