@@ -92,6 +92,56 @@ try {
     await E(() => { __G.player.gold = 4321; __Game.saveGame(); }); await page.reload(); await page.waitForSelector('#continue', { state: 'visible' });
     await page.click('#continue'); await wait(1000); const g = await E(() => [__G.player.gold, __G.look.cape]); expect(g[0] === 4321 && g[1] === '#2f5a94', 'after load: ' + g); return 'gold and look kept';
   });
+  await step('Controller through the menus (0.12)', async () => {
+    // a virtual standard-mapping gamepad: A0 B1 X2 Y3 LB4 RB5 LT6 RT7 Back8 Start9, D-pad 12-15
+    const c = await browser.newContext({ viewport: { width: 1280, height: 760 } }); const p = await c.newPage(); watch(p);
+    await p.addInitScript(() => {
+      const pad = { id: 'virtual pad', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+      window.__pad = pad; navigator.getGamepads = () => [pad, null, null, null];
+    });
+    const tap = async (b, n = 1) => { for (let i = 0; i < n; i++) { await p.evaluate((b) => { __pad.buttons[b] = { pressed: true, value: 1 }; }, b); await p.waitForTimeout(90); await p.evaluate((b) => { __pad.buttons[b] = { pressed: false, value: 0 }; }, b); await p.waitForTimeout(90); } };
+    const at = () => p.evaluate(() => { const f = document.querySelector('.padfocus'); return f ? (f.id || f.dataset.k || f.dataset.a || f.textContent.trim()) : null; });
+    const panel = () => p.evaluate(() => __G.panel);
+    await p.goto(base); await p.waitForSelector('#newgame', { state: 'visible' });
+    await tap(13); expect(await at(), 'no highlight on the title screen');
+    let guard = 0; while ((await at()) !== 'newgame' && guard++ < 6) await tap(12);
+    expect((await at()) === 'newgame', 'could not reach New journey: ' + await at());
+    await tap(0); await p.waitForTimeout(1200); expect(await p.evaluate(() => __G.mode) === 'play', 'A did not start a journey');
+    await tap(9); expect(await panel() === 'help', 'Start did not open the menu');
+    expect((await at()) === 'bag', 'menu focus starts on ' + await at());
+    await tap(15); expect((await at()) === 'party', 'right went to ' + await at());
+    await tap(0); expect(await panel() === 'party', 'A did not open Party');
+    await tap(7); expect(await panel() === 'talents', 'RT did not go to Skills');
+    await tap(7, 2); expect(await panel() === 'map', 'RT did not reach the map');
+    const travel = await p.evaluate(() => document.querySelectorAll('#panel [data-a="travel"]').length); expect(travel >= 1, 'no travel buttons on the map');
+    await tap(6); expect(await panel() === 'journal', 'LT did not go back');
+    await tap(1); expect(await panel() === null, 'B did not close the panel');
+    await tap(9); guard = 0; while ((await at()) !== 'opensettings' && guard++ < 8) await tap(13);
+    await tap(0); expect(await panel() === 'settings', 'could not open Settings');
+    const t0 = await p.evaluate(() => document.querySelector('#panel .tabs .on')?.dataset.k); await tap(5);
+    const t1 = await p.evaluate(() => document.querySelector('#panel .tabs .on')?.dataset.k); expect(t0 !== t1, 'RB did not switch tabs');
+    await tap(1); expect(await panel() === null, 'B did not close Settings');
+    await p.evaluate(() => __UI.openPanel('wardrobe')); await p.waitForTimeout(150);
+    const fx = () => p.evaluate(() => { const f = document.querySelector('.padfocus'); return f ? f.getBoundingClientRect().x : 0; });
+    await tap(13); guard = 0; // the sigil is in the right-hand column: go right, then up
+    while ((await at()) !== 'wsigil' && guard++ < 30) await tap((await fx()) < 560 ? 15 : 12);
+    expect((await at()) === 'wsigil', 'could not reach the sigil');
+    const before = await p.evaluate(() => __G.look.sigil); await tap(0); await tap(12, 3); await tap(0); await tap(1);
+    const after = await p.evaluate(() => __G.look.sigil); expect(before !== after, 'painting with A did not change the sigil');
+    await tap(1); expect(await panel() === null, 'B did not leave the Wardrobe');
+    await p.evaluate(() => { window.__said = null; __UI.openDialog(['Well met.', { text: 'Which road?', choices: [{ label: 'North', value: 'n' }, { label: 'South', value: 's' }] }], { name: 'Tester', art: 'villager' }, (r) => { window.__said = r.choice; }); });
+    await p.waitForTimeout(120); await tap(0); // Next
+    expect((await at()) === '0', 'dialogue focus is on ' + await at());
+    await tap(13); expect(await panel() === 'dialog' && (await at()) === '1', 'D-pad picked a choice instead of moving');
+    await tap(0); await tap(0); expect(await p.evaluate(() => __said) === 's', 'chose ' + await p.evaluate(() => __said));
+    await p.evaluate(() => __UI.openPanel('dead')); await p.waitForTimeout(120); await tap(1);
+    expect(await panel() === 'dead', 'B closed the death screen'); expect((await at()) === 'respawn', 'death focus on ' + await at());
+    await tap(0); expect(await panel() === null, 'A did not rise again');
+    await p.evaluate(() => import('./src/workshop.js').then((w) => w.openWorkshop())); await p.waitForTimeout(400);
+    await tap(13); expect(await at(), 'no highlight in the Workshop'); await tap(1); await p.waitForTimeout(100);
+    expect(!(await p.evaluate(() => !!document.getElementById('workshop'))), 'B did not close the Workshop');
+    await c.close(); return `title → menus → tabs → map (${travel} travel) → sigil → dialogue → death → workshop`;
+  });
   await step('Phone viewport', async () => {
     const m = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const p = await m.newPage(); watch(p);
     await p.goto(base); await p.fill('#seed', '7'); await p.click('#newgame'); await p.waitForTimeout(1000);

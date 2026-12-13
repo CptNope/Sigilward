@@ -1,6 +1,7 @@
 import { G } from './state.js';
 import { LVL } from './config.js';
 import { Input, P2Input, initInput, initTouch, pollPad } from './input.js';
+import { padNav } from './padnav.js';
 import { render, screenToWorld } from './render.js';
 import * as Game from './game.js';
 import * as UI from './ui.js';
@@ -55,6 +56,7 @@ function frame(now) {
   pollPad();
   if (G.mouse.active > 0) G.mouse.active -= dt;
   if (G.player) { const [wx, wy] = screenToWorld(G.mouse.sx, G.mouse.sy, (G.player.lvv || 0) * LVL); G.mouse.wx = wx; G.mouse.wy = wy; }
+  padNav(Input, P2Input, dt); // v0.12: controllers drive every menu
   UI.handleMenuKeys(Input);
   if (G.mode === 'title') {
     G.t += dt; G.clock = 0.42;
@@ -78,7 +80,7 @@ requestAnimationFrame(frame);
 // Save when the tab is hidden or closed
 addEventListener('visibilitychange', () => { if (document.hidden) Game.saveGame(); });
 addEventListener('pagehide', () => Game.saveGame());
-window.__G = G; window.__Game = Game; // handy in the console while developing
+window.__G = G; window.__Game = Game; window.__UI = UI; // handy in the console while developing
 
 // v0.11: the Sprite Workshop, for whoever makes the art (F9, the menu, or ?workshop[=key])
 const workshop = () => import('./workshop.js');

@@ -68,7 +68,6 @@ export function leave(why) {
   Input.quietPad = G.p2.idx; G.p2 = null; Input.p2pad = null; P2Input.reset();
   UI.toast(why === 'disconnected' ? 'Player 2’s controller disconnected' : 'Player 2 left. Their ally is back on AI.', '#7fe8ff');
 }
-export function startJoinListen() { UI.toast('Press Start on the second controller to join as Player 2', '#7fe8ff'); }
 function cycleP2() {
   const list = roster(false).filter((k) => k !== G.ctrlKey && !bodyOf(k)?.downed);
   if (!list.length) { UI.toast('Player 2: no one free to switch to'); return; }
