@@ -130,7 +130,7 @@ export function drive(e, dt) {
     if (mv.mag > 0.05) { moveActor(e, mv.x * sp * dt * mv.mag, mv.y * sp * dt * mv.mag); e.moving = true; e.mvFace = Math.atan2(mv.y, mv.x); if (aim == null) e.face = e.mvFace; }
     else e.moving = false;
     if (aim != null) e.face = aim;
-    if (I.pressed('roll') && e.rollCd <= 0 && !e.riding) { e.rollT = 0.28; e.rollCd = 0.9; e.rollA = mv.mag > 0.1 ? Math.atan2(mv.y, mv.x) : e.face; e.iframes = 0.3; sfx('roll'); }
+    if (I.pressed('roll') && e.rollCd <= 0 && !e.riding) { e.rollT = e.rollDur = 0.28; e.rollCd = 0.9; e.rollA = mv.mag > 0.1 ? Math.atan2(mv.y, mv.x) : e.face; e.iframes = 0.3; sfx('roll'); }
   }
   if (e.iframes > 0) e.iframes -= dt;
   // player 2 stays on screen with player 1
