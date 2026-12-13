@@ -42,6 +42,17 @@ timeline
 
 ## [Unreleased]
 
+### Added
+- **Controller support in every menu**: the title screen, the pause menu, every panel and shop, Settings, dialogue, the death screen, the Wardrobe and the Sprite Workshop's buttons. The D-pad or left stick moves a gold highlight (hold to repeat), **A** selects, **B** goes back, **LB / RB** change tabs, **LT / RT** switch between Pack, Party, Skills, Journal and Map, and the right stick scrolls. A hint bar shows the buttons; the mouse hides the highlight again. Left and right change sliders and lists in place ([src/padnav.js](src/padnav.js)).
+- The pause menu has buttons for Pack, Party, Skills, Journal and Map; the map lists **travel buttons** for your villages and lit shrines.
+- **Paint the sigil with a controller**: A on the sigil starts a cell cursor, A paints with the chosen colour, X erases, B is done.
+- Settings → Co-op: **Player 1 on keyboard, Player 2 on the controller**, for co-op with a single controller.
+
+### Changed
+- **Start opens the pause menu** (it opened the Pack). If you bound Start to something yourself, that binding wins and Start doesn't open the menu; Esc and the menu button still do.
+- With only one controller connected, Start no longer makes it Player 2: it opens Player 1's menu. A second controller still joins with Start.
+- In dialogue the D-pad now moves between the choices instead of picking one at once (keyboard 1 · 2 · 3 still pick directly).
+
 ### Fixed
 - **Walk cycles didn't animate**: the painted walk frames all had nearly the same stride, so the sprites slid. Each walk direction is now painted as **one strip image** (all six guides side by side, sampled from the guides at 0.92: `strips` in the art bible), so the legs follow the guides and the look stays identical across the cycle. Guides exaggerate the stride (the game's own vector walk is unchanged), every frame gets its own pose line, and the previous frame is only shown for animations that hardly move. The hero's and wolf's walks are repainted; their foot spread now changes through the cycle (hero facing the camera: 27, 25, 21, 23, 21, 25 px).
 

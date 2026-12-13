@@ -396,3 +396,12 @@ body.uiscaled #toasts { width: clamp(220px, calc((100vw - 700px * var(--uiscale,
 #workshop .wpal button.on { outline: 2px solid var(--gold); }
 #workshop code { font-size: 12px; color: #cfe8ff; }
 #workshop kbd { margin-left: 3px; }
+
+/* ---------- Controller menus (v0.12) ---------- */
+body.padnav .padfocus { outline: 3px solid var(--gold) !important; outline-offset: 2px; box-shadow: 0 0 0 6px rgba(242, 193, 78, .22), 0 0 18px rgba(242, 193, 78, .35); position: relative; z-index: 1; }
+body.padnav #wsigil.padfocus { outline-offset: 4px; }
+#padhint { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 9; padding: 6px 14px; border-radius: 999px; background: rgba(10, 14, 20, .88); border: 1px solid rgba(242, 193, 78, .4); color: var(--ink); font: 500 14px var(--ui); white-space: nowrap; pointer-events: none; }
+#padhint b { color: var(--gold); }
+#padhint[hidden] { display: none; }
+.row.travel { flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.row.quick button { min-width: 84px; }

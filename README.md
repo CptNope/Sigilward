@@ -168,8 +168,9 @@ journey
 | Mount, dismount, whistle | R | RB | Mount |
 | Interact, tame, revive, gather, pull a lever, take the stairs | E | Y | Use |
 | Party: follow / engage / hold | 1 / 2 / 3 | D-pad up / right / down (left cycles) | Orders (cycles) |
-| Skills · Party · Pack · Journal · Map | T · P · I · O · M | Start opens Pack, Back opens Map | Top bar |
-| Menu / pause | Esc | | Menu |
+| Skills · Party · Pack · Journal · Map | T · P · I · O · M | Back opens Map; the menu has the rest | Top bar |
+| Menu / pause | Esc | Start | Menu |
+| **In any menu** | Mouse, Tab and Enter | D-pad or left stick moves the highlight, A selects, B goes back, LB / RB change tabs, LT / RT switch between Pack, Party, Skills, Journal and Map, right stick scrolls | Tap |
 | Zoom | Mouse wheel, + / − | | |
 | All sound · music | N · B | | |
 | **Switch who you control** (hero → allies → pet) | C | R3 (right stick click) | Swap |
@@ -179,9 +180,11 @@ journey
 
 These are the defaults. **Menu → Settings → Controls** rebinds any of them, on the keyboard and the controller, and the HUD shows your keys.
 
+Every screen works on a controller: the title, every panel and shop, Settings (including rebinding), dialogue choices, the death screen, the Wardrobe (A on the sigil starts painting: the D-pad moves a cursor, A paints, X erases, B is done) and the Sprite Workshop's buttons. The map lists travel buttons under it.
+
 ### Local co-op (two players)
 
-Plug in a second controller and press **Start** on it. Player 2 plays one of your allies or your pet while you keep the hero (or switch to someone else). The camera frames you both and player 2 stays within reach of player 1.
+Plug in a second controller and press **Start** on it. Player 1 on the keyboard with one controller for Player 2? Choose **Settings → Co-op → Player 1 on keyboard, Player 2 on the controller**, then press Start on it (with a single controller, Start otherwise opens the menu). Player 2 plays one of your allies or your pet while you keep the hero (or switch to someone else). The camera frames you both and player 2 stays within reach of player 1.
 
 No second controller? Turn on **Settings → Co-op → Player 2 on the keyboard**, then Player 2 presses **Enter** to join: arrows move; `/` attack, `;` skill, `'` second skill, `.` roll, `,` draught, Enter revive, `]` switch, Backspace leave (or the numpad: 0 attack, 1 roll, 2 skill, 3 second skill, 5 switch, 6 draught). Player 2 picks up loot for the shared pack either way.
 

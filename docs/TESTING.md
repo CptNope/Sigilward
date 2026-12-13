@@ -30,6 +30,7 @@ npm run smoke          # about 12 s, headless Chromium (CHROME_PATH=... to use a
 | Sprite Workshop (0.11) | F9 bakes the hero into the world, an edit and undo work, F9 closes and restores the art style |
 | Pose guides (0.11) | Hero, wolf and treant guides draw with the expected frame counts |
 | Save and continue | Gold and the Wardrobe look survive a reload |
+| Controller through the menus (0.12) | A virtual gamepad starts a journey from the title, opens the menu with Start, moves the highlight, opens panels with A, switches panels with LT/RT and tabs with RB, closes with B, finds travel buttons on the map, paints the sigil, picks a dialogue choice with the D-pad and A, rises from the death screen and closes the Sprite Workshop |
 | Phone viewport | Touch controls show |
 | Throughout | No page error and no console error |
 

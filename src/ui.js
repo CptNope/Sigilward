@@ -313,7 +313,8 @@ function renderPanel() {
       const LG = (c, n, round) => `<span><i style="background:${c}${round ? ';border-radius:50%' : ''}"></i>${n}</span>`;
       const legend = G.scene === 'dungeon' ? LG('#fff3c0', 'Way up') + LG('#c792ff', 'Hoard') + LG('#fff', 'You')
         : LG('#f2c14e', 'Village') + LG('#7fe8ff', 'Shrine') + LG('#e5483f', 'Den', true) + LG('#ff5a8a', 'Warden') + LG('#c99aff', 'Depths') + '<span><i style="border:2px solid #f2c14e;border-radius:50%;background:none"></i>Bounty</span>' + LG('#c792ff', 'Rare chest') + LG('#9fe6ff', 'Quest') + LG('#fff', 'You');
-      body = `<div class="mapwrap"><canvas id="bigmap"></canvas></div><div class="legend">${legend}<span id="maptip" class="muted"></span></div>`;
+      const tp = travelPoints();
+      body = `<div class="mapwrap"><canvas id="bigmap"></canvas></div><div class="legend">${legend}<span id="maptip" class="muted"></span></div>${tp.length ? `<div class="row travel"><span class="muted">Travel to</span>${tp.map((m, i) => `<button data-a="travel" data-i="${i}">${esc(m.name)}</button>`).join('')}</div>` : ''}`;
       break;
     }
     case 'talents': {
@@ -345,8 +346,9 @@ function renderPanel() {
     case 'help': {
       title = 'Paused'; sub = 'How to play';
       body = `<div class="cols"><section><h3>Controls</h3><p class="muted">The defaults; change any of them in Settings → Controls.</p><dl class="keys">
-      <dt>WASD / arrows</dt><dd>Move</dd><dt>Mouse</dt><dd>Aim</dd><dt>J / left click</dt><dd>Slash (three-hit combo)</dd><dt>K / right click</dt><dd>Firebolt, 10 mana</dd><dt>Q</dt><dd>Whirlwind, 20 mana</dd><dt>Space</dt><dd>Roll (on a mount: gallop and trample)</dd><dt>F</dt><dd>Healing Draught</dd><dt>R</dt><dd>Mount, dismount, or whistle your mount</dd><dt>E</dt><dd>Interact, revive, tame</dd><dt>1 2 3</dt><dd>Party: follow, engage, hold</dd><dt>C</dt><dd>Switch who you control: you, your allies, your pet</dd><dt>V</dt><dd>Art style: classic, polished, sprites</dd><dt>I · P · T · O · M</dt><dd>Pack · Party · Skills · Journal · Map</dd><dt>Wheel / + −</dt><dd>Zoom</dd><dt>N · B</dt><dd>All sound · music on/off</dd><dt>Gamepad</dt><dd>Supported</dd></dl></section>
+      <dt>WASD / arrows</dt><dd>Move</dd><dt>Mouse</dt><dd>Aim</dd><dt>J / left click</dt><dd>Slash (three-hit combo)</dd><dt>K / right click</dt><dd>Firebolt, 10 mana</dd><dt>Q</dt><dd>Whirlwind, 20 mana</dd><dt>Space</dt><dd>Roll (on a mount: gallop and trample)</dd><dt>F</dt><dd>Healing Draught</dd><dt>R</dt><dd>Mount, dismount, or whistle your mount</dd><dt>E</dt><dd>Interact, revive, tame</dd><dt>1 2 3</dt><dd>Party: follow, engage, hold</dd><dt>C</dt><dd>Switch who you control: you, your allies, your pet</dd><dt>V</dt><dd>Art style: classic, polished, sprites</dd><dt>I · P · T · O · M</dt><dd>Pack · Party · Skills · Journal · Map</dd><dt>Wheel / + −</dt><dd>Zoom</dd><dt>N · B</dt><dd>All sound · music on/off</dd><dt>Controller</dt><dd>Start opens this menu. In any menu: D-pad or left stick to move, A to select, B to go back, LB RB for tabs, LT RT to switch between Pack, Party, Skills, Journal and Map</dd></dl></section>
       <section><h3>The journey</h3><p>Buy a horse at the stable, hire companions at the inn and tame a wild beast as a pet. They all fight beside you, and your companions ride with you whenever you are mounted.</p><p>Red flashes on the ground mean an attack is coming. Roll through it.</p><p>A Craghorn goat climbs the Skyspire Peaks. A Shellback swims the open sea. Both lead to rare chests.</p>
+      <div class="row quick">${[['bag', 'Pack'], ['party', 'Party'], ['talents', 'Skills'], ['journal', 'Journal'], ['map', 'Map']].map(([k, n]) => `<button data-a="openpanel" data-k="${k}">${n}</button>`).join('')}</div>
       <div class="row"><button data-a="opensettings" class="big">Settings</button></div><p class="muted">Text size, screen shake, colour-blind telegraphs, captions, controls and co-op.</p>
       <h3>Art style <small>V</small></h3><div class="row artmodes">${ART_MODES.map((m) => `<button data-a="art" data-k="${m}" class="${ART.mode === m ? 'on' : ''}">${ART_NAMES[m]}</button>`).join('')}</div>
       <p class="muted">Comparing styles for the sprite pass. Sprites uses any sheets in the manifest${spriteCount() ? ` (${spriteCount()} loaded)` : ' (none yet)'} and polished vector for everything else.</p>
@@ -390,6 +392,13 @@ function portrait(cv, art) {
 }
 
 let mapPts = [];
+// Places you can travel to (v0.12: also listed as buttons under the map, for controllers and keyboards)
+function travelPoints() {
+  const W = G.world, out = [];
+  for (const v of W.villages) if (G.villages.has(v.id)) out.push({ tx: v.x, ty: v.y + 3 * TILE, name: v.name });
+  for (const s of W.shrines) if (G.seenShrines.has(s.id) && G.shrines.has(s.id)) out.push({ tx: s.x, ty: s.y + 40, name: s.name });
+  return out;
+}
 function drawBigMap() {
   const cv = $('#bigmap'); if (!cv) return;
   refreshFog();
@@ -471,6 +480,8 @@ export function initPanels() {
       case 'p2leave': Pilot.leave(); break;
       case 'opensettings': openPanel('settings'); sfx('ui'); return;
       case 'openwardrobe': openPanel('wardrobe'); sfx('ui'); return;
+      case 'openpanel': openPanel(key); sfx('ui'); return;
+      case 'travel': { const m = travelPoints()[+b.dataset.i]; if (m && Game.travelTo(m.tx, m.ty, m.name)) closePanel(); return; }
       case 'workshop': closePanel(); import('./workshop.js').then((w) => w.openWorkshop()); return;
       case 'stab': settingsTab = key; break;
       case 'set': { const v = b.dataset.v; setSetting(key, v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v); if (key === 'textScale') applyTextScale(); break; }
@@ -484,6 +495,7 @@ export function initPanels() {
         break;
       }
       case 'unbind': capturing = null; Input.capture = null; break;
+      case 'p2arm': Input.joinArmed = true; Input.p1pad = null; closePanel(); toast('Press Start on the controller Player 2 will use', '#7fe8ff'); return;
       case 'resetp2': resetSettings(['pad2', 'p2kb']); toast('Player 2 controls reset', '#cfe8ff'); break;
       case 'resetcontrols': resetSettings(['keys', 'pad', 'pad2', 'p2kb', 'holdAttack']); toast('Controls reset', '#cfe8ff'); break;
       case 'resetdisplay': resetSettings(['textScale', 'shake', 'flash', 'cbTelegraph', 'captions']); applyTextScale(); toast('Display settings reset', '#cfe8ff'); break;
@@ -595,6 +607,7 @@ function settingsBody() {
     const moves = P2_BINDABLE.filter(([a]) => ['up', 'down', 'left', 'right'].includes(a)).map(([a, n]) => `<tr><th>${n}</th><td>${bindBtn(a, 'p2key', p2KeysFor(a).map(keyName).join(' / '))}</td><td class="muted">Left stick</td></tr>`).join('');
     out += `<h3>Player 2 on the keyboard</h3><div class="row">${opt('p2keys', false, 'Off: controller only')}${opt('p2keys', true, 'On: share the keyboard')}</div>
       <p class="muted">${S.p2keys ? 'Player 2 presses <b>Enter</b> to join. Player 1 keeps WASD, J, K, Q, Space and the mouse; the arrow keys move Player 2.' : 'Player 2 joins by pressing Start on a second controller.'}</p>
+      ${!G.p2 && !S.p2keys && G.mode === 'play' ? `<div class="row"><button data-a="p2arm">Player 1 on keyboard, Player 2 on the controller</button></div><p class="muted">With one controller, Start opens the menu. Use this button, then press Start on the controller Player 2 will hold.</p>` : ''}
       ${G.p2 ? `<p>Player 2 is in, ${G.p2.idx === 'kb' ? 'on the keyboard' : `on controller ${G.p2.idx + 1}`}.</p><div class="row"><button data-a="p2leave">Remove Player 2</button></div>` : ''}
       <h3>Player 2 controls</h3><table class="binds"><thead><tr><th>Action</th><th>Keyboard</th><th>Controller</th></tr></thead><tbody>${moves}${p2pad}</tbody></table>
       <p class="muted">Player 2 picks up loot for the shared pack, plays an ally or the pet, and stays within reach of Player 1.</p>

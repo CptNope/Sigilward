@@ -63,6 +63,22 @@ function drawSigilEditor() {
     else if (((i % 16) + (i >> 4)) % 2) { x.fillStyle = '#18222a'; x.fillRect(cx, cy, z, z); }
   }
   x.strokeStyle = 'rgba(242,193,78,.25)'; x.beginPath(); x.moveTo(cv.width / 2, 0); x.lineTo(cv.width / 2, cv.height); x.stroke();
+  if (sigilPad.on) { // the controller's cell cursor (and its mirror)
+    x.lineWidth = 2; x.strokeStyle = '#fff3c0'; x.strokeRect(sigilPad.x * z + 1, sigilPad.y * z + 1, z - 2, z - 2);
+    if (mirror && sigilPad.x !== 15 - sigilPad.x) { x.strokeStyle = 'rgba(255,243,192,.45)'; x.strokeRect((15 - sigilPad.x) * z + 1, sigilPad.y * z + 1, z - 2, z - 2); }
+  }
+}
+// v0.12: painting with a controller. A on the sigil starts it; the D-pad moves a cell cursor, A paints with the
+// chosen colour, X erases, B stops (padnav.js)
+export const sigilPad = { on: false, x: 7, y: 7 };
+export function sigilPadStart() { sigilPad.on = true; drawSigilEditor(); }
+export function sigilPadStop() { sigilPad.on = false; drawSigilEditor(); }
+export function sigilPadMove(dx, dy) { sigilPad.x = Math.max(0, Math.min(15, sigilPad.x + dx)); sigilPad.y = Math.max(0, Math.min(15, sigilPad.y + dy)); drawSigilEditor(); }
+export function sigilPadPaint(erase) {
+  if (!cells) return;
+  const v = erase ? 0 : brush, i = sigilPad.y * 16;
+  cells[i + sigilPad.x] = v; if (mirror) cells[i + 15 - sigilPad.x] = v;
+  drawSigilEditor(); commit({ sigil: sigilCode() });
 }
 function paintAt(ev) {
   const cv = ev.currentTarget, r = cv.getBoundingClientRect();

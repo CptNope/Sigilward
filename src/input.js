@@ -13,8 +13,9 @@ const DEFAULT_MAP = {
   interact: ['KeyE', 'T_use', 'Pad3'],
   potion: ['KeyF', 'T_potion', 'Pad6'],
   cmd1: ['Digit1', 'Pad12'], cmd2: ['Digit2', 'Pad15'], cmd3: ['Digit3', 'Pad13'], cmdCycle: ['T_cmd', 'Pad14'],
-  map: ['KeyM', 'T_map', 'Pad8'], bag: ['KeyI', 'Tab', 'T_bag', 'Pad9'], party: ['KeyP', 'T_party'], talents: ['KeyT', 'T_talents'], journal: ['KeyO', 'T_journal'],
-  pause: ['Escape', 'T_pause'], help: ['KeyH'], mute: ['KeyN'], music: ['KeyB'],
+  map: ['KeyM', 'T_map', 'Pad8'], bag: ['KeyI', 'Tab', 'T_bag'], party: ['KeyP', 'T_party'], talents: ['KeyT', 'T_talents'], journal: ['KeyO', 'T_journal'],
+  // v0.12: Start opens the pause menu (it opened the Pack), which leads to every panel
+  pause: ['Escape', 'T_pause', 'Pad9'], help: ['KeyH'], mute: ['KeyN'], music: ['KeyB'],
   zoomIn: ['Equal', 'NumpadAdd'], zoomOut: ['Minus', 'NumpadSubtract'],
   swap: ['KeyC', 'Pad11', 'T_swap'], art: ['KeyV'],
 };
@@ -50,6 +51,8 @@ export function rebuildKeymap() {
     const pd = Array.isArray(S.pad[a]) ? S.pad[a].map((b) => 'Pad' + b) : d.filter((c) => c.startsWith('Pad'));
     KEYMAP[a] = [...kb, ...d.filter((c) => /^(Mouse|T_)/.test(c)), ...pd];
   }
+  // the menu isn't rebindable: if you gave Start to something else, Start does that instead
+  if (Object.entries(S.pad).some(([a, bs]) => a !== 'pause' && Array.isArray(bs) && bs.includes(9))) KEYMAP.pause = KEYMAP.pause.filter((c) => c !== 'Pad9');
   for (const [a, def] of Object.entries(P2MAP_DEFAULT)) P2MAP[a] = Array.isArray(S.pad2[a]) ? S.pad2[a].slice() : def.slice();
 }
 // Rebinding: a new binding replaces the action's keys (or buttons) and is taken away from any other action
@@ -87,6 +90,9 @@ export const Input = {
   down(a) { return KEYMAP[a].some((c) => held.has(c)); },
   pressed(a) { return KEYMAP[a].some((c) => edge.has(c)); },
   endFrame() { edge.clear(); },
+  // raw controller buttons, for menu navigation (padnav.js); consumePad stops a press reaching the game
+  padPressed(b) { return edge.has('Pad' + b); }, padHeld(b) { return held.has('Pad' + b); }, consumePad(b) { edge.delete('Pad' + b); },
+  padStick() { return pad; },
   move() {
     let x = 0, y = 0;
     if (this.down('left')) x -= 1; if (this.down('right')) x += 1;
@@ -105,6 +111,7 @@ export const Input = {
   p2pad: null, // the controller player 2 owns, or null
   quietPad: null, // a controller that just left player 2, ignored until released
   onJoin: null, // called with a pad index when an unused controller presses Start
+  joinArmed: false, // the next Start on any controller joins as player 2 (keyboard player 1 + one controller)
 };
 
 // ---- Player 2: one controller of their own (v0.7 local co-op) ----
@@ -118,6 +125,7 @@ export const P2Input = {
   move() { const m = Math.hypot(p2.x, p2.y); if (m < 0.18) return { x: 0, y: 0, mag: 0 }; const k = Math.min(1, m) / m; return { x: p2.x * k, y: p2.y * k, mag: Math.min(1, m) }; },
   aimStick() { return Math.hypot(p2.ax, p2.ay) > 0.4 ? Math.atan2(p2.ay, p2.ax) : null; },
   endFrame() { p2.edge.clear(); },
+  btnPressed(b) { return p2.edge.has(b); }, btnHeld(b) { return p2.held.has(b); }, consumeBtn(b) { p2.edge.delete(b); },
   reset() { p2.held.clear(); p2.edge.clear(); p2.x = p2.y = p2.ax = p2.ay = 0; },
   usingTouch: false, isP2: true,
 };
@@ -218,8 +226,10 @@ export function pollPad() {
     }
     // a controller that just left player 2 is ignored until all its buttons are up
     if (i === Input.quietPad) { if (on.some(Boolean)) { prevByPad[i] = on; continue; } Input.quietPad = null; }
-    // an unused controller pressing Start asks to join as player 2
-    if (on[9] && !prev[9] && i !== Input.p1pad && Input.p2pad == null && Input.onJoin && Input.onJoin(i)) { prevByPad[i] = on; continue; }
+    // an unused controller pressing Start asks to join as player 2. With only one controller connected, Start is
+    // player 1's menu button (v0.12) unless Settings → Co-op asked for keyboard + controller co-op (joinArmed).
+    const canJoin = Input.joinArmed || pads.filter(Boolean).length >= 2;
+    if (on[9] && !prev[9] && canJoin && i !== Input.p1pad && Input.p2pad == null && Input.onJoin && Input.onJoin(i)) { Input.joinArmed = false; prevByPad[i] = on; continue; }
     const active = on.some(Boolean) || gp.axes.some((v) => Math.abs(v) > 0.3);
     if (active && Input.p1pad == null) Input.p1pad = i;
     if (i === Input.p1pad || (!p1 && active)) p1 = gp;
