@@ -513,7 +513,7 @@ function updatePlayer(p, dt) {
     else p.moving = false;
     if (aim != null && !(p.spin > 0)) p.face = aim;
     if (!m && Input.pressed('roll') && p.st >= 22) {
-      p.st -= 22; p.rollT = 0.3; p.rollA = mv.mag > 0.1 ? Math.atan2(mv.y, mv.x) : p.face; p.iframes = 0.34; sfx('roll');
+      p.st -= 22; p.rollT = p.rollDur = 0.3; p.rollA = mv.mag > 0.1 ? Math.atan2(mv.y, mv.x) : p.face; p.iframes = 0.34; sfx('roll');
     }
   }
   if (p.gallop) {
@@ -1153,6 +1153,9 @@ function tickCommon(e, dt) {
   const nx = e.x, ny = e.y; e.vx = (nx - (e.px ?? nx)) / Math.max(dt, 1e-3); e.vy = (ny - (e.py ?? ny)) / Math.max(dt, 1e-3); e.px = nx; e.py = ny;
   const a = e.downed ? 'down' : e.rollT > 0 ? 'roll' : e.atkT > 0 || e.wind > 0 ? 'attack' : e.hitT > 0 ? 'hurt' : e.moving ? 'walk' : 'idle';
   if (a !== e.anim) { e.anim = a; e.animClock = 0; }
+  // one-shot animations follow the action itself (v0.12): a combo's next swing starts its frames again, and a
+  // short or long swing still shows every frame
+  e.animProg = a === 'roll' ? 1 - e.rollT / (e.rollDur || 0.3) : a === 'attack' ? (e.wind > 0 ? 0 : 1 - e.atkT / (e.atkDur || 0.25)) : a === 'hurt' ? 1 - e.hitT / 0.16 : null;
 }
 function separate() {
   const a = G.ents;

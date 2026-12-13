@@ -48,7 +48,8 @@ function drawSprite(ctx, sp, e, x, y, s) {
   if ((m.dirs || 1) === 4) { dir = dir4(e.face ?? Math.PI / 2); row += dir; }
   else { const left = Math.cos(e.face ?? 0) < 0; flip = m.facesLeft ? !left : left; }
   const t = e.animClock ?? 0, n = an.frames || 1;
-  const fr = an.loop === false ? Math.min(n - 1, Math.floor(t * (an.fps || 8))) : Math.floor(t * (an.fps || 8)) % n;
+  const prog = an.loop === false && e.animProg != null && e.anim === name ? Math.max(0, Math.min(0.999, e.animProg)) : null;
+  const fr = prog != null ? Math.floor(prog * n) : an.loop === false ? Math.min(n - 1, Math.floor(t * (an.fps || 8))) : Math.floor(t * (an.fps || 8)) % n;
   const hero = e.art === 'hero';
   ctx.save(); ctx.imageSmoothingEnabled = !m.pixel; ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
   const ox = -(m.anchorX ?? fw / 2) * sc, oy = -(m.anchorY ?? fh) * sc;

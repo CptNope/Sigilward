@@ -25,6 +25,9 @@ chain: true                 # also show the previous frame of the same strip (st
 chain_anims: [idle, ride, down]   # ...but only for animations that hardly move: it pulls poses toward itself
 strips:                     # paint these animations as one image per direction, started from the guides
   walk: 0.92                # (klein): one look across the cycle, and legs that move. At 0.72-0.85 some frames stayed flat
+  attack: 0.92              # painted one frame at a time, the four swing frames came out as the same pose
+  roll: 0.92
+  hurt: 0.92
 ref_candidates: 4           # hero images to choose from per character
 
 # --- words the prompts use ---------------------------------------------------------------------------
